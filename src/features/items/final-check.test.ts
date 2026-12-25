@@ -110,11 +110,10 @@ describe('finalPrerequisiteNote', () => {
 })
 
 describe('finalNoteSentence', () => {
-  it('names the subject and tells the student they can ignore it', () => {
+  it('names the subject', () => {
     const text = finalNoteSentence({ missing: ['Análisis I'] })
 
     expect(text).toContain('aprobada Análisis I')
-    expect(text).toContain('ignorá este aviso')
   })
 
   it('agrees in number', () => {

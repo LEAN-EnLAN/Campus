@@ -169,11 +169,11 @@ export function FolderPicker({
         event.preventDefault()
         onClose()
       }}
-      className="border-rule bg-paper-elevated text-ink backdrop:bg-ink/30 m-auto max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border p-0"
+      className="max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto p-0"
     >
       <div className="flex flex-col">
         <div className="border-rule-soft flex items-center gap-2 border-b px-4 py-3">
-          <h2 id={titleId} className="font-serif text-lg">
+          <h2 id={titleId} className="tracking-title text-lg font-semibold">
             Elegir carpeta
           </h2>
         </div>
@@ -184,7 +184,7 @@ export function FolderPicker({
             aria-label="Subir un nivel"
             disabled={!current?.parent || loading}
             onClick={up}
-            className="text-ink-muted hover:bg-paper-sunken hover:text-ink inline-flex size-8 shrink-0 items-center justify-center rounded-md disabled:opacity-40"
+            className="text-ink-muted hover:bg-fill-strong hover:text-ink inline-flex size-8 shrink-0 items-center justify-center rounded-md disabled:opacity-40"
           >
             <CornerLeftUp aria-hidden="true" className="size-4" />
           </button>
@@ -231,7 +231,6 @@ export function FolderPicker({
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             onKeyDown={onKeyDown}
-            className="border-field bg-paper-elevated placeholder:text-ink-faint h-9 w-full rounded-md border px-3 text-sm"
           />
         </div>
 
@@ -282,7 +281,7 @@ export function FolderPicker({
                   onDoubleClick={() => enter(name)}
                   className={cn(
                     'flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm',
-                    index === active ? 'bg-accent-soft' : 'hover:bg-paper-sunken',
+                    index === active ? 'bg-fill-strong' : 'hover:bg-fill-strong',
                   )}
                 >
                   <Folder aria-hidden="true" className="text-ink-faint size-4 shrink-0" />

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { Backdrop, GlassFill } from '@/components/glass/glass'
 import { CampusLogo } from '@/components/brand/campus-logo'
 import { Button } from '@/components/ui/button'
 import { CircularDotMatrix } from '@/components/ui/dot-matrix'
-import { Illustration } from '@/components/ui/illustration'
 
 import { useRuntime } from '@/lib/runtime/context'
 import { cloudUnreachableMessage } from '@/features/auth/auth-errors'
 import { descriptorFor } from '@/lib/runtime/resolve'
+import { cn } from '@/lib/utils'
 import { vaultErrorMessage } from '@/lib/vault/error-messages'
 
 import { suggestFolder, type FolderSuggestion } from './default-folder'
@@ -23,8 +24,16 @@ import { FolderPicker } from './folder-picker'
  * setting up a degree are different acts, and onboarding owns the second one.
  */
 export function Startup() {
-  const { state, chooseVault, chooseCloud, forget, recent, vaultAvailable, listFolders } =
-    useRuntime()
+  const {
+    state,
+    chooseVault,
+    chooseCloud,
+    forget,
+    recent,
+    vaultAvailable,
+    cloudAvailable,
+    listFolders,
+  } = useRuntime()
   const [path, setPath] = useState('')
   const [picking, setPicking] = useState(false)
   // Where Campus can offer to keep things without asking: known once the server
@@ -115,7 +124,7 @@ export function Startup() {
       <main className="blue-startup min-h-dvh w-full">
         <div className="blue-startup-content mx-auto grid min-h-dvh w-full max-w-xl content-center gap-8 p-6">
           <header className="space-y-2">
-            <h1 className="text-3xl font-semibold">
+            <h1>
               <CampusLogo wordmark />
             </h1>
             <p className="text-ink-muted">Entrá con tu cuenta para trabajar.</p>
@@ -125,9 +134,6 @@ export function Startup() {
             <h2 id="startup-cloud" className="font-medium">
               En la nube
             </h2>
-            <p className="text-ink-muted text-sm">
-              Con tu cuenta ves lo mismo desde cualquier dispositivo.
-            </p>
             <Button
               type="button"
               variant="primary"
@@ -144,8 +150,7 @@ export function Startup() {
             ) : null}
           </section>
 
-          <p className="text-ink-muted border-t pt-6 text-sm">
-            Si querés guardar todo en tu computadora, abrí Campus ahí.{' '}
+          <p className="text-ink-muted text-center text-sm">
             <a href="/demo" className="text-accent-ink underline underline-offset-4">
               Probar la demo sin cuenta
             </a>
@@ -163,14 +168,15 @@ export function Startup() {
 
   return (
     <main className="blue-startup min-h-dvh w-full">
-      <div className="blue-startup-content mx-auto grid min-h-dvh w-full max-w-5xl content-center gap-8 p-6">
-        <header className="space-y-2">
-          <CampusLogo wordmark className="mb-6 text-xl" />
-          <p className="blue-startup-step">Tu espacio de trabajo</p>
-          <h1 className="text-3xl font-semibold">Elegí cómo querés usar Campus</h1>
-          <p className="text-ink-muted">
-            Lo más simple es la nube: tu progreso te sigue a todos lados.
-          </p>
+      <Backdrop full />
+      <div className="blue-startup-content mx-auto grid min-h-dvh w-full max-w-3xl content-center gap-8 p-6">
+        <header>
+          <CampusLogo wordmark className="text-xl" />
+          <h1 className="display">
+            {cloudAvailable
+              ? '¿Dónde guardamos tu carrera?'
+              : 'Tu carrera, en una carpeta tuya'}
+          </h1>
         </header>
 
         {state.status === 'vault-unavailable' && (
@@ -260,60 +266,46 @@ export function Startup() {
           </section>
         )}
 
-        <div className="blue-startup-options grid gap-4 sm:grid-cols-2">
-          <section
-            aria-labelledby="startup-cloud"
-            className="blue-startup-option border-rule bg-paper-elevated flex flex-col gap-3 rounded-lg border p-5"
-          >
-            {/* Same frame either way, so the swap never moves the button. */}
-            <Illustration
-              name={cloudError ? 'sync-offline' : 'workspace-cloud'}
-              decorative
-              eager
-              size="lg"
-              className="blue-startup-illustration"
-            />
-            <p className="blue-startup-step">Recomendado</p>
-            <h2 id="startup-cloud" className="font-serif text-lg">
-              En la nube
+        <div
+          className={cn(
+            'grid gap-4',
+            cloudAvailable ? 'sm:grid-cols-2' : 'mx-auto w-full max-w-md',
+            // The room the error line will take, kept outside the card: see below.
+            !error && 'pb-8',
+          )}
+        >
+          {cloudAvailable ? (
+            <section aria-labelledby="startup-cloud" className="blue-startup-option glass">
+              <GlassFill />
+              <p className="blue-startup-step">Recomendado</p>
+              <h2 id="startup-cloud" className="display">
+                En la nube
+              </h2>
+              <p className="text-ink-muted text-sm">En la compu y en el celu, con tu mail.</p>
+              <div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => void startCloud()}
+                >
+                  Entrar o crear cuenta
+                </Button>
+              </div>
+              {cloudError ? (
+                <p className="text-danger text-sm" role="alert">
+                  {cloudError}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+          <section aria-labelledby="startup-local" className="blue-startup-option glass">
+            <GlassFill />
+            <h2 id="startup-local" className="display">
+              {cloudAvailable ? 'Solo en esta computadora, sin cuenta' : 'En esta computadora'}
             </h2>
             <p className="text-ink-muted text-sm">
-              Tu progreso sincronizado en todos tus dispositivos: la compu, el celu, la de la
-              facultad. Necesitás un mail y una contraseña.
-            </p>
-            <div>
-              <Button
-                type="button"
-                variant="primary"
-                disabled={busy}
-                onClick={() => void startCloud()}
-              >
-                Entrar o crear cuenta
-              </Button>
-            </div>
-            {cloudError ? (
-              <p className="text-danger text-sm" role="alert">
-                {cloudError}
-              </p>
-            ) : null}
-          </section>
-          <section
-            aria-labelledby="startup-local"
-            className="blue-startup-option border-rule bg-paper-elevated flex flex-col gap-3 rounded-lg border p-5"
-          >
-            <Illustration
-              name="workspace-local"
-              decorative
-              eager
-              size="lg"
-              className="blue-startup-illustration"
-            />
-            <h2 id="startup-local" className="font-serif text-lg">
-              Solo en esta computadora, sin cuenta
-            </h2>
-            <p className="text-ink-muted text-sm">
-              Todo queda en una carpeta tuya, como cualquier otro archivo. Funciona sin internet
-              y no necesitás cuenta.
+              Archivos en una carpeta tuya. Sin cuenta y sin internet.
             </p>
 
             {suggestion ? (
@@ -327,7 +319,7 @@ export function Startup() {
               {suggestion ? (
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant={cloudAvailable ? 'secondary' : 'primary'}
                   disabled={busy}
                   onClick={() => void open(suggestion.path, { create: true })}
                 >
@@ -386,36 +378,31 @@ export function Startup() {
                   placeholder={placeholder}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? 'vault-path-error' : undefined}
-                  className="border-rule bg-paper-elevated min-h-11 min-w-0 flex-1 rounded-md border px-3 py-2 text-sm"
+                  className="flex-1"
                 />
-                <button
-                  type="submit"
-                  disabled={busy || path.trim().length === 0}
-                  className="border-rule min-h-11 rounded-md border px-3 py-2 text-sm disabled:opacity-50"
-                >
+                <Button type="submit" disabled={busy || path.trim().length === 0}>
                   Abrir
-                </button>
+                </Button>
               </form>
             ) : null}
 
-            {/* Always in the page, with a line of height reserved: the card is
-              vertically centred, so an error that ADDED a line moved everything
-              up. It only becomes role="alert" while there is a sentence, so the
+            {/* Always in the page. The card is vertically centred, so an error that
+              ADDED a line moved everything up: its line is reserved under the card,
+              where it does not read as a hole. It only becomes role="alert" while there is a sentence, so the
               page never carries an empty alert next to another one (the Cloud
               section's); an alert inserted with its text is announced on insertion.
               One line for every way of choosing a folder. */}
             <p
               id="vault-path-error"
               role={error ? 'alert' : undefined}
-              className="text-danger min-h-5 text-sm"
+              className="text-danger text-sm empty:hidden"
             >
               {error}
             </p>
           </section>
         </div>
 
-        <p className="text-ink-muted border-t pt-6 text-sm">
-          Tus notas son archivos de texto: te los podés llevar cuando quieras.{' '}
+        <p className="text-ink-muted -mt-4 text-center text-sm">
           <a href="/demo" className="text-accent-ink underline underline-offset-4">
             Probar la demo sin cuenta
           </a>

@@ -1,3 +1,4 @@
+import { prerequisitesWaived } from '@/domain/study-rules'
 import type { AcademicItem, SubjectView } from '@/domain/types'
 
 import { anchorOf } from './due'
@@ -41,11 +42,13 @@ export function finalPrerequisiteNote(
 
   const subject = views.find((v) => v.id === candidate.curriculumSubjectId)
   if (!subject) return null
+  // Inside the window the reglamento asks for none of them.
+  if (prerequisitesWaived(subject, new Date(day))) return null
 
   const missing = new Map<string, string>()
   for (const requirement of subject.missingRequirements) {
     // Only "para rendir": a gap for cursar is not what a Final waits on.
-    if (requirement.needs !== 'aprobar') continue
+    if (requirement.kind !== 'to_pass' || requirement.needs !== 'aprobar') continue
 
     const scheduledEarlier = items.some((item) => {
       if (item.kind !== 'final' || item.status === 'cancelled') return false
@@ -67,5 +70,5 @@ export function finalNoteSentence(note: FinalNote): string {
       ? names[0]!
       : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
   const aprobada = names.length === 1 ? 'aprobada' : 'aprobadas'
-  return `El plan pide tener ${aprobada} ${list} antes de rendir este final, y todavía no figura aprobada ni con un final antes de esta fecha. Si ya lo resolviste o es una equivalencia, ignorá este aviso.`
+  return `El plan pide tener ${aprobada} ${list} antes de rendir este final, y todavía no figura aprobada ni con un final antes de esta fecha.`
 }

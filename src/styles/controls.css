@@ -1,0 +1,693 @@
+/* Controls, styled from the element itself.
+ *
+ * Nothing here needs a class: a bare <input>, <select> or <details> already looks
+ * like Campus, so none can be forgotten. A component that draws the frame itself
+ * (the composer, the palette) says so with `data-bare` on its input.
+ * Values: tokens.css. The sizes follow the pointer: 44px for a thumb, less for a mouse. */
+@layer base {
+  button,
+  select,
+  summary,
+  label:has(> input) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  input,
+  textarea {
+    caret-color: var(--color-accent);
+  }
+  ::placeholder {
+    color: var(--color-ink-muted);
+    opacity: 1;
+  }
+
+  /* ---- Type in it, or pick from it ---- */
+  input:not(
+    :where([type='checkbox'], [type='radio'], [type='range'], [type='file'], [data-bare])
+  ),
+  textarea:not(:where([data-bare])),
+  select {
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-lg);
+    padding: 0 0.8125rem;
+    border: 0;
+    border-radius: var(--radius-md);
+    background-color: var(--control-bg);
+    box-shadow: var(--control-ring);
+    color: var(--color-ink);
+    /* Under 16px iOS zooms the page on focus. */
+    font-size: var(--text-md);
+    transition:
+      background-color var(--duration-quick) var(--ease-out-quiet),
+      box-shadow var(--duration-quick) var(--ease-out-quiet);
+
+    &:hover:not(:disabled) {
+      background-color: var(--color-paper-elevated);
+    }
+    /* The ring is the focus here; the outline stays for forced colours. */
+    &:focus-visible,
+    &:open {
+      outline: 2px solid transparent;
+      border-radius: var(--radius-md);
+      background-color: var(--color-paper-elevated);
+      box-shadow: var(--focus-ring);
+    }
+    &[aria-invalid='true'] {
+      box-shadow:
+        0 0 0 1.5px var(--color-danger),
+        0 0 0 4.5px color-mix(in srgb, var(--color-danger) 16%, transparent);
+    }
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+  @media (pointer: fine) {
+    input:not(
+      :where([type='checkbox'], [type='radio'], [type='range'], [type='file'], [data-bare])
+    ),
+    textarea:not(:where([data-bare])),
+    select {
+      font-size: var(--text-base);
+    }
+  }
+  textarea:not(:where([data-bare])) {
+    min-height: 6rem;
+    padding-block: 0.625rem;
+    line-height: 1.55;
+    field-sizing: content;
+    max-height: 20rem;
+    resize: none;
+  }
+  input:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-ink);
+    box-shadow:
+      var(--control-ring),
+      inset 0 0 0 5rem var(--color-paper-elevated);
+  }
+  /* The browser's own furniture. */
+  input::-webkit-inner-spin-button,
+  input::-webkit-outer-spin-button,
+  input::-webkit-search-decoration,
+  input::-webkit-calendar-picker-indicator {
+    display: none;
+    appearance: none;
+  }
+  input[type='number'] {
+    appearance: textfield;
+    font-variant-numeric: tabular-nums;
+  }
+  input::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1rem;
+    height: 1rem;
+    margin-left: 0.5rem;
+    background: var(--color-ink-muted);
+    mask: var(--icon-close) center / contain no-repeat;
+  }
+  input::file-selector-button {
+    height: var(--control);
+    margin-right: 0.75rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--color-fill-strong);
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: var(--font-weight-label);
+  }
+
+  /* ---- Select: the closed control and, where the engine lets us, its menu ---- */
+  select {
+    padding-right: 2rem;
+    background-image: var(--icon-chevron);
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+    text-overflow: ellipsis;
+  }
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      display: inline-flex;
+      align-items: center;
+      padding-right: 0.5rem;
+      background-image: none !important;
+
+      &::picker-icon {
+        content: '';
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        margin-left: auto;
+        background: var(--color-ink-muted);
+        mask: var(--icon-chevron) center / contain no-repeat;
+        transition: rotate var(--spring-snap);
+      }
+      &:open::picker-icon {
+        rotate: 180deg;
+      }
+    }
+    ::picker(select) {
+      min-width: anchor-size(width);
+      max-height: min(20rem, 60dvh);
+      margin-block: 0.375rem;
+      padding: 0.3125rem;
+      border: 0;
+      border-radius: var(--radius-lg);
+      background: var(--color-paper-elevated);
+      box-shadow: var(--shadow-floating);
+      color: var(--color-ink);
+      opacity: 0;
+      scale: 0.97;
+      transform-origin: 50% 0;
+      transition:
+        opacity var(--duration-quick) var(--ease-out-quiet),
+        scale var(--spring-snap),
+        overlay var(--duration-quick) allow-discrete,
+        display var(--duration-quick) allow-discrete;
+    }
+    select:open::picker(select) {
+      opacity: 1;
+      scale: 1;
+    }
+    @starting-style {
+      select:open::picker(select) {
+        opacity: 0;
+        scale: 0.97;
+      }
+    }
+    option {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: var(--control-sm);
+      padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-body);
+      outline: none;
+      white-space: nowrap;
+
+      &:is(:hover, :focus-visible) {
+        background: var(--color-fill-strong);
+      }
+      &:checked {
+        font-weight: var(--font-weight-label);
+      }
+      &:disabled {
+        color: var(--color-ink-faint);
+      }
+      &::checkmark {
+        content: '';
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        background: var(--color-accent-ink);
+        mask: var(--icon-check) center / contain no-repeat;
+      }
+    }
+  }
+
+  /* ---- Yes or no, one of several ---- */
+  input:is([type='checkbox'], [type='radio']) {
+    appearance: none;
+    position: relative;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    border-radius: var(--radius-xs);
+    background: var(--control-bg);
+    box-shadow: var(--control-ring);
+    transition:
+      background-color var(--duration-quick) var(--ease-out-quiet),
+      box-shadow var(--duration-quick) var(--ease-out-quiet),
+      scale var(--spring-snap);
+
+    &::before {
+      content: '';
+      width: 0.875rem;
+      height: 0.875rem;
+      background: var(--color-on-tint);
+      mask: var(--icon-check) center / contain no-repeat;
+      opacity: 0;
+      scale: 0.4;
+      transition:
+        opacity var(--duration-quick) var(--ease-out-quiet),
+        scale var(--spring-snap);
+    }
+    &:checked {
+      background: var(--color-accent);
+      box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.25);
+      &::before {
+        opacity: 1;
+        scale: 1;
+      }
+    }
+    &:active:not(:disabled) {
+      scale: 0.9;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+    &[aria-invalid='true'] {
+      box-shadow: 0 0 0 1.5px var(--color-danger);
+    }
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
+  input[type='radio'] {
+    border-radius: 50%;
+    &::before {
+      width: 0.4375rem;
+      height: 0.4375rem;
+      border-radius: 50%;
+      mask: none;
+    }
+    &:focus-visible {
+      border-radius: 50%;
+    }
+  }
+  input[type='checkbox'][role='switch'] {
+    display: inline-flex;
+    align-items: center;
+    width: 2.375rem;
+    height: 1.375rem;
+    padding: 0.125rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-field);
+    box-shadow: inset 0 0.5px 1.5px rgb(var(--shadow-tint) / 0.25);
+
+    &::before {
+      width: 1.125rem;
+      height: 1.125rem;
+      border-radius: var(--radius-pill);
+      background: white;
+      box-shadow:
+        0 0.5px 1px rgb(0 0 0 / 0.2),
+        0 2px 5px rgb(0 0 0 / 0.18);
+      mask: none;
+      opacity: 1;
+      scale: 1;
+      transition:
+        translate var(--spring-snap),
+        width var(--spring-snap);
+    }
+    &:checked {
+      background: var(--color-accent);
+      &::before {
+        translate: 1rem 0;
+      }
+    }
+    /* It gives under the finger, towards where it is going. */
+    &:active:not(:disabled) {
+      scale: 1;
+      &::before {
+        width: 1.375rem;
+      }
+      &:checked::before {
+        translate: 0.75rem 0;
+      }
+    }
+  }
+
+  /* ---- More or less. `--fill` is how far along it is, 0 to 1. ---- */
+  input[type='range'] {
+    --fill: 0.5;
+    --grip: 1.375rem;
+    appearance: none;
+    width: 100%;
+    height: var(--control-lg);
+    margin: 0;
+    background: none;
+
+    &::-webkit-slider-runnable-track {
+      height: 0.3125rem;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(
+        to right,
+        var(--color-accent) calc(var(--grip) / 2 + (100% - var(--grip)) * var(--fill)),
+        var(--color-fill-strong) 0
+      );
+    }
+    &::-moz-range-track {
+      height: 0.3125rem;
+      border-radius: var(--radius-pill);
+      background: var(--color-fill-strong);
+    }
+    &::-moz-range-progress {
+      height: 0.3125rem;
+      border-radius: var(--radius-pill);
+      background: var(--color-accent);
+    }
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: var(--grip);
+      height: var(--grip);
+      margin-top: calc((0.3125rem - var(--grip)) / 2);
+      border-radius: 50%;
+      background: white;
+      box-shadow:
+        0 0 0 var(--hairline) rgb(0 0 0 / 0.16),
+        0 1px 2px rgb(0 0 0 / 0.14),
+        0 3px 8px rgb(0 0 0 / 0.16);
+      transition: scale var(--spring-snap);
+    }
+    &::-moz-range-thumb {
+      width: var(--grip);
+      height: var(--grip);
+      border: 0;
+      border-radius: 50%;
+      background: white;
+      box-shadow:
+        0 0 0 var(--hairline) rgb(0 0 0 / 0.16),
+        0 3px 8px rgb(0 0 0 / 0.16);
+    }
+    &:active::-webkit-slider-thumb {
+      scale: 1.14;
+    }
+    &:focus-visible {
+      outline: none;
+      &::-webkit-slider-thumb {
+        box-shadow: var(--focus-ring);
+      }
+      &::-moz-range-thumb {
+        box-shadow: var(--focus-ring);
+      }
+    }
+  }
+
+  /* ---- Open it to see the rest ---- */
+  summary {
+    list-style: none;
+    border-radius: var(--radius-xs);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    /* A summary that brings its own icon keeps it. */
+    &:not(:has(svg))::after {
+      content: '';
+      display: inline-block;
+      width: 1rem;
+      height: 1rem;
+      margin-left: 0.25rem;
+      vertical-align: -0.1875em;
+      background: currentColor;
+      mask: var(--icon-chevron) center / contain no-repeat;
+      transition: rotate var(--spring-snap);
+    }
+  }
+  details[open] > summary:not(:has(svg))::after {
+    rotate: 180deg;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    details[open]::details-content {
+      animation: reveal var(--spring-glide);
+    }
+  }
+
+  /* ---- A native dialog, dressed as ours ---- */
+  dialog {
+    margin: auto;
+    border: 0;
+    border-radius: var(--radius-2xl);
+    background: var(--color-paper-elevated);
+    box-shadow: var(--shadow-overlay);
+    color: var(--color-ink);
+  }
+  dialog::backdrop {
+    background: var(--scrim);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+  }
+
+  kbd {
+    font-family: var(--font-sans);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 -0.375rem;
+  }
+}
+
+/* ---- One of a few, side by side. The thumb travels; the words stay put. ---- */
+@layer components {
+  .seg {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    padding: 0.1875rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-fill);
+    box-shadow: inset 0 0 0 var(--hairline) var(--color-rule-soft);
+  }
+  .seg > button {
+    display: inline-flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: calc(var(--control-lg) - 0.375rem);
+    padding: 0 clamp(0.25rem, 8vw - 1.35rem, 0.875rem);
+    border-radius: var(--radius-pill);
+    color: var(--color-ink-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-label);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: color var(--duration-quick) var(--ease-out-quiet);
+
+    & svg {
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+    }
+    &:hover {
+      color: var(--color-ink);
+    }
+    &:focus-visible {
+      outline-offset: -1px;
+      border-radius: var(--radius-pill);
+    }
+    &[aria-pressed='true'] {
+      color: var(--color-ink);
+    }
+  }
+
+  /* The thumb, shared by the segmented control and the rail. */
+  .seg > [aria-pressed='true'],
+  .rail-link[aria-current='page'],
+  .settings-nav-item[aria-current='page'] {
+    background: var(--thumb);
+    box-shadow: var(--thumb-shadow);
+  }
+  @supports (anchor-scope: --thumb) {
+    .seg,
+    .rail-scroll,
+    .settings-nav ul {
+      anchor-scope: --thumb;
+    }
+    .seg > [aria-pressed='true'],
+    .rail-link[aria-current='page'],
+    .settings-nav-item[aria-current='page'] {
+      anchor-name: --thumb;
+      background: none;
+      box-shadow: none;
+    }
+    .seg:has(> [aria-pressed='true'])::before,
+    .rail-scroll:has(.rail-link[aria-current='page'])::before,
+    .settings-nav ul:has([aria-current='page'])::before {
+      content: '';
+      position: absolute;
+      position-anchor: --thumb;
+      top: anchor(top);
+      left: anchor(left);
+      z-index: -1;
+      width: anchor-size(width);
+      height: anchor-size(height);
+      border-radius: var(--radius-pill);
+      background: var(--thumb);
+      box-shadow: var(--thumb-shadow);
+      transition:
+        top var(--spring-glide),
+        left var(--spring-glide),
+        width var(--spring-glide);
+    }
+    .rail-scroll::before,
+    .settings-nav ul::before {
+      border-radius: var(--radius-lg);
+    }
+  }
+
+  /* ---- A day: typed, or picked from a month (components/ui/date-field) ---- */
+  .date-field {
+    position: relative;
+  }
+  .date-field input {
+    padding-right: 2.5rem;
+  }
+  .date-field-open {
+    position: absolute;
+    inset: 0.1875rem 0.1875rem 0.1875rem auto;
+    display: grid;
+    place-items: center;
+    width: 2.125rem;
+    border-radius: calc(var(--radius-md) - 0.1875rem);
+    color: var(--color-ink-muted);
+    anchor-name: --date-field;
+
+    & span {
+      width: 1.125rem;
+      height: 1.125rem;
+      background: currentColor;
+      mask: var(--icon-calendar) center / contain no-repeat;
+    }
+    &:is(:hover, :has(+ :popover-open)) {
+      background: var(--color-fill-strong);
+      color: var(--color-ink);
+    }
+  }
+  .date-field {
+    anchor-scope: --date-field;
+  }
+  .date-picker {
+    width: 17.5rem;
+    padding: 0.875rem;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-paper-elevated);
+    box-shadow: var(--shadow-floating);
+    color: var(--color-ink);
+
+    & header {
+      display: flex;
+      align-items: center;
+      padding: 0 0 0.375rem 0.625rem;
+    }
+    & header strong {
+      flex: 1;
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-title);
+    }
+    & header strong::first-letter {
+      text-transform: uppercase;
+    }
+  }
+  @supports (position-area: bottom span-left) {
+    .date-picker {
+      inset: auto;
+      margin: 0.375rem 0;
+      position-anchor: --date-field;
+      position-area: bottom span-left;
+      position-try-fallbacks: flip-block;
+    }
+  }
+  .date-picker-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    justify-items: center;
+    row-gap: 0.125rem;
+
+    & small {
+      padding-block: 0.25rem;
+      color: var(--color-ink-muted);
+      font-size: var(--text-2xs);
+    }
+    & button {
+      width: 2.125rem;
+      height: 2.125rem;
+      border-radius: 50%;
+      font-size: var(--text-sm);
+      font-variant-numeric: tabular-nums;
+
+      &:hover:not(:disabled) {
+        background: var(--color-fill-strong);
+      }
+      &:focus-visible {
+        border-radius: 50%;
+      }
+      &:disabled {
+        color: var(--color-ink-faint);
+      }
+      &[data-today] {
+        color: var(--color-accent-ink);
+        font-weight: var(--font-weight-title);
+      }
+      &[aria-pressed='true'] {
+        background: var(--color-accent);
+        color: var(--color-on-tint);
+        font-weight: var(--font-weight-title);
+      }
+    }
+  }
+
+  /* ---- "Are you sure", outside React (components/ui/confirm) ---- */
+  .confirm {
+    width: min(24rem, calc(100vw - 2rem));
+    padding: 1.5rem;
+
+    & h2 {
+      font-size: var(--text-lg);
+      font-weight: var(--font-weight-title);
+      letter-spacing: var(--tracking-title);
+    }
+    & p {
+      margin: 0.375rem 0 1.25rem;
+      color: var(--color-ink-muted);
+      font-size: var(--text-base);
+    }
+    & form {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.date-picker, .confirm):is(:popover-open, [open]) {
+      animation: sheet-in var(--spring-glide);
+    }
+  }
+
+  /* ---- A word about what is under the pointer (components/ui/tooltips) ---- */
+  .tip {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-width: 18rem;
+    padding: 0.3125rem 0.625rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--color-ink);
+    box-shadow: var(--shadow-floating);
+    color: var(--color-paper);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-label);
+    line-height: 1.4;
+    pointer-events: none;
+    text-wrap: balance;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tip:popover-open {
+      animation: tip-in var(--duration-quick) var(--ease-out-quiet);
+    }
+  }
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}

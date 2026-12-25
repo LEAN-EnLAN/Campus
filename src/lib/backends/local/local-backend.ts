@@ -9,6 +9,7 @@ import type {
   Resource,
   UserSubjectState,
 } from '@/domain/types'
+import { EMPTY_STUDY, readStudy, type StudyData } from '@/domain/study-data'
 import {
   applyManualBatch,
   applyStatusBatch,
@@ -296,6 +297,24 @@ export class LocalBackend implements CampusBackend {
       await store.update<AcademicItem[]>(this.vault, 'items', 'items', [], (items) =>
         items.filter((i) => i.id !== id),
       )
+    },
+  }
+
+  // -------------------------------------------------------------------- study
+
+  study = {
+    get: async (): Promise<StudyData> => {
+      const { value } = await store.read<StudyData>(this.vault, 'study', 'study', EMPTY_STUDY)
+      return readStudy(value)
+    },
+
+    update: async (change: (current: StudyData) => StudyData): Promise<StudyData> => {
+      let next = EMPTY_STUDY
+      await store.update<StudyData>(this.vault, 'study', 'study', EMPTY_STUDY, (current) => {
+        next = change(readStudy(current))
+        return next
+      })
+      return next
     },
   }
 

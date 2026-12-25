@@ -1,3 +1,4 @@
+import { prerequisitesWaived } from './study-rules'
 import type { MissingRequirement, RequirementItem, SubjectView } from './types'
 
 /**
@@ -10,6 +11,22 @@ import type { MissingRequirement, RequirementItem, SubjectView } from './types'
 export function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? ''
   return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
+}
+
+/**
+ * "aprobar A y B, y cursar C": what is missing, grouped by the level asked for.
+ * Aprobar implies cursar, so a subject missing both is only named once.
+ */
+export function describeGap(missing: readonly MissingRequirement[]): string {
+  const aprobar = distinctById(missing.filter((m) => m.needs === 'aprobar'))
+  const ids = new Set(aprobar.map((m) => m.curriculumSubjectId))
+  const cursar = distinctById(
+    missing.filter((m) => m.needs === 'cursar' && !ids.has(m.curriculumSubjectId)),
+  )
+  const parts: string[] = []
+  if (aprobar.length > 0) parts.push(`aprobar ${joinNames(aprobar.map((m) => m.name))}`)
+  if (cursar.length > 0) parts.push(`cursar ${joinNames(cursar.map((m) => m.name))}`)
+  return parts.join(', y ')
 }
 
 /** One entry per subject, first occurrence wins, order kept. */
@@ -27,7 +44,7 @@ function distinctById<T extends { curriculumSubjectId: string }>(items: readonly
 export interface RequirementGroups {
   /** `to_take`: what you need before you can sit in the class. */
   cursar: RequirementItem[]
-  /** `to_pass`: what you need approved before you can sit the final. */
+  /** `to_pass`: what you need before you can sit the final. */
   rendir: RequirementItem[]
 }
 
@@ -48,9 +65,11 @@ export function finalBlockers(view: SubjectView): RequirementItem[] {
  * The student can take the subject (or is taking it) but cannot sit its final yet.
  *
  * Not true for `blocked` — that subject cannot be taken at all, so "final
- * bloqueado" would bury the real blocker — nor for one already approved.
+ * bloqueado" would bury the real blocker — nor for one already approved, nor
+ * while the reglamento waives the final's correlativas (see `study-rules.ts`).
  */
-export function isFinalBlocked(view: SubjectView): boolean {
+export function isFinalBlocked(view: SubjectView, now: Date = new Date()): boolean {
+  if (prerequisitesWaived(view, now)) return false
   if (
     view.status !== 'available' &&
     view.status !== 'in_progress' &&
@@ -63,8 +82,7 @@ export function isFinalBlocked(view: SubjectView): boolean {
 
 export function finalBlockedSentence(view: SubjectView): string | null {
   if (!isFinalBlocked(view)) return null
-  const names = finalBlockers(view).map((r) => r.name)
-  return `Todavía no podés rendir el final: te falta aprobar ${joinNames(names)}.`
+  return `Todavía no podés rendir el final: te falta ${describeGap(finalBlockers(view))}.`
 }
 
 /** Missing requirements as DISTINCT subjects — "faltan 2", never "+43" lines. */
@@ -89,5 +107,5 @@ export function takeBlockedSentence(view: SubjectView): string | null {
   if (view.status !== 'blocked') return null
   const missing = requirementGroups(view).cursar.filter((r) => !r.met)
   if (missing.length === 0) return null
-  return `Para cursarla te falta cursar ${joinNames(missing.map((r) => r.name))}.`
+  return `Para cursarla te falta ${describeGap(missing)}.`
 }

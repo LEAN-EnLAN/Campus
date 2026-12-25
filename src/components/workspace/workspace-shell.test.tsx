@@ -3,12 +3,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { askToConfirm } from '@/components/ui/confirm'
 import { FilesProvider } from '@/lib/files/context'
 import { VaultError } from '@/lib/vault/errors'
 
 import { FakeDisk } from '../../../tests/support/fake-disk'
 
 import { WorkspaceShell } from './workspace-shell'
+
+vi.mock('@/components/ui/confirm', () => ({ askToConfirm: vi.fn() }))
+const confirm = vi.mocked(askToConfirm)
 
 /**
  * The workspace as a student drives it: explorer, tabs, editor, vault.
@@ -74,7 +78,12 @@ const append = (text: string) => {
   act(() => view.dispatch({ changes: { from: view.state.doc.length, insert: text } }))
 }
 const click = async (name: string | RegExp) => {
-  fireEvent.click(screen.getByRole('button', { name }))
+  // The tree and the tabs: with no note open, the shelf shows the same notes again.
+  const place = document.querySelector<HTMLElement>('.shelf')
+  const button = screen
+    .getAllByRole('button', { name })
+    .find((found) => !place?.contains(found))
+  fireEvent.click(button!)
   await settle(50)
 }
 
@@ -111,7 +120,7 @@ describe('leaving a note with pending edits', () => {
     await click('n')
     append('mine')
     disk.externalWrite('n.md', 'theirs')
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    confirm.mockResolvedValue(false)
 
     await click('Cerrar n.md')
 
@@ -119,7 +128,7 @@ describe('leaving a note with pending edits', () => {
     expect(screen.getByRole('button', { name: 'Cerrar n.md' })).toBeInTheDocument()
     expect(disk.contents('n.md')).toBe('theirs')
 
-    confirm.mockReturnValue(true)
+    confirm.mockResolvedValue(true)
     await click('Cerrar n.md')
     expect(screen.queryByRole('button', { name: 'Cerrar n.md' })).toBeNull()
   })
@@ -245,7 +254,7 @@ describe('gestures that fail say so', () => {
     const disk = new FakeDisk()
     disk.put('x.md', 'x')
     await mount(disk)
-    await click('+ Nota')
+    await click('Nota nueva')
     const input = screen.getByRole('textbox', { name: 'Nombre de la nota nueva' })
     fireEvent.change(input, { target: { value: 'Nota.MD' } })
     fireEvent.submit(input.closest('form')!)
@@ -258,7 +267,7 @@ describe('gestures that fail say so', () => {
     const disk = new FakeDisk()
     disk.put('prueba.md', 'x')
     await mount(disk)
-    await click('+ Nota')
+    await click('Nota nueva')
     const input = screen.getByRole('textbox', { name: 'Nombre de la nota nueva' })
     fireEvent.change(input, { target: { value: 'prueba' } })
     fireEvent.submit(input.closest('form')!)

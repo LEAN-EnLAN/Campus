@@ -1,8 +1,9 @@
-//! Campus for Windows.
+//! Campus for Windows (WebView2) and macOS (WKWebView).
 //!
 //! ```text
-//!   WebView2 ── campus://localhost/… ──► Campus::respond
+//!   WebView ── campus://localhost/… ──► Campus::respond
 //!                                         ├─ /__campus/vault/*  → campus_server::api → campus_core
+//!                                         ├─ /__campus/agent/*  → campus_server::agent → the student's own CLIs, dictation
 //!                                         └─ everything else    → embedded dist/ (+ token in index.html)
 //! ```
 //!
@@ -13,13 +14,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use campus_server::{ApiOptions, AssetSource, Campus, Request, api};
+use campus_server::{ApiOptions, AssetSource, Campus, Request, agent, api};
 use tauri::http::{Response as HttpResponse, header::HeaderName, header::HeaderValue};
-use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::{AppHandle, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 const SCHEME: &str = "campus";
 
@@ -30,11 +32,31 @@ const ORIGINS: [&str; 2] = ["http://campus.localhost", "campus://localhost"];
 static CAMPUS: OnceLock<Arc<Campus>> = OnceLock::new();
 
 /// The frontend Tauri embedded at build time from `build.frontendDist`.
-struct EmbeddedAssets(AppHandle);
+struct EmbeddedAssets {
+    app: AppHandle,
+    /// The files that exist. Tauri's resolver answers `index.html` for the ones
+    /// that do not, and `/today` served that way has no HTML type: WebKit took it
+    /// for a download and a reload never finished.
+    names: HashSet<String>,
+}
+
+impl EmbeddedAssets {
+    fn new(app: AppHandle) -> Self {
+        let names = app
+            .asset_resolver()
+            .iter()
+            .map(|(name, _)| name.trim_start_matches('/').to_owned())
+            .collect();
+        Self { app, names }
+    }
+}
 
 impl AssetSource for EmbeddedAssets {
     fn get(&self, relative: &str) -> Option<Cow<'_, [u8]>> {
-        self.0
+        if !self.names.contains(relative) {
+            return None;
+        }
+        self.app
             .asset_resolver()
             .get(relative.to_owned())
             .map(|asset| Cow::Owned(asset.bytes))
@@ -85,7 +107,124 @@ fn trace(event: &str, started: Instant) {
     }
 }
 
+/// Runtime QA for WKWebView, which has no DevTools port to drive from outside
+/// (WebView2 does; see `desktop/scripts/first-launch.mjs`). Debug builds only:
+/// none of this is compiled into a release.
+///
+/// `CAMPUS_QA_SCRIPT=<file.js>` runs in the page after every load, and whatever
+/// it POSTs to `/__qa/report` is appended to `CAMPUS_QA_REPORT=<file>`.
+/// `CAMPUS_QA_STORE=<32 hex digits>` keeps that run's localStorage apart.
+#[cfg(debug_assertions)]
+mod qa {
+    use std::io::Write;
+
+    pub const REPORT_PATH: &str = "/__qa/report";
+
+    pub fn script() -> Option<String> {
+        std::fs::read_to_string(std::env::var_os("CAMPUS_QA_SCRIPT")?).ok()
+    }
+
+    pub fn report(body: &[u8]) {
+        let Some(path) = std::env::var_os("CAMPUS_QA_REPORT") else {
+            return;
+        };
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path);
+        if let Ok(mut f) = file {
+            let _ = f.write_all(body).and_then(|()| f.write_all(b"\n"));
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn store() -> Option<[u8; 16]> {
+        let hex = std::env::var("CAMPUS_QA_STORE").ok()?;
+        u128::from_str_radix(&hex, 16).ok().map(u128::to_be_bytes)
+    }
+}
+
+/// Material links open in the student's browser, never inside Campus. Only
+/// web and mail links leave: a `file:` or custom-scheme link could launch
+/// something the student did not choose.
+fn open_externally(url: &tauri::Url) {
+    if !matches!(url.scheme(), "http" | "https" | "mailto") {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let opener = std::process::Command::new("/usr/bin/open")
+        .arg(url.as_str())
+        .spawn();
+    #[cfg(windows)]
+    let opener = std::process::Command::new("rundll32.exe")
+        .args(["url.dll,FileProtocolHandler", url.as_str()])
+        .spawn();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let opener = std::process::Command::new("xdg-open")
+        .arg(url.as_str())
+        .spawn();
+    match opener {
+        // Reaped on its own thread, so no zombie stays behind.
+        Ok(mut child) => {
+            std::thread::spawn(move || child.wait());
+        }
+        Err(e) => eprintln!("[campus] could not open a link: {e}"),
+    }
+}
+
+/// The window has no title bar on a Mac, so the page asks for the two things a
+/// title bar did (`src/app/window-chrome.ts`). Tauri's own way is a capability,
+/// and this page has none: here it can move and zoom its window, nothing else.
+#[cfg(target_os = "macos")]
+fn window_gesture(app: &AppHandle, request: &tauri::http::Request<Vec<u8>>) -> Option<Vec<u8>> {
+    use tauri::Manager;
+
+    let what = request.uri().path().strip_prefix("/__window/")?;
+    if request.method() == tauri::http::Method::POST
+        && let Some(window) = app.get_webview_window("main")
+    {
+        if what == "state" {
+            let full = window.is_fullscreen().unwrap_or(false);
+            return Some(if full {
+                b"fullscreen".to_vec()
+            } else {
+                b"window".to_vec()
+            });
+        }
+        let _ = match what {
+            "drag" => window.start_dragging(),
+            "zoom" if window.is_maximized().unwrap_or(false) => window.unmaximize(),
+            "zoom" => window.maximize(),
+            _ => Ok(()),
+        };
+    }
+    Some(Vec::new())
+}
+
+/// No agent run and no open microphone may outlive the window.
+fn stop_children() {
+    if let Some(campus) = CAMPUS.get() {
+        campus.agent.shutdown();
+    }
+}
+
+/// The two spellings of Campus's own origin (see `ORIGINS`).
+fn is_own_page(url: &tauri::Url) -> bool {
+    url.scheme() == SCHEME || url.host_str() == Some("campus.localhost")
+}
+
+/// A test window keeps its title on show; see where it is set.
+#[cfg(target_os = "macos")]
+fn qa_script_is_absent() -> bool {
+    #[cfg(debug_assertions)]
+    return qa::script().is_none();
+    #[cfg(not(debug_assertions))]
+    true
+}
+
 fn main() {
+    agent::hold_termination_signals();
+    agent::on_termination(stop_children);
     let started = Instant::now();
     let (roots, rejected) = Campus::roots_from_env();
     for entry in &rejected {
@@ -93,7 +232,14 @@ fn main() {
     }
 
     tauri::Builder::default()
-        .register_asynchronous_uri_scheme_protocol(SCHEME, |_ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, request, responder| {
+            #[cfg(target_os = "macos")]
+            if let Some(said) = window_gesture(ctx.app_handle(), &request) {
+                responder.respond(HttpResponse::new(said));
+                return;
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = ctx;
             let Some(campus) = CAMPUS.get().cloned() else {
                 responder.respond(
                     HttpResponse::builder()
@@ -103,7 +249,13 @@ fn main() {
                 );
                 return;
             };
-            // Disk work off the WebView thread.
+            #[cfg(debug_assertions)]
+            if request.uri().path() == qa::REPORT_PATH {
+                qa::report(request.body());
+                responder.respond(HttpResponse::new(Vec::new()));
+                return;
+            }
+            // Disk work and long polls off the WebView thread.
             std::thread::spawn(move || {
                 let response = campus.respond(&to_request(&request));
                 responder.respond(to_response(response));
@@ -116,27 +268,67 @@ fn main() {
                     allowed_origins: ORIGINS.iter().map(|o| (*o).to_owned()).collect(),
                     token: api::mint_token(),
                 },
-                Box::new(EmbeddedAssets(app.handle().clone())),
+                Box::new(EmbeddedAssets::new(app.handle().clone())),
             );
             let _ = CAMPUS.set(Arc::new(campus));
 
             let url: tauri::Url = format!("{SCHEME}://localhost/").parse()?;
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url))
+            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url))
                 .title("Campus")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(390.0, 600.0)
                 .center()
                 .visible(true)
-                .build()?;
-            let _ = window;
+                .on_new_window(|url, _features| {
+                    open_externally(&url);
+                    NewWindowResponse::Deny
+                })
+                .on_navigation(|url| {
+                    let own = is_own_page(url);
+                    if !own {
+                        open_externally(url);
+                    }
+                    own
+                });
+            // No title bar: the page reaches the top edge and the lights sit in the
+            // rail, on the same line as the name (`[data-chrome='mac']` in shell.css).
+            #[cfg(target_os = "macos")]
+            let builder = builder
+                .title_bar_style(tauri::TitleBarStyle::Overlay)
+                .hidden_title(qa_script_is_absent())
+                .traffic_light_position(tauri::LogicalPosition::new(22.0, 40.0));
+            // A test window works on a throwaway folder: it says so, or it reads as a
+            // Campus that lost everything.
+            #[cfg(debug_assertions)]
+            let builder = match qa::script() {
+                Some(_) => builder.title("Campus (ventana de prueba)"),
+                None => builder,
+            };
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            let builder = match qa::store() {
+                Some(id) => builder.data_store_identifier(id),
+                None => builder,
+            };
+            builder.build()?;
             trace("window_created", started);
             Ok(())
         })
-        .on_page_load(move |_webview, payload| {
+        .on_page_load(move |webview, payload| {
             if matches!(payload.event(), PageLoadEvent::Finished) {
                 trace("page_load_finished", started);
+                #[cfg(debug_assertions)]
+                if let Some(script) = qa::script() {
+                    let _ = webview.eval(script);
+                }
+                #[cfg(not(debug_assertions))]
+                let _ = webview;
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Campus");
+        .build(tauri::generate_context!())
+        .expect("error while running Campus")
+        .run(|_app, event| {
+            if matches!(event, RunEvent::Exit) {
+                stop_children();
+            }
+        });
 }

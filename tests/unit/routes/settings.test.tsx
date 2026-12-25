@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ToastProvider } from '@/components/toast'
 import { BackendProvider } from '@/lib/backends/context'
 import type { CampusBackend } from '@/lib/backends/types'
 import { Route } from '@/routes/_app/settings'
@@ -85,7 +86,9 @@ function mount(
           <ThemeProvider>
             <RequiresAccountProvider value={requiresAccount}>
               <WorkspaceProvider value={workspace}>
-                <Outlet />
+                <ToastProvider>
+                  <Outlet />
+                </ToastProvider>
               </WorkspaceProvider>
             </RequiresAccountProvider>
           </ThemeProvider>
@@ -126,30 +129,28 @@ describe('Ajustes with a local folder', () => {
 
     expect(await screen.findByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Cuenta' })).toBeNull()
-    expect(screen.queryByText('Tu cuenta')).toBeNull()
-    expect(screen.queryByText('Email')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Tus datos' })).toBeInTheDocument()
+    expect(screen.queryByText('Sesión')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).toBeNull()
   })
 
-  it('shows which folder is open, by name and by path', async () => {
+  it('shows which folder is open, with its path on hover', async () => {
     mount(folder(), false, undefined, '/settings?seccion=espacio')
 
-    const section = await screen.findByRole('region', { name: 'Espacio de trabajo' })
-    expect(within(section).getByText('En esta computadora')).toBeInTheDocument()
-    // Once, in its own row: the old card repeated it in a header block and a 'Nombre' row.
-    expect(within(section).getByText('Campus', { exact: true })).toBeInTheDocument()
-    expect(within(section).getByText('/home/estudiante/Campus')).toBeInTheDocument()
+    const section = await screen.findByRole('region', { name: 'Tus datos' })
+    expect(within(section).getByText('Campus', { exact: true })).toHaveAttribute(
+      'title',
+      '/home/estudiante/Campus',
+    )
   })
 
   it('offers both exports under "Tus datos"', async () => {
     mount(folder(), false, undefined, '/settings?seccion=datos')
 
     const section = await screen.findByRole('region', { name: 'Tus datos' })
+    expect(within(section).getByRole('button', { name: 'Todo' })).toBeInTheDocument()
     expect(
-      within(section).getByRole('button', { name: 'Descargar mis datos (JSON)' }),
-    ).toBeInTheDocument()
-    expect(
-      within(section).getByRole('button', { name: 'Mis fechas (.ics)' }),
+      within(section).getByRole('button', { name: 'Fechas para el calendario' }),
     ).toBeInTheDocument()
   })
 
@@ -158,9 +159,7 @@ describe('Ajustes with a local folder', () => {
     const change = vi.fn()
     mount(folder(change), false, undefined, '/settings?seccion=espacio')
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Cambiar de espacio de trabajo' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Cambiar de espacio' }))
 
     expect(change).toHaveBeenCalledOnce()
   })
@@ -178,17 +177,11 @@ describe('Ajustes with an account', () => {
   const account: WorkspaceValue = { folder: null, change: vi.fn() }
 
   it('keeps the account section and still offers to change workspace', async () => {
-    const user = userEvent.setup()
     mount(account, true, undefined, '/settings?seccion=cuenta')
 
-    expect(await screen.findByText('Tu cuenta')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Cuenta' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('link', { name: 'Espacio de trabajo' }))
-    expect(
-      await screen.findByRole('button', { name: 'Cambiar de espacio de trabajo' }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/no se sincronizan automáticamente/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cambiar de espacio' })).toBeInTheDocument()
   })
 
   it('shows the actual Cloud email, signs out and redirects only after success', async () => {
@@ -196,7 +189,7 @@ describe('Ajustes with an account', () => {
     auth.session = { user: { email: 'estudiante@example.com' } }
     mount(account, true, undefined, '/settings?seccion=cuenta')
 
-    const section = await screen.findByRole('region', { name: 'Tu cuenta' })
+    const section = await screen.findByRole('region', { name: 'Cuenta' })
     expect(within(section).getByText('estudiante@example.com')).toBeInTheDocument()
     await user.click(within(section).getByRole('button', { name: 'Cerrar sesión' }))
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce())
@@ -235,13 +228,13 @@ describe('appearance preferences', () => {
     expect(
       within(colorGroup)
         .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Azul Campus', 'Verde', 'Coral', 'Violeta'])
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Naranja', 'Azul', 'Verde', 'Violeta'])
     expect(within(themeGroup).getByRole('button', { name: 'Claro' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(within(colorGroup).getByRole('button', { name: 'Azul Campus' })).toHaveAttribute(
+    expect(within(colorGroup).getByRole('button', { name: 'Naranja' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -289,7 +282,7 @@ describe('appearance preferences', () => {
 })
 
 describe('Tu carrera', () => {
-  it('shows the short plan name and keeps the full resolution behind "Ver detalle"', async () => {
+  it('shows the short plan name, with the full resolution on hover', async () => {
     plan.value = {
       hasContext: true,
       context: null,
@@ -299,31 +292,27 @@ describe('Tu carrera', () => {
         sourceUrl: null,
       },
     }
-    mount({ folder: FOLDER, change: vi.fn() }, false)
+    mount({ folder: FOLDER, change: vi.fn() }, false, undefined, '/settings?seccion=carrera')
 
-    expect(await screen.findByText('TO 2024')).toBeInTheDocument()
-    const detail = screen.getByText(/Resolución C.D. N° 850\/2023/).closest('details')!
-    expect(detail.open).toBe(false)
+    expect((await screen.findByText('TO 2024')).title).toMatch(/Resolución C.D. N° 850/)
   })
 })
 
 describe('Privacidad', () => {
-  const POLICY = [
-    /contamos cuántas personas usan Campus por semana/,
-    /sin leer el contenido/,
-    'El modo Local no mide nada.',
-    'No vendemos tus datos.',
-    'Datos agregados para universidades: no existe.',
-    'Si algún día existe, va a estar apagado y vas a decidir vos.',
-  ]
+  const policy = async (region: string) => {
+    const section = await screen.findByRole('region', { name: region })
+    return within(section).getByText('Privacidad').closest('details')!
+  }
 
-  it('Local: states the policy, with no metrics switch and no account deletion', async () => {
+  it('Local: says it all stays in the folder, with no metrics switch nor account', async () => {
     mount({ folder: FOLDER, change: vi.fn() }, false, undefined, '/settings?seccion=privacidad')
 
-    const section = await screen.findByRole('region', { name: 'Privacidad' })
-    for (const line of POLICY) expect(within(section).getByText(line)).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Borrar mi cuenta' })).toBeNull()
+    const small = await policy('Tus datos')
+    expect(small.open).toBe(false)
+    expect(small).toHaveTextContent('Todo queda en archivos de tu carpeta')
+    expect(small).toHaveTextContent('Open-Meteo')
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Borrar mi cuenta' })).toBeNull()
   })
 
   it('Cloud: the metrics switch shows the saved choice and changes it', async () => {
@@ -331,11 +320,10 @@ describe('Privacidad', () => {
     const { backend, calls } = fakeBackend(true)
     mount({ folder: null, change: vi.fn() }, true, backend, '/settings?seccion=privacidad')
 
-    const section = await screen.findByRole('region', { name: 'Privacidad' })
-    for (const line of POLICY) expect(within(section).getByText(line)).toBeInTheDocument()
-    const box = within(section).getByRole('checkbox', {
-      name: 'Ayudanos a mejorar: contamos clics, nunca lo que escribís',
-    })
+    const small = await policy('Cuenta')
+    expect(small).toHaveTextContent('contamos clics, nunca lo que escribís')
+    expect(small).toHaveTextContent('No vendemos datos')
+    const box = screen.getByRole('switch', { name: 'Contar mis clics' })
     await waitFor(() => expect(box).toBeEnabled())
     expect(box).not.toBeChecked()
 
@@ -348,13 +336,13 @@ describe('Privacidad', () => {
 describe('Borrar mi cuenta', () => {
   beforeEach(() => sessionStorage.clear())
 
-  it('sits next to a visible link to download the data', async () => {
+  it('sits under the download of everything', async () => {
     mount({ folder: null, change: vi.fn() }, true, undefined, '/settings?seccion=cuenta')
-    const section = await screen.findByRole('region', { name: 'Borrar mi cuenta' })
-    expect(within(section).getByRole('link', { name: 'Descargar mis datos' })).toHaveAttribute(
-      'href',
-      '/settings?seccion=datos',
-    )
+    const download = await screen.findByRole('button', { name: 'Todo' })
+    const remove = screen.getByRole('button', { name: 'Borrar mi cuenta' })
+    expect(
+      download.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('deletes only after the student types BORRAR, then signs out', async () => {
@@ -362,7 +350,7 @@ describe('Borrar mi cuenta', () => {
     const { backend, calls } = fakeBackend(true)
     mount({ folder: null, change: vi.fn() }, true, backend, '/settings?seccion=cuenta')
 
-    const section = await screen.findByRole('region', { name: 'Borrar mi cuenta' })
+    const section = await screen.findByRole('region', { name: 'Cuenta' })
     await user.click(within(section).getByRole('button', { name: 'Borrar mi cuenta' }))
 
     const dialog = await screen.findByRole('dialog', { name: '¿Borrar tu cuenta?' })
@@ -390,7 +378,7 @@ describe('Borrar mi cuenta', () => {
     calls.deleteAccount.mockRejectedValueOnce(new Error('network'))
     mount({ folder: null, change: vi.fn() }, true, backend, '/settings?seccion=cuenta')
 
-    const section = await screen.findByRole('region', { name: 'Borrar mi cuenta' })
+    const section = await screen.findByRole('region', { name: 'Cuenta' })
     await user.click(within(section).getByRole('button', { name: 'Borrar mi cuenta' }))
     const dialog = await screen.findByRole('dialog', { name: '¿Borrar tu cuenta?' })
     await user.type(within(dialog).getByLabelText('Escribí BORRAR para confirmar'), 'BORRAR')
@@ -407,21 +395,20 @@ describe('Borrar mi cuenta', () => {
 describe('section navigation', () => {
   const local = (): WorkspaceValue => ({ folder: FOLDER, change: vi.fn() })
 
-  it('groups the sections under Tu cursada and Cuenta, Carrera open by default', async () => {
+  it('is five sections, Estudio open by default', async () => {
     mount({ folder: null, change: vi.fn() }, true)
 
     const nav = await screen.findByRole('navigation', { name: 'Secciones de ajustes' })
-    expect(within(nav).getByRole('list', { name: 'Tu cursada' })).toBeInTheDocument()
     expect(
-      within(within(nav).getByRole('list', { name: 'Cuenta' }))
+      within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Espacio de trabajo', 'Privacidad', 'Tus datos', 'Cuenta'])
-    expect(within(nav).getByRole('link', { name: 'Carrera' })).toHaveAttribute(
+    ).toEqual(['Estudio', 'Carrera', 'Apariencia', 'Agentes', 'Cuenta'])
+    expect(within(nav).getByRole('link', { name: 'Estudio' })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    expect(screen.getByRole('region', { name: 'Tu carrera' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Estudio' })).toBeInTheDocument()
     // One section at a time.
     expect(screen.queryByRole('region', { name: 'Apariencia' })).toBeNull()
   })
@@ -434,26 +421,26 @@ describe('section navigation', () => {
     await user.click(within(nav).getByRole('link', { name: 'Apariencia' }))
 
     expect(await screen.findByRole('region', { name: 'Apariencia' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Tu carrera' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Estudio' })).toBeNull()
     expect(router.state.location.search).toEqual({ seccion: 'apariencia' })
     expect(within(nav).getByRole('link', { name: 'Apariencia' })).toHaveAttribute(
       'aria-current',
       'page',
     )
-    expect(within(nav).getByRole('link', { name: 'Carrera' })).not.toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Estudio' })).not.toHaveAttribute(
       'aria-current',
     )
   })
 
   it('deep-links a section by ?seccion=', async () => {
     mount(local(), false, undefined, '/settings?seccion=asistente')
-    expect(await screen.findByRole('region', { name: 'Asistente' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Agentes' })).toBeInTheDocument()
   })
 
   it('drops an unknown section and shows the default one', async () => {
     mount(local(), false, undefined, '/settings?seccion=nada')
-    expect(await screen.findByRole('region', { name: 'Tu carrera' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Carrera' })).toHaveAttribute(
+    expect(await screen.findByRole('region', { name: 'Estudio' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Estudio' })).toHaveAttribute(
       'aria-current',
       'page',
     )
@@ -461,15 +448,9 @@ describe('section navigation', () => {
     expect(document.querySelector('[data-view]')).toHaveAttribute('data-view', 'list')
   })
 
-  it('does not open Cuenta where there is no account', async () => {
-    mount(local(), false, undefined, '/settings?seccion=cuenta')
-    expect(await screen.findByRole('region', { name: 'Tu carrera' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Tu cuenta' })).toBeNull()
-  })
-
   it.each([
-    ['#asistente', 'asistente', 'Asistente'],
-    ['#settings-export', 'datos', 'Tus datos'],
+    ['#asistente', 'asistente', 'Agentes'],
+    ['#settings-export', 'cuenta', 'Tus datos'],
   ])('sends the old anchor %s to its section', async (hash, seccion, region) => {
     const router = mount(local(), false, undefined, `/settings${hash}`)
     expect(await screen.findByRole('region', { name: region })).toBeInTheDocument()
@@ -485,20 +466,20 @@ describe('on a phone', () => {
     mount(local(), false)
     await screen.findByRole('navigation', { name: 'Secciones de ajustes' })
     expect(screenRoot()).toHaveAttribute('data-view', 'list')
-    expect(screen.queryByRole('link', { name: 'Todos los ajustes' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Ajustes' })).toBeNull()
   })
 
-  it('a picked section carries "Todos los ajustes" back to the list', async () => {
+  it('a picked section carries a way back to the list', async () => {
     const user = userEvent.setup()
     const router = mount(local(), false, undefined, '/settings?seccion=privacidad')
 
-    const back = await screen.findByRole('link', { name: 'Todos los ajustes' })
+    const back = await screen.findByRole('link', { name: 'Ajustes' })
     expect(screenRoot()).toHaveAttribute('data-view', 'section')
     expect(back).toHaveAttribute('href', '/settings')
 
     await user.click(back)
     await waitFor(() => expect(screenRoot()).toHaveAttribute('data-view', 'list'))
     expect(router.state.location.search).toEqual({})
-    expect(screen.queryByRole('link', { name: 'Todos los ajustes' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Ajustes' })).toBeNull()
   })
 })

@@ -1,0 +1,102 @@
+.art-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+/* The ball. The canvas paints it; the gradient is what is left without WebGL. */
+.art-orb {
+  position: relative;
+  display: block;
+  width: 10rem;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 24%,
+    var(--c-surface),
+    color-mix(in srgb, var(--c-accent) 26%, var(--c-surface)) 130%
+  );
+  box-shadow:
+    var(--glass-edge),
+    0 18px 40px -18px rgb(var(--shadow-tint) / 0.4);
+  color: var(--c-ink);
+  touch-action: manipulation;
+}
+.art-orb[data-glass] {
+  background: none;
+  box-shadow: 0 22px 44px -20px
+    color-mix(in srgb, var(--c-accent) 40%, rgb(var(--shadow-tint) / 0.6));
+}
+/* In the dark a coloured shadow is a glow, and a glow is a stain. */
+:root[data-theme='dark'] .art-orb[data-glass] {
+  box-shadow: 0 22px 44px -18px rgb(0 0 0 / 0.8);
+}
+.art-orb:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+}
+.art-ball {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.art-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3cqi;
+}
+.art-value {
+  font-size: 19cqi;
+  font-weight: var(--font-weight-title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.art-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  max-width: 74cqi;
+  font-size: clamp(0.75rem, 7cqi, 0.9375rem);
+  font-weight: var(--font-weight-label);
+  line-height: 1.2;
+}
+.art-symbol {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Yours now: it lands. Nothing leans or hops under the pointer. */
+  .rail-link[aria-current='page'] .art-icon,
+  .phone-tab[aria-current='page'] .art-icon {
+    animation: icon-land var(--spring-snap);
+  }
+
+  .art-orb {
+    transition: transform var(--spring-snap);
+  }
+  .art-orb:active {
+    transform: scale(0.965);
+    transition: transform var(--duration-quick) var(--ease-out-quiet);
+  }
+}
+
+/* Cancel an in-flight transition when the system preference changes. */
+@media (prefers-reduced-motion: reduce) {
+  .art-orb {
+    transition: none;
+  }
+}
+@keyframes icon-land {
+  from {
+    scale: 0.7;
+  }
+}

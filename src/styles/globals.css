@@ -1,4 +1,4 @@
-@import './prompt.css';
+@import './type.css';
 /* Cascade order, declared before anything can imply one.
  *
  * DayFlow ships a COMPILED Tailwind build. Dropping it in unlayered would put a
@@ -24,12 +24,22 @@
  * they declare. Nothing else may import a stylesheet. */
 @import './tokens.css';
 @import './base.css';
+@import './controls.css';
 @import './brand.css';
 @import './campus-blue.css';
-@import './blue-secondary.css';
 @import './blue-onboarding.css';
 @import './radar.css';
 @import './blue-startup.css';
 @import './settings.css';
+@import './capture.css';
+@import './shelf.css';
+@import './workspace.css';
+@import './palette.css';
 @import './course.css';
+@import '../components/art/art.css';
+@import './shell.css';
+@import './study.css';
+@import './finals.css';
+@import './career.css';
+@import './motion.css';
 @import '../features/landing/landing.css';

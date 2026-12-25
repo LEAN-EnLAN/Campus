@@ -27,7 +27,7 @@ export function FeedbackDialog({ open, onClose }: { open: boolean; onClose: () =
           title="Contanos algo"
           description={
             feedback
-              ? 'Una idea, algo que no anda o algo que te gustó. Lo lee una persona del equipo.'
+              ? 'Lo lee una persona del equipo.'
               : 'En el modo Local, Campus no envía nada desde la app.'
           }
           icon={<MessageCircleHeart />}
@@ -69,7 +69,7 @@ function FeedbackForm({ onDone }: { onDone: () => void }) {
         maxLength={FEEDBACK_MAX}
         rows={5}
         disabled={pending}
-        hint="Junto con tu mensaje enviamos en qué pantalla estabas y la versión de Campus."
+        hint="Va con la pantalla en la que estás y la versión."
       />
       {send.isError ? (
         <p role="alert" className="text-danger text-sm font-medium">

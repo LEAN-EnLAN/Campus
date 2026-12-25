@@ -3,47 +3,28 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Page header — editorial, not a dashboard banner.
- *
- * The serif title is the one place per screen where Campus reads like a notebook
- * rather than an app. `eyebrow` carries the academic context above it.
+ * Page header: the name of the screen at app size, and what you can do from here.
  */
 export function PageHeader({
-  eyebrow,
   title,
-  description,
   actions,
   className,
 }: {
-  eyebrow?: ReactNode
   title: ReactNode
-  description?: ReactNode
   actions?: ReactNode
   className?: string
 }) {
   return (
-    <header
-      className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}
-    >
-      <div className="min-w-0 flex-1">
-        {eyebrow ? (
-          <p className="text-ink-muted mb-1 text-xs font-medium tracking-wide uppercase">
-            {eyebrow}
-          </p>
-        ) : null}
-        <h1 className="text-ink font-serif text-2xl leading-tight font-medium sm:text-3xl">
-          {title}
-        </h1>
-        {description ? (
-          <p className="text-ink-muted mt-1.5 max-w-prose text-sm">{description}</p>
-        ) : null}
+    <header className={cn('blue-screen-head', className)}>
+      <div className="min-w-0 flex-1 basis-36">
+        <h1 className="page-title">{title}</h1>
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </header>
   )
 }
 
-/** A quiet section label with a hairline running to the edge of the surface. */
+/** What a group of rows is, and how many there are. */
 export function SectionHeading({
   children,
   aside,
@@ -56,12 +37,9 @@ export function SectionHeading({
   className?: string
 }) {
   return (
-    <div className={cn('flex items-baseline gap-3', className)}>
-      <h2 id={id} className="text-2xs text-ink-muted tracking-eyebrow font-semibold uppercase">
-        {children}
-      </h2>
-      <span aria-hidden="true" className="bg-rule-soft h-px flex-1" />
-      {aside ? <span className="text-ink-muted text-xs">{aside}</span> : null}
+    <div className={cn('section-name', className)}>
+      <h2 id={id}>{children}</h2>
+      {aside ? <span>{aside}</span> : null}
     </div>
   )
 }

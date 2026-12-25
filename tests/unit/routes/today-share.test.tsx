@@ -3,12 +3,12 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ToastProvider } from '@/components/toast'
 import type { QuickCaptureValues } from '@/components/quick-capture'
 import type { AcademicItem } from '@/domain/types'
 import { acceptSharedCapture, PENDING_CAPTURE_KEY } from '@/features/items/share'
 import { Route } from '@/routes/_app/today'
 
+import { TodayProviders } from '../../support/today-providers'
 import { renderRoute } from '../helpers/render-route'
 
 /**
@@ -91,9 +91,9 @@ const item = (id: string, over: Partial<AcademicItem> = {}): AcademicItem => ({
 
 const mount = () =>
   renderRoute(() => (
-    <ToastProvider>
+    <TodayProviders>
       <Today />
-    </ToastProvider>
+    </TodayProviders>
   ))
 
 beforeEach(() => {

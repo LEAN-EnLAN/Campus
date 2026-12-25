@@ -1,0 +1,403 @@
+/* The app shell (components/academic-shell.tsx).
+ *
+ * The composer surface and the glass recipe below (tinted fill + backdrop blur +
+ * hairline drawn inside) are adapted from T3 Code, MIT. See THIRD_PARTY_NOTICES.md. */
+.glass {
+  background: var(--c-glass);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+  box-shadow: var(--glass-edge), var(--shadow-glass);
+}
+/* The scene behind everything and the panes that bend it (components/glass). */
+.glass-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+:is(.campus-blue, .blue-startup):has(> .glass-backdrop) {
+  isolation: isolate;
+  background: none;
+}
+:has(> .glass-fill) {
+  isolation: isolate;
+}
+.glass:has(> .glass-fill):not(.peek, .rail, .phone-tabs) {
+  position: relative;
+}
+.glass-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.glass[data-glass] {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--shadow-glass);
+}
+/* An empty list: the same quiet pane as a full one (components/empty-state). */
+.empty-pane {
+  border-radius: var(--radius-2xl);
+  background: var(--c-glass);
+  box-shadow: var(--glass-edge);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--c-surface);
+  }
+}
+
+/* The demo's notice stays put on a wide screen, and what is as tall as the window
+   gives it its room. */
+.demo-banner {
+  position: relative;
+  z-index: 20;
+}
+.workspace-frame {
+  height: calc(100dvh - var(--demo-h, 0px));
+  overflow: hidden;
+}
+@media (min-width: 768px) {
+  :root:has(.demo-banner) {
+    --demo-h: 3.25rem;
+  }
+  .demo-banner {
+    position: sticky;
+    top: 0;
+  }
+  .demo-banner > aside {
+    height: var(--demo-h);
+  }
+}
+/* A workspace (Calendario, Notas) is one pane as tall as the rail beside it. */
+.workspace-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--c-glass);
+}
+@media (min-width: 768px) {
+  .workspace-pane {
+    margin: 0.75rem;
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--glass-edge);
+  }
+}
+/* What you can do to a row shows up when you get to it. Under a thumb, always. */
+@media (hover: hover) {
+  .reveal {
+    opacity: 0;
+    transition: opacity var(--duration-quick) var(--ease-out-quiet);
+  }
+  :is(li, .group):is(:hover, :focus-within) .reveal {
+    opacity: 1;
+  }
+}
+
+/* Campus's own window on a Mac: the lights float over the rail (app/window-chrome). */
+:root[data-chrome='mac'] {
+  & .phone-top {
+    padding-left: 5rem;
+  }
+  & :is(.blue-onboarding-container, .blue-startup-content) {
+    padding-top: 2.25rem;
+  }
+  &:not([data-fullscreen]) .rail-toggle:not(.rail *) {
+    left: 6rem;
+  }
+}
+
+.rail {
+  display: none;
+}
+@media (min-width: 768px) {
+  .rail {
+    position: sticky;
+    top: calc(0.75rem + var(--demo-h, 0px));
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    --rail: 15rem;
+    width: var(--rail);
+    height: calc(100dvh - 1.5rem - var(--demo-h, 0px));
+    margin: 0.75rem 0 0.75rem 0.75rem;
+    border-radius: var(--radius-2xl);
+  }
+  /* Put away: it waits outside the window, and slides over the page to be looked at. */
+  [data-rail='hidden'] .rail {
+    margin-left: calc(-1 * var(--rail));
+
+    &[data-peeking] {
+      translate: calc(var(--rail) + 0.75rem) 0;
+    }
+  }
+  [data-rail='hidden'] #contenido:not(.workspace-pane) {
+    padding-top: 3.75rem;
+  }
+  [data-rail='hidden'] .workspace-pane {
+    margin-top: 3.5rem;
+  }
+  .rail,
+  #contenido {
+    transition:
+      margin var(--spring-glide),
+      padding var(--spring-glide),
+      translate var(--spring-glide);
+  }
+}
+.rail-toggle {
+  display: none;
+}
+@media (min-width: 768px) {
+  .rail-toggle {
+    position: absolute;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-sm);
+    color: var(--c-ink-2);
+    transition:
+      background-color var(--duration-quick) var(--ease-out-quiet),
+      color var(--duration-quick) var(--ease-out-quiet);
+
+    & svg {
+      width: 1.0625rem;
+      height: 1.0625rem;
+      stroke-width: 1.75;
+    }
+    &:hover {
+      background: var(--c-fill-2);
+      color: var(--c-ink);
+    }
+  }
+  .rail-toggle:not(.rail *) {
+    position: fixed;
+    top: calc(1.5rem + var(--demo-h, 0px));
+    right: auto;
+    left: 1rem;
+    z-index: 25;
+  }
+}
+.rail-top {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+}
+.rail-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+  padding: 0.75rem 0.625rem 0.625rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.rail-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--c-ink);
+}
+/* The wordmark is the one place that shouts, and it does it quietly. */
+.rail-brand .display {
+  font-family: var(--font-brand);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-brand);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.rail-brand .campus-logo {
+  font-size: var(--text-sm);
+}
+.rail-group {
+  display: grid;
+  gap: 1px;
+}
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 2.125rem;
+  padding: 0 0.6rem;
+  border-radius: var(--radius-lg);
+  color: var(--c-ink-2);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-label);
+  text-align: left;
+  transition:
+    background-color var(--duration-quick) var(--ease-out-quiet),
+    color var(--duration-quick) var(--ease-out-quiet);
+}
+.rail-link .art-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.rail-link:hover:not([aria-current='page']) {
+  background: var(--c-fill);
+}
+.rail-link:hover {
+  color: var(--c-ink);
+}
+/* What marks the current one is the thumb that slides behind it (controls.css). */
+.rail-link[aria-current='page'] {
+  color: var(--c-ink);
+}
+.rail-link[aria-current='page'] .art-icon {
+  color: var(--c-accent);
+}
+.rail-link kbd {
+  margin-left: auto;
+  color: var(--c-ink-2);
+  font: inherit;
+  font-size: var(--text-2xs);
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out-quiet);
+}
+.rail-link:is(:hover, :focus-visible) kbd {
+  opacity: 1;
+}
+.rail-foot {
+  margin-top: auto;
+}
+@media (max-height: 640px) {
+  .rail-scroll {
+    gap: 0.75rem;
+  }
+}
+
+/* At the foot of the rail the account opens upwards and says its name. */
+.campus-account[data-tone='rail'] {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: var(--hairline) solid var(--c-line);
+}
+.campus-account[data-tone='rail'] .campus-account-trigger {
+  justify-content: flex-start;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-md);
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+}
+.campus-account[data-tone='rail'] .campus-account-avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.campus-account-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.campus-account[data-tone='rail'] .campus-account-popover {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: 4.5rem;
+  left: 1.25rem;
+}
+/* A filtered ancestor would become the containing block and clip the popover. */
+.rail-scroll:has(.campus-account-popover) {
+  overflow: visible;
+}
+
+.phone-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  background: color-mix(in srgb, var(--c-canvas) 82%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.phone-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-md);
+  color: var(--c-ink-2);
+}
+.phone-tabs {
+  position: fixed;
+  right: 0.75rem;
+  bottom: calc(0.6rem + env(safe-area-inset-bottom));
+  left: 0.75rem;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 0.25rem;
+  border-radius: var(--radius-2xl);
+}
+@media (min-width: 768px) {
+  .phone-top,
+  .phone-tabs {
+    display: none;
+  }
+}
+.phone-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 3.35rem;
+  border-radius: var(--radius-xl);
+  color: var(--c-ink-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-label);
+}
+.phone-tab:is([aria-current='page'], [aria-expanded='true']) {
+  color: var(--c-ink);
+  background: var(--c-fill);
+}
+.phone-tab[aria-current='page'] .art-icon {
+  color: var(--c-accent);
+}
+
+/* A drawing standing in for a picture: one mark on a small pane. */
+.art-tile {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow:
+    var(--glass-edge),
+    0 6px 18px -8px rgb(var(--shadow-tint) / 0.18);
+  color: var(--c-accent);
+}
+.art-tile > .art-icon {
+  width: 52%;
+  height: 52%;
+}
+.art-tile-bare {
+  background: none;
+  box-shadow: none;
+}

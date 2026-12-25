@@ -60,14 +60,6 @@ describe('Startup on a hosted build (no Vault API)', () => {
     expect(screen.queryByRole('button', { name: 'Abrir' })).toBeNull()
   })
 
-  it('explains, in one note, where saving on the computer does work', async () => {
-    mount({ store: memoryStore(), vaultAvailable: false })
-
-    expect(
-      await screen.findByText(/Si querés guardar todo en tu computadora, abrí Campus ahí/),
-    ).toBeTruthy()
-  })
-
   it('makes Campus Cloud the primary action', async () => {
     const user = userEvent.setup()
     const openCloud = vi.fn(
@@ -78,7 +70,7 @@ describe('Startup on a hosted build (no Vault API)', () => {
     const button = await screen.findByRole('button', { name: 'Entrar o crear cuenta' })
     // `primary` is the one loud variant (bg-accent); the plain bordered button
     // is what the Vault-first picker uses.
-    expect(button.className).toContain('bg-accent')
+    expect(button.className).toContain('bg-ink ')
 
     await user.click(button)
     expect(await screen.findByText('app abierta')).toBeTruthy()

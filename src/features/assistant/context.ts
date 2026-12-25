@@ -7,7 +7,7 @@ import { dueDateLabel, dueTimeLabel } from '@/features/items/due'
 import { itemKindLabel } from '@/features/items/kind-label'
 import { useAcademicItems } from '@/features/items/queries'
 import { buildToday, type UpcomingEntry } from '@/features/items/today-model'
-import { pendingFinalRows } from '@/features/plan/pending-finals-model'
+import { pendingFinalRows } from '@/features/finals/finals-model'
 import type { AgendaEntry } from '@/domain/agenda'
 
 /**

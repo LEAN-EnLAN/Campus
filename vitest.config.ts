@@ -1,7 +1,19 @@
+import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath, URL } from 'node:url'
 
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+
+// macOS hands out a temp folder behind a symlink (/var → /private/var). The vault
+// refuses paths that resolve elsewhere, so tests must start from the real one.
+process.env.TMPDIR = realpathSync(tmpdir())
+
+// Node 25+ defines its own `localStorage`, undefined without a backing file, and it
+// hides jsdom's. Older Nodes do not know the flag, so it is only passed where needed.
+const execArgv = process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage')
+  ? ['--no-experimental-webstorage']
+  : []
 
 export default defineConfig({
   plugins: [react()],
@@ -11,6 +23,7 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    poolOptions: { forks: { execArgv }, threads: { execArgv } },
     environment: 'jsdom',
     // Windows filesystem/React tests do real IO and browser-like updates.
     // Spawning dozens of jsdom workers there causes incidental 5s timeouts

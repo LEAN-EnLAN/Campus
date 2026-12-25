@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  parseSettingsSearch,
-  resolveSettingsSection,
-  sectionFromLegacyHash,
-  settingsNav,
-} from './settings-sections'
+import { parseSettingsSearch, sectionFromLegacyHash, settingsNav } from './settings-sections'
 
 describe('parseSettingsSearch', () => {
   it('keeps a known section and drops anything else', () => {
@@ -14,28 +9,25 @@ describe('parseSettingsSearch', () => {
     expect(parseSettingsSearch({ seccion: 3 })).toEqual({})
     expect(parseSettingsSearch({ otra: 'cosa' })).toEqual({})
   })
+
+  it.each(['espacio', 'privacidad', 'datos'])('opens Cuenta for the old "%s"', (old) => {
+    expect(parseSettingsSearch({ seccion: old })).toEqual({ seccion: 'cuenta' })
+  })
 })
 
 describe('sectionFromLegacyHash', () => {
   it('maps the old one-page anchors to their sections', () => {
     expect(sectionFromLegacyHash('asistente')).toBe('asistente')
-    expect(sectionFromLegacyHash('#settings-export')).toBe('datos')
+    expect(sectionFromLegacyHash('#settings-export')).toBe('cuenta')
     expect(sectionFromLegacyHash('settings-delete-account')).toBe('cuenta')
     expect(sectionFromLegacyHash('')).toBeNull()
     expect(sectionFromLegacyHash('nada')).toBeNull()
   })
 })
 
-describe('settingsNav / resolveSettingsSection', () => {
-  it('offers Cuenta only with an account, and never opens it without one', () => {
-    const local = settingsNav({ hasAccount: false })
-    const cloud = settingsNav({ hasAccount: true })
-    const ids = (nav: typeof local) => nav.flatMap((g) => g.items.map((i) => i.id))
-
-    expect(ids(local)).not.toContain('cuenta')
-    expect(ids(cloud)).toContain('cuenta')
-    expect(resolveSettingsSection('cuenta', local)).toBe('carrera')
-    expect(resolveSettingsSection('cuenta', cloud)).toBe('cuenta')
-    expect(resolveSettingsSection(undefined, cloud)).toBe('carrera')
+describe('settingsNav', () => {
+  it('calls the last section by what it holds: an account, or only a folder', () => {
+    expect(settingsNav({ hasAccount: true }).at(-1)?.label).toBe('Cuenta')
+    expect(settingsNav({ hasAccount: false }).at(-1)?.label).toBe('Tus datos')
   })
 })

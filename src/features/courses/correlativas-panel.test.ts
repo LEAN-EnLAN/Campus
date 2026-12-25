@@ -28,12 +28,10 @@ describe('correlativasNote', () => {
   })
 
   it('keeps the honest "unknown" wording for a plan without published correlativas', () => {
-    expect(correlativasNote(viewOf(subject('a')), false)).toMatch(/no lo vamos a inventar/)
+    expect(correlativasNote(viewOf(subject('a')), false)).toMatch(/todavía no las publicó/)
   })
 
   it('says none are missing only when the plan is known', () => {
-    expect(correlativasNote(viewOf(subject('a')), true)).toBe(
-      'No te falta ninguna correlativa para cursar esta materia.',
-    )
+    expect(correlativasNote(viewOf(subject('a')), true)).toBe('No te falta ninguna.')
   })
 })

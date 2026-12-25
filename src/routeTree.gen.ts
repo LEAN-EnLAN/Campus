@@ -17,6 +17,7 @@ import { Route as DevRouteImport } from './routes/dev'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
+import { Route as AppFinalesRouteImport } from './routes/_app/finales'
 import { Route as AppLibraryRouteImport } from './routes/_app/library'
 import { Route as AppPlanRouteImport } from './routes/_app/plan'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
@@ -63,6 +64,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
 const AppCalendarRoute = AppCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFinalesRoute = AppFinalesRouteImport.update({
+  id: '/finales',
+  path: '/finales',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLibraryRoute = AppLibraryRouteImport.update({
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/calendar': typeof AppCalendarRoute
+  '/finales': typeof AppFinalesRoute
   '/library': typeof AppLibraryRoute
   '/plan': typeof AppPlanRoute
   '/settings': typeof AppSettingsRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/calendar': typeof AppCalendarRoute
+  '/finales': typeof AppFinalesRoute
   '/library': typeof AppLibraryRoute
   '/plan': typeof AppPlanRoute
   '/settings': typeof AppSettingsRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/_app/calendar': typeof AppCalendarRoute
+  '/_app/finales': typeof AppFinalesRoute
   '/_app/library': typeof AppLibraryRoute
   '/_app/plan': typeof AppPlanRoute
   '/_app/settings': typeof AppSettingsRoute
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/calendar'
+    | '/finales'
     | '/library'
     | '/plan'
     | '/settings'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/calendar'
+    | '/finales'
     | '/library'
     | '/plan'
     | '/settings'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/onboarding'
     | '/_app/calendar'
+    | '/_app/finales'
     | '/_app/library'
     | '/_app/plan'
     | '/_app/settings'
@@ -282,6 +294,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCalendarRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/finales': {
+      id: '/_app/finales'
+      path: '/finales'
+      fullPath: '/finales'
+      preLoaderRoute: typeof AppFinalesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/library': {
       id: '/_app/library'
       path: '/library'
@@ -343,6 +362,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppCalendarRoute: typeof AppCalendarRoute
+  AppFinalesRoute: typeof AppFinalesRoute
   AppLibraryRoute: typeof AppLibraryRoute
   AppPlanRoute: typeof AppPlanRoute
   AppSettingsRoute: typeof AppSettingsRoute
@@ -355,6 +375,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppCalendarRoute: AppCalendarRoute,
+  AppFinalesRoute: AppFinalesRoute,
   AppLibraryRoute: AppLibraryRoute,
   AppPlanRoute: AppPlanRoute,
   AppSettingsRoute: AppSettingsRoute,

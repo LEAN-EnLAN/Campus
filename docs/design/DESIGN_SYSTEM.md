@@ -1,15 +1,69 @@
-# Campus design system — Campus Blue (proposal 2)
+# Campus design system
 
-**Status:** the system behind what ships. It was approved as a look and built ad hoc; this
-document writes down the rules and the code now follows them. Authority order for visuals:
-this file → `docs/design/WORKSPACE_DESIGN.md` (editor/notebook behaviour; its _warm palette_ is
-superseded by Campus Blue) → `.claude/skills/campus-design-system`.
+**Status (2026-12-24):** Campus Blue is retired. The section "The system now" is the authority;
+the numbered sections below it remain only for what it does not contradict (roles, status never by
+colour alone, spacing, breakpoints, lint rules).
 
-**What it is:** a blue-and-white, light-only product. Prompt typeface. Structure is carried by
-hairline borders and white surfaces on a very pale blue page, not by shadows or colour fills.
-One loud colour (the accent blue), one loud voice for danger. Quiet illustrations, never
-decoration. Direction anti-patterns stay: stat-card soup, purple gradients, shadcn-demo look,
-everything-rounded.
+## The system now
+
+**One line:** an app at app size, made of glass. Few kinds of thing, generous in shape.
+
+- **Titles have weight, the rest is quiet.** System font everywhere, sentence case; Inter Tight only
+  in the wordmark. The name of a screen is 36px, 650, tight, on every screen alike; rows and nav
+  14px, section labels 13px; the number of the day, 68px. Capitals are for the wordmark.
+- **Nothing explains itself.** No subtitles, no hints under a control, no reason for a feature.
+  `PageHeader`, `EmptyState`, `SettingsRow` and `CourseSection` have no description prop on purpose.
+  What stays: academic facts and their source, unknown data, and what cannot be undone.
+- **Nothing shifts on a click.** Choosing, simulating or opening a card never moves what is already
+  on screen: details float over the page, bars sit in room that was always theirs, emphasis uses
+  `translate`, never margin or size.
+- **Shape is loud.** Pills, 28–40px radii, circles. One big glass surface per screen.
+- **Colour is a signal.** Neutral paper and ink; the accent (orange by default) only means
+  progress, choice or today. Primary buttons are ink. Four accents, and **the dark theme has its
+  own four**: light, soft tints with dark ink on them, never the day's colours on black. Fills never
+  land in the olive band (hues 50–140); `palette.ts` skips it.
+- **Glass has neutral edges.** White glint, almost no added saturation, no colour fringe.
+- **Glass is real.** `src/components/glass`: `Backdrop` paints a folded cloth once, white
+  by day and graphite at night, lit from where the hour says: no drawings, no colour glows. `GlassFill` is a pane that refracts it; `FocusOrb` is a ball that
+  fills while you study. One WebGL context, no work while nothing moves, drawn at 30 fps only
+  while a block runs. Put `<GlassFill />` first inside an element with class `glass` and a radius.
+  - Only over the backdrop. Never stack a pane on a pane, never glass behind long text or tables:
+    lists sit on the page.
+  - Without WebGL, or with reduced transparency, `.glass` in `shell.css` is the fallback. With
+    reduced motion the liquid is still.
+  - Text over the scene is measured in `scene.test.ts` (axe cannot see a canvas).
+- **State is a mark, not a chip.** `academic-status-vocabulary.tsx` owns one 16px drawing per
+  status; the colour lives in the mark and the control around it is neutral. Done is grey and
+  struck; being taken is underlined.
+- **Corners share a centre.** A row inside a card takes the card's radius minus the gap.
+- **One line first.** Adding a date, a commitment or a plan starts as a sentence; what it says
+  fills controls the student can touch, and a touched control is never overwritten.
+- **⌘K goes anywhere.** `search-palette.tsx`: what is next, what is being taken and every section
+  with nothing typed; typed, results, and the words themselves as a new date or a question.
+  ⌘1–⌘8 are the sections, only in Campus's own window.
+- **The sky is Rosario's.** `Backdrop weather` puts clouds, mist and (on Hoy) rain in front of the
+  cloth, from Open-Meteo, in the cloth's own tones. It is drawn 3 to 6 times a second
+  (rain, 20) and stops in a hidden or unfocused window and with reduced motion. No lightning, no icons, no forecast. Off in Apariencia.
+- **The voice is small.** `voice-wave.tsx`: one ink, inside the microphone's own button.
+- **Carrera is a tree.** `features/plan`: a tier per year, a node per subject, and only the chosen
+  subject's lines lit. Its card floats beside it. Done is grey and struck, being taken underlined.
+  _Simular_ plays on the same tree (tap: regularizada, aprobada, back) and never writes.
+  `tree-layout.ts` depends on the plan alone, so a status never moves a node.
+- **Ajustes** is five sections (Estudio, Carrera, Apariencia, Agentes, Cuenta) of `SettingsGroup` and
+  `SettingsRow`: a name and a control. The week is Monday to Friday; a weekend row exists only
+  when something falls on it.
+- **Folders look like folders.** `note-shelf.tsx`: frosted front, the real notes over the edge.
+- **Layout.** Glass rail of 232px (⌘B hides it), content in one 46rem column on Hoy, 52rem on Finales, full
+  width where there is a table or a calendar.
+- **Text links in a row** take the `tap` utility: 44px to a thumb, same row height.
+- **Stillness is `transition: none`**, never a very short duration: WebKit left the rail empty and
+  deaf to clicks. Check every screen with reduced motion on.
+- **Icons:** `ArtIcon`, 24px, a resting and an active drawing; they never tilt or bounce on hover. No illustrations of people.
+
+- **On a Mac there is no title bar.** The page reaches the top edge and the lights sit in the rail;
+  `app/window-chrome.ts` lets the first 52px drag and zoom the window.
+
+Coolvetica cannot be shipped (desktop-only licence); Inter Tight stands in for it.
 
 ## 0. How the code is organised
 
@@ -40,49 +94,13 @@ a role**. Retiring the warm/dark layer is a clean follow-up (section 9).
 
 ## 1. Colour
 
-Rule: **a role, not a hue.** Components use `bg-paper-elevated`, `text-ink-muted`,
-`border-rule`; stylesheets use `var(--color-…)`. No hex, no `bg-blue-500`, no `rgb()` except
-`rgb(var(--shadow-tint) / a)` and white-on-navy overlays.
+Rule: **a role, not a hue.** Components use `bg-paper-elevated`, `text-ink-muted`, `shadow-floating`;
+stylesheets use `var(--…)`. The values, with the reason for each, are in `src/styles/tokens.css` and
+nowhere else: one palette, its dark twin and four accents. Fills and lines are ink at a low alpha
+(`--color-fill`, `--color-fill-strong`, `--color-rule`), so they sit on white, glass or sky alike.
 
-### Roles (Campus Blue values)
-
-| Token                                                   | Value                                         | Rule behind it                                                                                             |
-| ------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `paper`                                                 | `#f8fafd`                                     | The page. Not pure white: panels (white) must read as raised against it.                                   |
-| `paper-elevated`                                        | `#ffffff`                                     | Anything you can pick up: panels, inputs, dialogs, menus.                                                  |
-| `paper-sunken`                                          | `#eef4fd`                                     | Wells and quiet fills: chips, progress tracks, table stripes.                                              |
-| `ink`                                                   | `#10224a`                                     | Body and headings. Navy, not black: keeps the blue family without colour-cast text.                        |
-| `ink-muted`                                             | `#566d95`                                     | Secondary text. **4.5:1 on paper, elevated and sunken** (tested).                                          |
-| `ink-faint`                                             | `#798dac`                                     | **Not text.** Chevrons, placeholders, decorative glyphs. Fails AA by design.                               |
-| `rule` / `rule-soft`                                    | `#d6e1f1` / `#e6edf7`                         | Dividers and card edges. Allowed to be quiet (≈1.3:1): a divider is not information.                       |
-| `field`                                                 | `#7a8fb1`                                     | The edge of a form control. **3:1** on paper and white (WCAG 1.4.11): a control's boundary is information. |
-| `accent`                                                | `#155dd6`                                     | The one brand colour: primary button, selected nav, links' fill, today marker.                             |
-| `accent-hover`                                          | `#0e4dbb`                                     | Pressed/hovered fill; white label still ≥ 4.5:1.                                                           |
-| `accent-soft`                                           | `#e7f0ff`                                     | Selected row, info panel, icon tile.                                                                       |
-| `accent-ink`                                            | `#1454bd`                                     | Accent as **text** (links, eyebrows); 4.5:1 on paper and on `accent-soft`.                                 |
-| `focus`                                                 | = accent                                      | The keyboard ring, 2px + 3px offset on every interactive element. 3:1 on all four surfaces.                |
-| `on-tint`                                               | `#ffffff`                                     | Ink for anything painted with a _filled_ palette colour.                                                   |
-| `selection`                                             | `#d7e7ff`                                     | Text selection, search highlight, soft borders on accent panels.                                           |
-| `success`/`-ink`/`-soft`/`-border`/`-deep`/`-mid`       | `#10a777` / `#067b55` / `#e3f7ef` …           | Passed. `-ink` is the text variant (fills fail as 12px text).                                              |
-| `warning`/`-ink`/`-soft`/`-bright`                      | `#9a5f07` / `#8f5d06` / `#fff2d5` / `#efa918` | Regularized. `warning` is **text-dark** (4.7:1 on `warning-soft`); `-bright` is for dots only.             |
-| `danger`/`-soft`/`-ink`/`-border`                       | `#c63743` / `#fff0f2` / `#a12a37` / `#ebc8cd` | Failed, destructive. The only other loud colour; keep it rare so it stays loud.                            |
-| `shell`, `shell-raised`, `shell-ink`, `shell-ink-muted` | `#133354` / `#285487` / `#e3efff` / `#c6d7ed` | The navy left rail and mobile top bar: the one dark surface.                                               |
-| `canvas`, `startup`, `startup-wash`                     | `#f8fafd` / `#f8fbff` / `#eaf3ff`             | **Root-level** page colours so the scrollbar gutter (painted by `<html>`) matches the surface.             |
-
-### Ramp (primitives)
-
-`--blue-01 … --blue-16`, darkest first, are the clusters of every blue the stylesheets used to
-hardcode (distance ≤ 0.04 in OKLab, below a noticeable step). They exist so a one-off tint still
-resolves to a system value. **Reach for a role first; a ramp step means "no role exists yet" and is
-a prompt to name one.**
-
-### Verified contrast
-
-`src/lib/design/blue-contrast.test.ts` measures the shipped hex values: 20 text pairs ≥ 4.5:1, focus
-ring ≥ 3:1 on four surfaces, field edge ≥ 3:1 on two. Writing it found two palette bugs that had
-shipped: `field` was 2.84:1 on paper and 2.97:1 on white (needs 3:1), and `warning` was 4.05:1 on its
-soft fill and 4.496:1 on white (needs 4.5:1). Both were darkened (`#8397b7 → #7a8fb1`,
-`#a96808 → #9a5f07`).
+`src/lib/design/tokens-contrast.test.ts` measures every text, focus and field pair in both themes
+with all four accents.
 
 ### Status is never colour alone
 
@@ -101,66 +119,38 @@ _shape_: `blocked` is a dashed outline, `unmarked/pending/available` is a hollow
 
 ## 2. Typography
 
-- **Family:** Prompt (local, `public/fonts/prompt`, weights 400/500/600/700, `font-display: swap`).
-  Headings use the same family: the old serif is gone from the blue system (`.campus-blue .font-serif`
-  maps to Prompt, so legacy `font-serif` classes render correctly).
-- **Scale** (`--text-*`, px at 16px root; line-height rides with the step). Rule: reading text is
-  never below `sm`; `2xs` is for tracked caps labels only.
+Ten sizes, four weights, all in `tokens.css` with what each is for. 14px for rows and body, 13px for
+secondary text and controls, 16px for what you type or read at length, 36px for the name of a screen,
+68px for the number of the day. The system face everywhere; the brand face only in the wordmark.
+A label never changes weight between states, so the word does not jump. `time` and `[data-numeric]`
+are tabular. Prose ≤ 72ch.
 
-| Step   | px  | Use                                                                 |
-| ------ | --- | ------------------------------------------------------------------- |
-| `2xs`  | 11  | Eyebrow / tracked caps labels, counters                             |
-| `xs`   | 12  | Metadata, chips, helper text                                        |
-| `sm`   | 13  | Secondary UI text, table cells, field text                          |
-| `base` | 15  | Body (the product is read all day; 15 not 14)                       |
-| `lg`   | 17  | Card/dialog titles                                                  |
-| `xl`   | 22  | Section titles                                                      |
-| `2xl`  | 28  | Page title (mobile)                                                 |
-| `3xl`  | 36  | Page title (desktop). Screen titles use `clamp(2rem, 3vw, 2.6rem)`. |
+## 3. Shape, light, motion
 
-- **Weight** (`--font-weight-*` in `tokens.css`; stylesheets use `var(--font-weight-…)`, components
-  use `font-normal`/`font-medium`/`font-semibold`, which are the same three values). Rule: **size and
-  position carry rank; weight only separates three jobs.** Prompt ships static 400/500/600/700
-  faces and the browser snaps between them (a `650` rendered as Bold), so only these values exist:
+- **Corners** share a centre: radius of the child = radius of the parent − the gap.
+- **Lines** are `--hairline`: one device pixel on a Retina screen.
+- **Shadows** are several soft layers under one lamp (`raised`, `button`, `floating`, `overlay`).
+- **Springs move, fades change.** `--spring-snap` (a thumb), `--spring-glide` (a sheet, a page),
+  `--spring-soft` (the ball) are real springs sampled into `linear()`; each token carries its own
+  duration. `motion.css` owns the change between screens, `lib/motion/morph.ts` the ball that grows
+  into the block. Things arrive: rows rise in turn (`--stagger`), bars fill, the tree grows from first
+  year up. Once, on entering; never on hover. Nothing moves for whoever asked for stillness.
+- **Heights** are `--control-sm`, `--control`, `--control-lg`: 44px under a thumb, 30/36/40 under a
+  pointer.
 
-| Token                   | Value | Use                                                                          |
-| ----------------------- | ----- | ---------------------------------------------------------------------------- |
-| `--font-weight-body`    | 400   | Reading text, descriptions, table cells, meta (meta is _muted_, not lighter) |
-| `--font-weight-label`   | 500   | Buttons, links, nav items, field and group labels, chips, counters, eyebrows |
-| `--font-weight-title`   | 600   | Card/panel/section titles, `<strong>` (preflight's `bolder` would be 700)    |
-| `--font-weight-display` | 600   | Page titles (`.blue-screen-title`); the size step does the work              |
+## 4. Controls
 
-700 is shipped but reserved: nothing uses it. A label never changes weight between states (the
-nav's current item is marked by its fill, not by going bold, so the word does not jump).
+`src/styles/controls.css` styles the **element**, not a class: every `input`, `textarea`, `select` (and
+its open menu), checkbox, radio, switch (`role="switch"`), range, `summary`, `dialog` and `kbd` is ours
+the moment it is written. There is nothing to remember and nothing to forget.
 
-- **Tracking:** `tracking-eyebrow` (0.12em) and `tracking-caps` (0.18em) are the only positive
-  tracking. Display titles use −0.025em to −0.04em (Prompt is wide).
-- **Numerals:** `time` and `[data-numeric]` are tabular.
-- **Measure:** prose ≤ 72ch; the editor column keeps `line-height ≥ 1.6`.
-
-## 3. Space, shape, elevation, motion
-
-| Scale        | Values                                                                                                                                                                                                | Rule                                                                                                                    |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Spacing      | Tailwind's 4px scale (`gap-3` = 12px). Panels pad 16px (13.6px under 768); screens gap 24px (19px under 768).                                                                                         | 4px grid. Related things 8–12, groups 16–24, sections 32+.                                                              |
-| Layout rails | `--spacing-nav` 220px, `--spacing-rail` 260px, `--spacing-measure` 832px, `--spacing-dialog-top` min(12vh, 6rem)                                                                                      | Named so the shell, editor and dialogs agree.                                                                           |
-| Radius       | `xs` 3 · `sm` 6 · `md` 8 · `lg` 12 · `xl` 16 · `2xl` 20 · `pill` 999                                                                                                                                  | `md` controls, `lg` containers, `xl` hero cards. Pill only for badges and progress tracks.                              |
-| Border       | 1px hairline in `rule`/`rule-soft`; 2px only for the focus ring and a selected option; dashed = empty/drop zone                                                                                       | Borders carry structure.                                                                                                |
-| Elevation    | `shadow-raised` 0 1 2 (6% tint) · `shadow-overlay` 0 12 32 (16%) · `shadow-floating` 0 10 28 (18%)                                                                                                    | Shadows are ink-tinted (`--shadow-tint: 24 50 94`). Resting surfaces have none; only things that float have one.        |
-| Z-index      | 1 (raised chip) · 40 (calendar hover chip) · 50 (dialog) · 100 (skip link) · 1200 (`.campus-status-menu`, a popover portaled to `<body>`; to be folded into the scale)                                | Keep to this list; a new layer needs a name here first.                                                                 |
-| Motion       | `duration-quick` 150ms (hover, focus, colour) · `duration-panel` 200ms (things that move) · `duration-ambient` 600ms (time-of-day backdrop only) · easing `ease-out-quiet` (cubic-bezier .22 .8 .3 1) | Never animate layout on load. Every animation respects `prefers-reduced-motion` (global 0.01ms override in `base.css`). |
-| Breakpoints  | `sm` 640 · `md` 768 · `lg` 1024 (Tailwind); content split at 1100                                                                                                                                     | Raw `max-width` queries are 639 / 767 / 1023 only. Tested at 390, 768, 1440.                                            |
-
-## 4. Primitives (`src/components/ui`)
-
-| Primitive                                            | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Button`                                             | Variants `primary · secondary · ghost · danger · link`; sizes `md 40 · sm 32 · lg 44 · icon 36 · icon-touch 44`. A screen rarely needs two primaries. It owns colour and spacing — do not restyle with `className` (lint `no-restyle`). Touch targets ≥ 44px on touch surfaces.                                                                                                                                                                                                                        |
-| `Field`, `TextField`, `SelectField`, `TextareaField` | `<label htmlFor>` always; error linked by `aria-describedby` + `aria-invalid`; error text is words, not just a red border. The select's chevron is a Lucide icon in `ink-muted` (it was a hardcoded warm-grey data-URI).                                                                                                                                                                                                                                                                               |
-| `Modal`, `ModalFooter`                               | `role=dialog`, `aria-modal`, named by `labelledBy`. Escape closes; Tab wraps over the **real tab stops** (`tabbable.ts`: a radio group counts once; hidden/inert/disabled skipped); focus restored on close; scroll locked. The backdrop is pointer-only (`aria-hidden`, not in the tab order). Panel is a bottom sheet under `sm` (`max-h-sheet`), centred from `sm` (`max-h-dialog`), both `dvh`-based. `ModalFooter` is sticky with a top rule and safe-area padding so Save/Cancel stay reachable. |
-| `Illustration`                                       | A registered raster image (`illustrations.ts`): WebP 1x + `@2x`, intrinsic width/height (no layout shift), lazy by default, `decorative` ⇒ `alt=""`. Sizes `icon/xs/sm/md/lg` (`icon` 64–80 px ships 1x only). Never carries state or action; never a CSS background. See section 6.                                                                                                                                                                                                                   |
-| `KanbanBoard`                                        | Drag + keyboard; the floating card is the one real shadow. Dynamic geometry goes through CSS custom properties (`--rail-width`, `--fade-mask`).                                                                                                                                                                                                                                                                                                                                                        |
-| `DotMatrix`                                          | Loading indicator; decorative unless given a `label`. Geometry via `--dm-*` variables.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+- A field whose component draws the frame (composer, ⌘K, the capture line) says `data-bare`.
+- `.seg` is one track with one thumb that slides (anchor positioning); the rail uses the same thumb.
+- No `window.confirm` (`ui/confirm.ts`), no `type="date"` (`ui/date-field.tsx`), no browser tooltip
+  (`ui/tooltips.tsx` takes over every `title`).
+- `.pane` is a plain surface on the page; `.pane-rows` puts hairlines between its rows.
+  `.workspace-pane` is a full-height one (Calendario, Notas).
+- `.reveal`: what you can do to a row appears when you get to it, and is always there under a thumb.
 
 ## 5. Patterns
 
@@ -171,7 +161,7 @@ nav's current item is marked by its fill, not by going bold, so the word does no
   (`.blue-text-link`) is one short line that never wraps, with a Lucide `ArrowRight`, not a `→` glyph;
   the title is the part allowed to wrap, so keep the link short ("Abrir", "Ver plan").
 - **Empty state:** one `Illustration` (decorative when the title already says it, else described),
-  one sentence in the title, optional one-line description, **at most one action**. Dashed `rule`
+  one short title, no description, **at most one action**. Dashed `rule`
   box when it replaces a list; borderless (`quiet`) inside a section that has its own heading.
   Every list/detail screen handles loading, empty, populated and error explicitly.
 - **Dialog:** title (`h2`, `labelledBy`), fields in a column with 16px gap, `ModalFooter` with Cancel
@@ -247,27 +237,8 @@ everywhere (2px `focus` ring) · dialogs trap and restore focus · live regions 
 
 ## 8. Enforcement
 
-| Check                      | Command                                                                              | State                                                                                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Types, ESLint              | `pnpm typecheck`, `pnpm lint`                                                        | Required.                                                                                                                                                                   |
-| Contrast of shipped tokens | `pnpm vitest run src/lib/design`                                                     | Required.                                                                                                                                                                   |
-| Design-system audit        | `pnpm lint:shadcn`                                                                   | **Opt-in**, see `SHADCN_LINT_BASELINE.md`. Rules: `no-raw-colors`, `no-arbitrary-values`, `no-inline-styles`, `no-unknown-classes`, `require-static-classes`, `no-restyle`. |
-| Visual regression          | `node scripts/design-shots.mjs` then `node scripts/design-diff.mjs <before> <after>` | Screenshots 17 screens × 3 viewports against a real temp Vault; shift-tolerant and structural diff.                                                                         |
-
-**Dynamic-value exceptions** (audit config): per-frame animation styles (`DotMatrix` resolver) and
-framer-motion `MotionValue`s (Kanban drag overlay) cannot be static classes; they are the only
-approved inline styles. Everything else dynamic goes through a CSS custom property plus a utility
-(`rail-thumb`, `dot-matrix-grid`, `mask-fade-x`).
-
-## 9. Known debt (explicit, not hidden)
-
-- **Warm oklch + dark layer** still in `@theme` for the accent derivation; retire with
-  `lib/design/palette.ts` when personalisation is decided.
-- **Spacing literals** in the blue sheets (~67 `gap`, plus paddings: 40 distinct) are not yet on the
-  4px grid; normalising them moves layout by ≤ 2px, so it needs its own visual pass.
-- **Type literals:** 46 `font-size` literals remain in the blue sheets, those further than 0.25px
-  from a scale step (e.g. `0.86rem`, `0.9rem`, `2.05rem`); snapping them reflows text.
-- **Audit findings outside `src/styles` and `src/components/ui`:** tracked in
-  `SHADCN_LINT_BASELINE.md`; most are one-class swaps (`tracking-[0.12em]` → `tracking-eyebrow`,
-  `ease-[var(--ease-out-quiet)]` → `ease-out-quiet`, `accent-[var(--color-accent)]` → `accent-accent`)
-  in screens owned by other threads.
+- `src/lib/design/foundation.test.ts` fails, naming the line, on a size, weight, corner, duration,
+  curve or hex written outside `tokens.css`, on a variable that does not exist, and on a control left
+  for the browser to draw. The public landing page is outside it: its own design, still to be redone.
+- `src/lib/design/tokens-contrast.test.ts`: contrast (section 1).
+- `pnpm typecheck`, `pnpm lint`.

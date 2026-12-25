@@ -178,13 +178,11 @@ export function ImportSubjectsDialog({
       className="sm:max-w-3xl"
     >
       <div className="flex flex-col gap-4 p-4 sm:p-6">
-        <h2 id={titleId} className="text-ink font-serif text-lg">
+        <h2 id={titleId} className="text-ink tracking-title text-lg font-semibold">
           Importar materias
         </h2>
         <p id={descriptionId} className="text-ink-muted -mt-2 text-sm">
-          Pegá tu lista o subí un archivo .csv o .json con las columnas nombre, año y, si
-          querés, cuatrimestre y estado. Se agregan como materias cargadas por vos: Campus no
-          las compara con ningún plan oficial.
+          Una por línea o un .csv: nombre, año, cuatrimestre, estado.
         </p>
 
         <TextareaField
@@ -201,7 +199,7 @@ export function ImportSubjectsDialog({
         />
 
         <div className="flex flex-wrap items-end gap-3">
-          <label className="border-rule bg-paper-elevated text-ink hover:bg-paper-sunken focus-within:border-focus inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-medium">
+          <label className="border-rule bg-paper-elevated text-ink hover:bg-fill-strong focus-within:border-focus inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-medium">
             <Upload aria-hidden="true" className="size-4" />
             Subir archivo
             <input
@@ -246,7 +244,7 @@ export function ImportSubjectsDialog({
           <div className="border-rule max-h-72 overflow-auto rounded-md border">
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Vista previa de la importación</caption>
-              <thead className="bg-paper-sunken text-ink-muted sticky top-0 text-xs">
+              <thead className="bg-paper-elevated text-ink-muted sticky top-0 text-xs">
                 <tr>
                   <th scope="col" className="px-3 py-2 font-medium">
                     Fila

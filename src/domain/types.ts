@@ -70,7 +70,11 @@ export interface CurriculumSubject {
   manual?: boolean
 }
 
+/** What a correlativa is FOR: cursar the subject, or rendir its final. */
 export type PrerequisiteKind = 'to_take' | 'to_pass' | 'recommended'
+
+/** How far the required subject must have got: cursada (regularizada) or aprobada. */
+export type RequiredLevel = 'regularized' | 'passed'
 
 /**
  * A prerequisite edge between two curriculum subjects.
@@ -80,6 +84,12 @@ export interface PrerequisiteEdge {
   curriculumSubjectId: string
   requiredCurriculumSubjectId: string
   kind: PrerequisiteKind
+  /**
+   * The level the source asks for. A plan can demand a subject APROBADA just to
+   * cursar the next one (UTN's Ord. 1878 does). When a source does not say, it is
+   * the usual reading: regularizada to cursar, aprobada to rendir.
+   */
+  requires?: RequiredLevel
 }
 
 // --- User state --------------------------------------------------------------
@@ -101,7 +111,10 @@ export interface UserSubjectState {
   curriculumSubjectId: string
   status: StoredSubjectStatus
   grade: number | null
+  /** A day of the ciclo lectivo it was taken in; only the year is read. */
   startedAt: string | null
+  /** Finals failed since the cursada was approved (aplazos). Absent reads as 0. */
+  failedFinals?: number
   completedAt: string | null
   notes: string | null
 }
@@ -171,6 +184,16 @@ export interface SubjectView extends CurriculumSubject {
   status: SubjectStatus
   grade: number | null
   notes: string | null
+  /** The ciclo lectivo the student took it in, if they said so. */
+  cursadaYear?: number | null
+  /** Aplazos since the cursada was approved. Absent reads as 0. */
+  failedFinals?: number
+  /**
+   * The year whose February–March mesas are the last without correlativas. Null
+   * when the reglamento is not one we read or the year of the cursada is unknown.
+   * See `study-rules.ts`.
+   */
+  freeFinalUntil?: number | null
   /**
    * Prerequisites that are not yet satisfied. Populated whenever the correlativa
    * data says something is missing, whatever the stored status: a conflict is

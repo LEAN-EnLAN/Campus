@@ -1,534 +1,462 @@
-/* Campus design tokens. Rule behind every value: docs/design/DESIGN_SYSTEM.md */
-/* ---------------------------------------------------------------------------
- * Campus design tokens — see .claude/skills/campus-design-system/SKILL.md
+/* Campus design tokens: every value the interface is made of, once.
  *
- * Warm editorial light theme. One accent. Paper, never pure white.
- * Never hardcode a hex value in a component; always go through a token.
- * ------------------------------------------------------------------------- */
-
+ * Rules: docs/design/DESIGN_SYSTEM.md. Nothing outside this file names a colour, a
+ * type size, a radius, a shadow or a duration (src/lib/design/foundation.test.ts).
+ */
 @theme {
-  /* Surfaces & ink — Linen and Shadow Grey, with the steps between them.
-     Written in oklch because the whole system is: see lib/design/palette.ts. */
-  --color-paper: oklch(93% 0.016 68); /* Linen #efe6dd */
-  --color-paper-elevated: oklch(96.5% 0.012 68);
-  --color-paper-sunken: oklch(89% 0.018 68);
-  --color-ink: oklch(24% 0.006 20); /* Shadow Grey #231f20 */
-  --color-ink-muted: oklch(48% 0.008 40);
-  /* NOT for text. No third text tier fits this palette at AA: anything readable on
-     --paper collapses into --ink-muted. Use this for decorative glyphs, chevrons and
-     placeholders only; body and metadata text uses --color-ink-muted. */
-  --color-ink-faint: oklch(62% 0.01 50);
-  --color-rule: oklch(85% 0.014 66);
-  --color-rule-soft: oklch(90% 0.012 66);
-  /* The edge of a form control. NOT --color-rule: that is a divider, and a
-     divider is allowed to be quiet (1.3:1). A control's boundary is
-     information the student needs to find it, and WCAG 1.4.11 asks 3:1 against
-     both the page and the field's own surface. Measured, not guessed — see
-     lib/design/tokens-contrast.test.ts. */
-  --color-field: oklch(56% 0.012 66);
+  /* ---- Colour: one neutral, one accent ------------------------------------
+     Surfaces are solid. Fills and lines are ink at a low alpha, so they sit on
+     white, on glass and on the sky without ever turning into a grey of their own. */
+  --color-paper: #f4f5f7;
+  --color-paper-elevated: #ffffff;
+  --color-paper-sunken: #eceef1;
+  --color-ink: #0e0f11;
+  --color-ink-muted: #565a61;
+  /* Not for text: chevrons, placeholders of an empty line, resting marks. */
+  --color-ink-faint: #868a92;
+  --color-fill: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  --color-fill-strong: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  --color-rule: color-mix(in srgb, var(--color-ink) 13%, transparent);
+  --color-rule-soft: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  /* The edge of a control: information, so 3:1 (WCAG 1.4.11). */
+  --color-field: #7e828a;
 
-  /* Accent — exactly one, and deliberately NOT Tomato Jam.
-     The accent is on every selected nav item, every primary button and the
-     today marker: it is the colour the app speaks in. Tomato sits at twice the
-     chroma of the rest of the set, and an app that loud everywhere reads as a
-     permanent alarm. Tropical Teal carries identity; Tomato is spent on danger,
-     where being loud is the point and being rare is what keeps it loud. */
-  --color-accent: oklch(72% 0.075 202); /* Tropical Teal #7ebdc2 */
-  --color-accent-soft: oklch(93% 0.03 202);
-  --color-accent-ink: oklch(42% 0.07 202);
-  /* The primary button's hover fill: a step off --color-accent that the dark
-     on-tint label still reads on (accent-ink would be ~2:1). */
-  --color-accent-hover: oklch(64% 0.08 202);
-  /* The keyboard focus ring. --color-accent is a FILL colour (72% lightness) and
-     was 1.95:1 on the page; the ring needs 3:1 on page, field and soft surfaces. */
-  --color-focus: oklch(42% 0.07 202);
-  /* The ink for anything painted with a FILLED palette colour — accent,
-     success, a subject's own hue. One token rather than a habit: every filled
-     colour in this system sits in the same lightness band, so they all take the
-     same ink, and the day the band moves there is exactly one place to fix it.
-     A literal white was the old habit, and it stopped reading the moment the
-     accent went from a dark blue to a light teal. */
-  --color-on-tint: oklch(24% 0.006 20);
-  /* Text on a solid danger fill (the confirm of something irreversible). */
-  --color-on-danger: oklch(100% 0 0);
+  --color-accent: #ff5a1f;
+  --color-accent-soft: #ffe9df;
+  --color-accent-ink: #b23608;
+  --color-accent-hover: #ff7038;
+  --color-selection: #ffd9c8;
+  --color-on-tint: #1a0a03;
+  --color-focus: var(--color-accent-ink);
 
-  /* Academic status. Hues 32 / 92 / 160 / 202 — every pair at least 42° apart,
-     so no two states are ever a shade of each other. */
-  --color-success: oklch(70% 0.075 160);
-  /* Success as TEXT (a ✓, "Aprobada"). --color-success is a fill, and as 12px
-     text on paper it was 2.1:1; this is the same hue at 4.5:1 or better. */
-  --color-success-ink: oklch(45% 0.08 160);
-  --color-success-soft: oklch(93% 0.03 160);
-  --color-warning: oklch(50% 0.085 92); /* Vanilla Custard's hue, ink-dark to read as text */
-  --color-warning-soft: oklch(91% 0.06 92); /* Vanilla Custard #f3dfa2 */
-  --color-danger: oklch(50% 0.155 32); /* Tomato Jam #bb4430 — the one loud voice */
-  --color-danger-soft: oklch(93% 0.04 32);
+  --color-success: #1f9d63;
+  --color-success-ink: #14704a;
+  --color-success-soft: #e2f4ea;
+  --color-warning: #8f5a00;
+  --color-warning-soft: #fdf0d2;
+  --color-danger: #c4292f;
+  --color-danger-soft: #fdecec;
+  --color-on-danger: #ffffff;
 
-  /* Text selection, and the editor's search highlight. */
-  --color-selection: oklch(88% 0.04 202);
+  /* ---- Type: nine sizes ---------------------------------------------------- */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui,
+    ui-sans-serif, Roboto, sans-serif;
+  /* The system face again, at its display cut where the system has one. */
+  --font-display:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Display', 'Segoe UI', system-ui,
+    ui-sans-serif, Roboto, sans-serif;
+  /* The wordmark only. */
+  --font-brand: 'Coolvetica', 'Coolvetica Rg', 'Campus Display', 'Helvetica Neue', sans-serif;
+  --font-serif: var(--font-sans);
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
 
-  /* Shadows are a COLOUR decision, not a constant.
-     Ink-tinted and near-zero on paper; deeper and blacker on a dark surface,
-     where a faint warm shadow reads as smudge rather than as lift. */
-  --shadow-tint: 24 24 22;
-  --shadow-raised: 0 1px 2px rgb(var(--shadow-tint) / 0.06);
-  --shadow-floating: 0 10px 28px rgb(var(--shadow-tint) / 0.18);
-  --shadow-overlay: 0 12px 32px rgb(var(--shadow-tint) / 0.16);
+  --text-2xs: 0.6875rem; /* 11: key caps, day initials */
+  --text-2xs--line-height: 1.35;
+  --text-xs: 0.75rem; /* 12: metadata in a row */
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.8125rem; /* 13: secondary text, controls */
+  --text-sm--line-height: 1.45;
+  --text-base: 0.875rem; /* 14: rows, navigation, body */
+  --text-base--line-height: 1.5;
+  --text-md: 1rem; /* 16: what you type, what you read at length */
+  --text-md--line-height: 1.55;
+  --text-lg: 1.0625rem; /* 17: titles of a card or a dialog */
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.375rem; /* 22: a year of the tree, a month */
+  --text-xl--line-height: 1.2;
+  --text-2xl: 1.75rem; /* 28: the one sentence of an empty screen */
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2.25rem; /* 36: the name of the screen */
+  --text-3xl--line-height: 1.1;
+  --text-hero: 4.25rem; /* 68: the number of the day, and nothing else */
+  --text-hero--line-height: 0.95;
 
-  /* Typography */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Newsreader', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-weight-body: 400;
+  --font-weight-label: 500;
+  --font-weight-title: 600;
+  --font-weight-display: 650;
+  --font-weight-brand: 800; /* the wordmark */
+  --tracking-title: -0.018em;
+  --tracking-large: -0.032em;
+  --tracking-hero: -0.045em;
+  --tracking-eyebrow: 0.04em;
+  --tracking-caps: 0.06em;
 
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1.4;
-  --text-xs: 0.75rem;
-  --text-xs--line-height: 1.45;
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.5;
-  --text-base: 0.9375rem;
-  --text-base--line-height: 1.55;
-  --text-lg: 1.0625rem;
-  --text-lg--line-height: 1.5;
-  --text-xl: 1.375rem;
-  --text-xl--line-height: 1.3;
-  --text-2xl: 1.75rem;
-  --text-2xl--line-height: 1.2;
-  --text-3xl: 2.25rem;
-  --text-3xl--line-height: 1.15;
+  /* ---- Shape: a corner inside another shares its centre --------------------
+     radius of the child = radius of the parent - the gap between them. */
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem; /* fields, menu items */
+  --radius-lg: 1.125rem; /* cards, menus */
+  --radius-xl: 1.375rem;
+  --radius-2xl: 1.75rem; /* panes: the rail, dialogs */
+  --radius-3xl: 2.25rem; /* the one big surface of a screen */
+  --radius-pill: 999px;
 
-  /* Weight scale. Prompt ships four static faces (prompt.css: 400/500/600/700);
-     the browser does not interpolate between them, it SNAPS to the nearest face
-     above 500 — so a `650` rendered as Bold. Size carries rank between titles;
-     weight only separates the three jobs below. 700 is reserved and unused. */
-  --font-weight-body: 400; /* reading text, meta (meta is muted, not lighter) */
-  --font-weight-label: 500; /* buttons, links, nav, field labels, chips, eyebrows */
-  --font-weight-title: 600; /* card/section titles, emphasis (<strong>) */
-  --font-weight-display: 600; /* page titles — same face, size does the work */
+  /* ---- Light: one lamp above, several soft layers -------------------------- */
+  --shadow-raised:
+    0 0.5px 1px rgb(var(--shadow-tint) / 0.1), 0 1px 3px rgb(var(--shadow-tint) / 0.07);
+  --shadow-button:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.28), 0 1px 1px rgb(var(--shadow-tint) / 0.16),
+    0 2px 5px rgb(var(--shadow-tint) / 0.12);
+  --shadow-floating:
+    0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.12),
+    0 2px 4px rgb(var(--shadow-tint) / 0.05), 0 8px 16px rgb(var(--shadow-tint) / 0.08),
+    0 24px 48px -8px rgb(var(--shadow-tint) / 0.18);
+  --shadow-overlay:
+    0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.14),
+    0 4px 8px rgb(var(--shadow-tint) / 0.05), 0 16px 32px rgb(var(--shadow-tint) / 0.1),
+    0 48px 96px -16px rgb(var(--shadow-tint) / 0.28);
 
-  /* Geometry */
-  --radius-xs: 3px; /* focus ring corners, key caps */
-  --radius-sm: 6px; /* chips, small tiles */
-  --radius-md: 8px; /* controls: buttons, inputs, menu items */
-  --radius-lg: 12px; /* containers: cards, panels, dialogs */
-  --radius-xl: 16px; /* hero cards, startup options */
-  --radius-2xl: 20px; /* illustrations' frames, the one big surface per screen */
-  --radius-3xl: 24px; /* large panels and dialogs */
-  --radius-pill: 999px; /* badges, progress tracks, primary buttons. */
-
-  /* Motion — controls 120–180ms, panels 180–240ms */
-  --ease-out-quiet: cubic-bezier(0.22, 0.8, 0.3, 1);
-  --duration-quick: 150ms; /* hover, focus, colour changes */
-  --duration-panel: 200ms; /* things that move: popovers, disclosure */
-  --duration-ambient: 600ms; /* the time-of-day background only */
-  --animate-fade-in: fade-in 160ms var(--ease-out-quiet); /* overlays appearing */
-  /* The premium curve: fast out of the gate, long settle. Enter 180ms, exit 120ms. */
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --duration-enter: 180ms;
+  /* ---- Motion: springs move things, short fades change them ---------------- */
+  --stagger: 32ms; /* between one item of a group and the next */
+  --duration-blink: 90ms;
+  --duration-quick: 140ms;
+  --duration-panel: 240ms;
   --duration-exit: 120ms;
-  --animate-sheet-in: sheet-in var(--duration-enter) var(--ease-out-expo) both;
-  --animate-sheet-up: sheet-up 240ms var(--ease-out-expo) both;
+  --duration-enter: 220ms;
+  --ease-out-quiet: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-fade-in: fade-in var(--duration-quick) var(--ease-out-quiet);
+  --animate-sheet-in: sheet-in var(--spring-glide) both;
+  --animate-sheet-up: sheet-up var(--spring-glide) both;
   --animate-backdrop-in: fade-in var(--duration-enter) var(--ease-out-expo) both;
 
-  /* Letter-spacing for small-caps labels, the only tracked text in the system. */
-  --tracking-eyebrow: 0.12em;
-  --tracking-caps: 0.18em;
-
-  /* Layout rails */
-  --spacing-nav: 13.75rem; /* 220px */
-  --spacing-rail: 16.25rem; /* 260px */
-  --spacing-measure: 52rem; /* ~832px main notebook surface */
-  /* Where a centred dialog starts below the top edge, so it never rides the status bar. */
+  /* ---- Layout -------------------------------------------------------------- */
+  --spacing-nav: 13.75rem;
+  --spacing-rail: 16.25rem;
+  --spacing-measure: 52rem;
   --spacing-dialog-top: min(12vh, 6rem);
-  /* The notebook ruling's margin line and gutter, as spacing: `pl-rule-inset`. */
   --spacing-rule-gutter: var(--rule-gutter);
   --spacing-rule-inset: var(--rule-text-inset);
 }
 
-/* ---------------------------------------------------------------------------
- * Dark mode.
- *
- * Not a second design system — the SAME eighteen tokens with night values, so
- * every screen, the CodeMirror theme and the vendored calendar follow without
- * knowing a theme exists. `dark:` appears nowhere in this codebase and should
- * stay that way: a component that names a mode has stopped going through the
- * palette.
- *
- * Dark here is WARM. Campus is paper and ink, and a cold blue-grey night theme
- * would be a different product wearing the same fonts. Surfaces keep their
- * relationship: `elevated` is LIGHTER than `paper` in the dark, `sunken` is
- * darker, which is why nothing had to be special-cased — a chip painted
- * `--color-accent` with `--color-paper-elevated` text is light-on-dark in day
- * and dark-on-light at night, for free.
- *
- * Written unlayered so it beats the `@theme` block, which Tailwind emits into
- * `:root`. `[data-theme]` is set by the theme module; the media query only
- * applies when no explicit choice has been made.
- * ------------------------------------------------------------------------- */
-:root[data-theme='dark'] {
-  /* Shadow Grey is the floor rather than the ink, and Linen becomes the ink.
-     Same two seeds, swapped ends — which is why the night theme still looks
-     like the same palette rather than a different product. */
-  --color-paper: oklch(20% 0.007 30);
-  --color-paper-elevated: oklch(25% 0.008 35);
-  --color-paper-sunken: oklch(16% 0.006 30);
-  --color-ink: oklch(92% 0.014 68); /* Linen */
-  --color-ink-muted: oklch(70% 0.012 55);
-  --color-ink-faint: oklch(52% 0.01 45);
-  --color-rule: oklch(34% 0.01 40);
-  --color-rule-soft: oklch(28% 0.009 38);
-  --color-field: oklch(58% 0.012 55);
-
-  /* Teal lifts off a dark floor instead of sinking into it; the pairing token
-     flips with it, so nothing that paints `bg-accent` has to know. */
-  --color-accent: oklch(76% 0.08 202);
-  --color-accent-soft: oklch(28% 0.035 202);
-  --color-accent-ink: oklch(84% 0.06 202);
-  --color-accent-hover: oklch(82% 0.085 202);
-  --color-focus: oklch(84% 0.06 202);
-  --color-on-tint: oklch(18% 0.006 30);
-
-  --color-success: oklch(74% 0.08 160);
-  --color-success-ink: oklch(74% 0.08 160);
-  --color-success-soft: oklch(27% 0.035 160);
-  /* Warning inverts: dark-on-light by day, the custard itself by night. */
-  --color-warning: oklch(84% 0.085 92);
-  --color-warning-soft: oklch(28% 0.04 92);
-  --color-danger: oklch(68% 0.13 32); /* Tomato, lifted just enough to read */
-  --color-danger-soft: oklch(28% 0.05 32);
-
-  --color-selection: oklch(34% 0.05 202);
-
-  --shadow-tint: 0 0 0;
-  --shadow-raised: 0 1px 2px rgb(var(--shadow-tint) / 0.5);
-  --shadow-floating: 0 12px 32px rgb(var(--shadow-tint) / 0.55);
-  --shadow-overlay: 0 14px 36px rgb(var(--shadow-tint) / 0.5);
-
-  color-scheme: dark;
-}
-
-/* ---------------------------------------------------------------------------
- * The notebook grid.
- *
- * Three numbers that MUST agree or the ruling stops being paper and becomes
- * noise behind the text: the distance between rules, where the margin line
- * falls, and how far past it the first character sits. They live here, once,
- * because the editor theme, the page header and the status bar all read them
- * — and a baseline grid maintained in three places is a baseline grid that
- * drifts.
- *
- * --rule-height is used as a LENGTH line-height, never a ratio. A ratio is
- * multiplied by the font size, so the moment a heading grows, the text walks
- * off the ruling. A length is inherited as a computed length and stays put.
- * ------------------------------------------------------------------------- */
 :root {
+  color-scheme: light;
+  --shadow-tint: 15 20 34;
+  /* One device pixel where the screen has pixels to spare. */
+  --hairline: 1px;
+  /* Duration and curve together: a spring's length is part of its shape. */
+  --spring-snap: 260ms cubic-bezier(0.2, 1.1, 0.3, 1);
+  --spring-glide: 360ms cubic-bezier(0.2, 1, 0.3, 1);
+  --spring-soft: 520ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  /* The tree of Carrera growing, and light going along it. */
+  --tree-grow: 900ms cubic-bezier(0.3, 0.6, 0.2, 1);
+
+  /* The heights of everything that can be pressed or typed in. A thumb needs 44px;
+     a pointer does not, and an app that ignores it looks like a page. */
+  --control-sm: 2.75rem;
+  --control: 2.75rem;
+  --control-lg: 2.75rem;
+  --control-bg: color-mix(in srgb, var(--color-paper-elevated) 72%, transparent);
+  --control-ring:
+    0 0 0 var(--hairline) var(--color-field), inset 0 1px 1.5px rgb(var(--shadow-tint) / 0.05);
+  --focus-ring:
+    0 0 0 1.5px var(--color-focus),
+    0 0 0 4.5px color-mix(in srgb, var(--color-focus) 20%, transparent);
+  /* A thumb: what slides inside a segmented control, a switch or the rail. */
+  --thumb: var(--color-paper-elevated);
+  --thumb-shadow:
+    0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.08),
+    0 1px 1px rgb(var(--shadow-tint) / 0.05), 0 2px 6px rgb(var(--shadow-tint) / 0.1);
+  /* Shapes for masks: they take the colour of whoever wears them. */
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.8 8.4 2.9 2.9 5.6-6.3'/%3E%3C/svg%3E");
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+  --icon-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='3.5' width='13' height='12' rx='3'/%3E%3Cpath d='M2.5 7.5h13M6 2v3M12 2v3'/%3E%3C/svg%3E");
+  --icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='m5 5 6 6m0-6-6 6'/%3E%3C/svg%3E");
+
+  /* The editor's line grid. */
   --rule-height: 1.75rem;
   --rule-margin: 4rem;
   --rule-gutter: 1.5rem;
-  /* Where text begins: past the margin line, never on it. */
   --rule-text-inset: calc(var(--rule-margin) + var(--rule-gutter));
-  --font-editor: var(--font-serif);
+  --font-editor: var(--font-sans);
 
-  /* The dot-matrix indicator's lit colour. Upstream points this at shadcn's
-     `--foreground`, which this project does not define; the one accent is the
-     right answer for something that means "working". */
   --color-dot-on: var(--color-accent);
-}
+  /* Behind the whole window: <html>, the scrollbar gutter. */
+  --color-canvas: var(--color-paper);
+  --scrim: rgb(15 20 34 / 0.2);
 
-/* ---------------------------------------------------------------------------
- * Campus Blue — the one palette users see (proposal 2, light).
- *
- * Applied by the three surfaces that own a full-page background: the app shell
- * (.campus-blue), onboarding and Cloud account entry (.blue-onboarding), and the
- * Local/Cloud picker (.blue-startup). They used to redeclare these tokens with
- * values a few points apart; one list means one answer.
- *
- * Hex, not oklch: these are the values design approved and QA measured. The
- * warm oklch set above remains the base layer for dark mode and for the accent
- * derivation in lib/design/palette.ts.
- * ------------------------------------------------------------------------- */
-:root {
-  /* Startup's page colour. Root-level on purpose: the scrollbar gutter paints the
-     <html> background, which sits outside every .blue-* scope. */
-  --color-startup: #f8fbff;
-  /* The app shell's page colour, for the same reason: the scrollbar gutter must
-     not show the legacy warm body behind a blue shell. */
-  --color-canvas: #f3f6fc;
-  --color-startup-wash: #eaf3ff;
+  /* Short names for the hand-written sheets. */
+  --c-ink: var(--color-ink);
+  --c-ink-2: var(--color-ink-muted);
+  --c-ink-3: var(--color-ink-faint);
+  --c-canvas: var(--color-paper);
+  --c-surface: var(--color-paper-elevated);
+  --c-fill: var(--color-fill);
+  --c-fill-2: var(--color-fill-strong);
+  --c-line: var(--color-rule);
+  --c-line-2: var(--color-rule-soft);
+  --c-accent: var(--color-accent);
+  --c-accent-ink: var(--color-accent-ink);
+  --c-good: var(--color-success);
+  /* A plain pane on the page: a list, an empty state, a card. */
+  --c-glass: color-mix(in srgb, var(--color-paper-elevated) 74%, transparent);
+  --glass-edge:
+    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.09),
+    0 1px 2px rgb(var(--shadow-tint) / 0.04);
+  --shadow-glass:
+    0 1px 2px rgb(var(--shadow-tint) / 0.05), 0 6px 14px -4px rgb(var(--shadow-tint) / 0.07),
+    0 24px 48px -16px rgb(var(--shadow-tint) / 0.18);
 
-  /* Brand (the logo's own colours, DESIGN_SYSTEM.md "Brand"). Not roles: a
-     surface never paints with these, only <CampusLogo> and the icon set do. */
-  --brand-navy: #10224a;
-  --brand-blue: #155dd6;
-  --brand-on-navy: #f5f7fb;
-  --brand-blue-light: #5b9bff;
-
-  /* The navy hero surface (Radar's "Lo próximo", the Cloud login panel), as the
-     pitch deck paints it. Fixed in both themes: it is the brand's own dark
-     surface, not the page. Text roles on it are the deck's `.dark` ones. */
-  --navy-surface: #10224a;
-  --navy-ink: #f5f7fb;
-  --navy-ink-muted: #c3d2ee;
-  --navy-eyebrow: #8db6ff;
-  --navy-highlight: #5b9bff;
-  --navy-chip: #2a4f9e;
-  --navy-edge: #1d3a78;
-  /* The giant C behind a navy hero: arc one step above the surface, blue dot. */
-  --brand-watermark-arc: #1d3a78;
-  --brand-watermark-dot: #155dd6;
-
-  /* The illustration palette (public/campus-blue-assets, and the hand-drawn SVGs
-     that join them): navy outline, blue monochrome fills, a pale dotted ring and
-     one soft navy shade. Fixed in both themes, like the raster set: objects
-     stay paper-white stickers on a dark card. */
-  --art-outline: #10224a;
-  --art-outline-night: #8db6ff;
-  --art-blue: #155dd6;
-  --art-blue-mid: #5b9bff;
-  --art-blue-soft: #b9d3fb;
-  --art-wash: #e8eefa;
+  /* The logo's own colours: only <CampusLogo> and the pictures use them. */
+  --brand-navy: #0e0f11;
+  --brand-blue: #ff5a1f;
+  --brand-on-navy: #f3f3f5;
+  --brand-blue-light: #ff7a45;
+  --art-outline: #0e0f11;
+  --art-outline-night: #f3f3f5;
+  --art-blue: #ff5a1f;
+  --art-blue-mid: #ff8c5e;
+  --art-blue-soft: #ffd2be;
+  --art-wash: #f0f1f3;
   --art-paper: #ffffff;
-  --art-ring: #b9d3fb;
-  --art-shade: rgb(16 34 74 / 0.1);
+  --art-ring: #dddfe3;
+  --art-shade: rgb(15 20 34 / 0.08);
 
-  /* Ramp primitives, darkest first. Clustered from every blue the stylesheets
-     used to hardcode (OKLab distance <= 0.04, i.e. below a noticeable step).
-     Reach for a semantic token first; a ramp step is for a tint that has no role yet. */
-  --blue-01: #102a43;
-  --blue-02: #1a3c6c;
-  --blue-03: #1e4273;
-  --blue-04: #244571;
-  --blue-05: #174d9e;
-  --blue-06: #405e89;
-  --blue-07: #235faf;
-  --blue-08: #206bd4;
-  --blue-09: #4673ad;
-  --blue-10: #276fe4;
-  --blue-11: #5e789a;
-  --blue-12: #347ceb;
-  --blue-13: #7eacfd;
-  --blue-14: #91b5ed;
-  --blue-15: #a5b5cc;
-  --blue-16: #b5cce7;
-}
+  --shelf-paper: #ffffff;
+  --shelf-ink: #111110;
+  --shelf-shine: 0.95;
 
-:is(.campus-blue, .blue-onboarding, .blue-startup) {
-  --color-paper: #f3f6fc;
-  --color-paper-elevated: #ffffff;
-  --color-paper-sunken: #eef4fd;
-  --color-ink: #10224a;
-  --color-ink-muted: #566d95;
-  --color-ink-faint: #798dac;
-  --color-rule: #d6e1f1;
-  --color-rule-soft: #e6edf7;
-  --color-field: #7a8fb1;
-  --color-accent: #155dd6;
-  --color-accent-soft: #e7f0ff;
-  --color-accent-ink: #1454bd;
-  --color-accent-hover: #0e4dbb;
-  --color-selection: #d7e7ff;
-  --color-success: #10a777;
-  --color-success-ink: #067b55;
-  --color-success-soft: #e3f7ef;
-  --color-warning: #9a5f07;
-  --color-warning-soft: #fff2d5;
-  --color-danger: #c63743;
-  --color-danger-soft: #fff0f2;
-  --color-focus: var(--color-accent);
-  --color-on-tint: #ffffff;
-  --shadow-tint: 24 50 94;
-
-  /* Roles that were literal hex. */
-  --color-success-border: #cce3da;
-  --color-danger-border: #ebc8cd;
-  --color-danger-ink: #a12a37;
-  --color-warning-bright: #efa918;
-  --color-warning-ink: #8f5d06;
-  --color-success-deep: #16684f;
-  --color-success-mid: #199d7b;
-  --color-shell: #133354;
-  --color-shell-raised: #285487;
-  --color-shell-ink: #e3efff;
-  --color-shell-ink-muted: #c6d7ed;
-  --color-on-danger: #ffffff;
-}
-
-/* ---------------------------------------------------------------------------
- * Accent swatches. Each accent's own fill, for the picker (it shows every
- * accent at once, whichever one is active). Same values as the light blocks
- * below. There is no brand gradient: Campus is navy and one blue, and a
- * multi-hue sweep is somebody else's identity (BRAND-RESTORE).
- * ------------------------------------------------------------------------- */
-:root {
   --swatch-azul: #155dd6;
   --swatch-verde: #1d7f45;
-  --swatch-coral: #c2461f;
+  --swatch-coral: #ff5a1f;
   --swatch-violeta: #7c3aed;
+  /* The three skies of the first run. Pictures, not roles. */
+  --sky-day: radial-gradient(circle at 34% 26%, #fff6dc, #ffd27a 28%, #7cc0ee 72%);
+  --sky-dusk: radial-gradient(circle at 34% 26%, #ffe3b8, #ff8a4c 40%, #6d3f86 92%);
+  --sky-night: radial-gradient(circle at 34% 26%, #c9d3ff, #4a58b4 34%, #12142e 86%);
+}
+@media (pointer: fine) {
+  :root {
+    --control-sm: 1.875rem;
+    --control: 2.25rem;
+    --control-lg: 2.5rem;
+  }
+}
+@media (min-resolution: 2dppx) {
+  :root {
+    --hairline: 0.5px;
+  }
+}
+/* Real springs, sampled: x'' = -k·x - c·x'. (k, c) = (620, 40), (260, 27), (130, 20). */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-snap: 340ms
+      linear(
+        0,
+        0.00632 1.37%,
+        0.0373 3.49%,
+        0.0991 6.04%,
+        0.189 8.9%,
+        0.298 12%,
+        0.418 15.4%,
+        0.537 18.9%,
+        0.649 22.7%,
+        0.748 26.6%,
+        0.83 30.7%,
+        0.894 34.9%,
+        0.942 39.2%,
+        0.975 43.7%,
+        0.996 48.3%,
+        1.01 53%,
+        1.01 57.8%,
+        1.01 62.8%,
+        1.01 67.8%,
+        1.01 73%,
+        1.01 78.2%,
+        1.01 83.5%,
+        1 88.9%,
+        1 94.4%,
+        1
+      );
+    --spring-glide: 520ms
+      linear(
+        0,
+        0.00619 1.37%,
+        0.0364 3.49%,
+        0.0965 6.04%,
+        0.183 8.9%,
+        0.289 12%,
+        0.405 15.4%,
+        0.52 18.9%,
+        0.629 22.7%,
+        0.725 26.6%,
+        0.806 30.7%,
+        0.87 34.9%,
+        0.919 39.2%,
+        0.955 43.7%,
+        0.979 48.3%,
+        0.994 53%,
+        1 57.8%,
+        1.01 62.8%,
+        1.01 67.8%,
+        1.01 73%,
+        1.01 78.2%,
+        1 83.5%,
+        1 88.9%,
+        1 94.4%,
+        1
+      );
+    --spring-soft: 720ms
+      linear(
+        0,
+        0.00592 1.37%,
+        0.0348 3.49%,
+        0.092 6.04%,
+        0.175 8.9%,
+        0.275 12%,
+        0.385 15.4%,
+        0.495 18.9%,
+        0.6 22.7%,
+        0.693 26.6%,
+        0.773 30.7%,
+        0.839 34.9%,
+        0.89 39.2%,
+        0.929 43.7%,
+        0.957 48.3%,
+        0.976 53%,
+        0.989 57.8%,
+        0.996 62.8%,
+        1 67.8%,
+        1 73%,
+        1 78.2%,
+        1 83.5%,
+        1 88.9%,
+        1 94.4%,
+        1
+      );
+  }
 }
 
-/* ---------------------------------------------------------------------------
- * Accent colour. `data-accent` on <html> (set by the boot script in index.html
- * and by ThemeProvider) picks one of four accents. Each is four roles — fill,
- * soft surface, ink that reads on the page, hover — so a chosen colour is a
- * member of the palette, not a stain on it. Written for BOTH the root and the
- * blue scopes: the scopes redeclare the accent, so a rule on :root alone is
- * overridden by `.campus-blue` and the choice silently does nothing (the
- * "Temas visuales inactivos" bug). Fills take white text at >=4.5:1.
- * ------------------------------------------------------------------------- */
-:root[data-accent] {
-  --color-on-tint: #ffffff;
-  --color-focus: var(--color-accent);
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-paper: #0b0b0d;
+  --color-paper-elevated: #18191c;
+  --color-paper-sunken: #060607;
+  --color-ink: #f3f3f5;
+  --color-ink-muted: #a3a5ab;
+  --color-ink-faint: #6e7077;
+  --color-fill: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  --color-fill-strong: color-mix(in srgb, var(--color-ink) 12%, transparent);
+  --color-rule: color-mix(in srgb, var(--color-ink) 15%, transparent);
+  --color-rule-soft: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  --color-field: #777a82;
+  --color-success: #3ecf8a;
+  --color-success-ink: #62dba2;
+  --color-success-soft: #1a2420;
+  --color-warning: #e8c37e;
+  --color-warning-soft: #242321;
+  --color-danger: #ff7f6b;
+  --color-danger-soft: #2c1f20;
+  --color-on-danger: #1a0b0d;
+  --brand-navy: #f3f3f5;
+  --swatch-azul: #7db0ff;
+  --swatch-verde: #6fcf97;
+  --swatch-coral: #ff9468;
+  --swatch-violeta: #b79bff;
+  --shelf-paper: #2b2c31;
+  --shelf-ink: #f3f3f5;
+  --shelf-shine: 0.16;
+  --shadow-tint: 0 0 0;
+  --control-bg: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  --thumb: color-mix(in srgb, var(--color-ink) 14%, var(--color-paper-elevated));
+  --thumb-shadow: inset 0 var(--hairline) 0 rgb(255 255 255 / 0.16), 0 1px 4px rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.5);
+  --c-glass: color-mix(in srgb, var(--color-paper-elevated) 66%, transparent);
+  --glass-edge:
+    inset 0 var(--hairline) 0 rgb(255 255 255 / 0.16),
+    inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.09);
+  --shadow-raised:
+    inset 0 var(--hairline) 0 rgb(255 255 255 / 0.12), 0 1px 3px rgb(0 0 0 / 0.5);
+  --shadow-floating:
+    inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.13), 0 0 0 var(--hairline) rgb(0 0 0 / 0.7),
+    0 8px 16px rgb(0 0 0 / 0.35), 0 24px 48px -8px rgb(0 0 0 / 0.6);
+  --shadow-overlay:
+    inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.14), 0 0 0 var(--hairline) rgb(0 0 0 / 0.7),
+    0 16px 32px rgb(0 0 0 / 0.4), 0 48px 96px -16px rgb(0 0 0 / 0.75);
+  --shadow-glass: 0 18px 48px -16px rgb(0 0 0 / 0.7);
 }
-:root[data-accent='azul'],
-:root[data-accent='azul'] :is(.campus-blue, .blue-onboarding, .blue-startup) {
+
+/* ---- The four accents a student can pick ----------------------------------- */
+:root[data-accent='azul'] {
   --color-accent: #155dd6;
   --color-accent-soft: #e7f0ff;
   --color-accent-ink: #1454bd;
   --color-accent-hover: #0e4dbb;
   --color-selection: #d7e7ff;
+  --color-on-tint: #ffffff;
 }
-:root[data-accent='verde'],
-:root[data-accent='verde'] :is(.campus-blue, .blue-onboarding, .blue-startup) {
+:root[data-accent='verde'] {
   --color-accent: #1d7f45;
   --color-accent-soft: #e2f5e9;
   --color-accent-ink: #176a39;
   --color-accent-hover: #186d3b;
   --color-selection: #c9ecd6;
+  --color-on-tint: #ffffff;
 }
-:root[data-accent='coral'],
-:root[data-accent='coral'] :is(.campus-blue, .blue-onboarding, .blue-startup) {
-  --color-accent: #c2461f;
-  --color-accent-soft: #ffece4;
-  --color-accent-ink: #a83b18;
-  --color-accent-hover: #a93c1a;
-  --color-selection: #ffd8c8;
+:root[data-accent='coral'] {
+  --color-accent: #ff5a1f;
+  --color-accent-soft: #ffe9df;
+  --color-accent-ink: #b23608;
+  --color-accent-hover: #ff7038;
+  --color-selection: #ffd9c8;
+  --color-on-tint: #1a0a03;
 }
-:root[data-accent='violeta'],
-:root[data-accent='violeta'] :is(.campus-blue, .blue-onboarding, .blue-startup) {
+:root[data-accent='violeta'] {
   --color-accent: #7c3aed;
   --color-accent-soft: #f1e9ff;
   --color-accent-ink: #6d28d9;
   --color-accent-hover: #6d2fd6;
   --color-selection: #e4d4ff;
+  --color-on-tint: #ffffff;
+}
+/* In the dark a saturated fill sinks or glares: the same hue, lighter and calmer, with
+   dark words on it. */
+:root[data-theme='dark'][data-accent='azul'] {
+  --color-accent: #7db0ff;
+  --color-accent-soft: #1e2632;
+  --color-accent-ink: #9cc3ff;
+  --color-accent-hover: #93bdff;
+  --color-selection: #2a3d5c;
+  --color-on-tint: #0a1628;
+}
+:root[data-theme='dark'][data-accent='verde'] {
+  --color-accent: #6fcf97;
+  --color-accent-soft: #1c2721;
+  --color-accent-ink: #8fdcb0;
+  --color-accent-hover: #86d8a8;
+  --color-selection: #244433;
+  --color-on-tint: #06180e;
+}
+:root[data-theme='dark'][data-accent='coral'] {
+  --color-accent: #ff9468;
+  --color-accent-soft: #2b211d;
+  --color-accent-ink: #ffb08d;
+  --color-accent-hover: #ffa37d;
+  --color-selection: #533226;
+  --color-on-tint: #1f0d05;
+}
+:root[data-theme='dark'][data-accent='violeta'] {
+  --color-accent: #b79bff;
+  --color-accent-soft: #252130;
+  --color-accent-ink: #cbb6ff;
+  --color-accent-hover: #c4adff;
+  --color-selection: #3d3260;
+  --color-on-tint: #150a2e;
 }
 
-/* ---------------------------------------------------------------------------
- * Campus Blue at night.
- *
- * The same roles with night values: a deep ink canvas (#0F1220), cards one step
- * lighter (#171A2B), hairlines instead of shadows. The selectors are MORE
- * specific than the light scope so they win wherever campus-blue.css and friends
- * are imported.
- *
- * The ramp primitives are remapped too: the stylesheets use the dark end of the
- * ramp as TEXT, which would vanish on a dark canvas, so at night the ramp runs
- * the other way (except --blue-01, the nav gradient's floor, which stays dark).
- * ------------------------------------------------------------------------- */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --color-canvas: #0f1220;
-  --color-startup: #0f1220;
-  --color-startup-wash: #151a2e;
-  /* The wordmark's navy would vanish on the night canvas: it inverts. */
-  --brand-navy: #e8ecf7;
-  --blue-01: #080e1c;
-  --blue-02: #dbe7ff;
-  --blue-03: #cfe0ff;
-  --blue-04: #c3d6f7;
-  --blue-05: #9cc2ff;
-  --blue-06: #a9bbdb;
-  --blue-07: #8db8ff;
-  --blue-08: #4d8cf5;
-  --blue-09: #6f9be0;
-  --blue-10: #4d8cf5;
-  --blue-11: #93a5c4;
-  --blue-12: #3a78e0;
-  --blue-13: #33558c;
-  --blue-14: #2a4170;
-  --blue-15: #2a3a5c;
-  --blue-16: #b5cce7;
-}
-:root[data-theme='dark'] :is(.campus-blue, .blue-onboarding, .blue-startup) {
-  color-scheme: dark;
-  --color-paper: #0f1220;
-  --color-paper-elevated: #171a2b;
-  --color-paper-sunken: #0b0e19;
-  --color-ink: #e8ecf7;
-  --color-ink-muted: #a3adc6;
-  --color-ink-faint: #6f7a96;
-  --color-rule: #262b40;
-  --color-rule-soft: #1d2134;
-  --color-field: #69748f;
-  --color-success: #3ccf91;
-  --color-success-ink: #5fdca6;
-  --color-success-soft: #0f2c22;
-  --color-warning: #f2b544;
-  --color-warning-soft: #33280c;
-  --color-danger: #ff7f6b;
-  --color-danger-soft: #3a1a1d;
-  --color-on-danger: #1a0b0d;
-  --shadow-tint: 0 0 0;
-  --color-success-border: #1f4a37;
-  --color-danger-border: #5a2a30;
-  --color-danger-ink: #ff9c8f;
-  --color-warning-bright: #f2b544;
-  --color-warning-ink: #fbe6b8;
-  --color-success-deep: #7fe3b8;
-  --color-success-mid: #3ccf91;
-  --color-shell: #0b1426;
-  --color-shell-raised: #1d3358;
-  --color-shell-ink: #e3efff;
-  --color-shell-ink-muted: #a9b8d6;
-}
-/* Night accents: the fill stays a mid tone that still takes white text; the
-   INK and the focus ring lift so they read on the dark canvas. */
-:root[data-theme='dark'][data-accent='azul'],
-:root[data-theme='dark'][data-accent='azul']
-  :is(.campus-blue, .blue-onboarding, .blue-startup) {
-  --color-accent: #2f6be0;
-  --color-accent-soft: #16254a;
-  --color-accent-ink: #8db8ff;
-  --color-accent-hover: #3a78ee;
-  --color-selection: #22396b;
-  --color-focus: #8db8ff;
-}
-:root[data-theme='dark'][data-accent='verde'],
-:root[data-theme='dark'][data-accent='verde']
-  :is(.campus-blue, .blue-onboarding, .blue-startup) {
-  --color-accent: #1d7f45;
-  --color-accent-soft: #12301f;
-  --color-accent-ink: #7fdba5;
-  --color-accent-hover: #23904f;
-  --color-selection: #1b4a30;
-  --color-focus: #7fdba5;
-}
-:root[data-theme='dark'][data-accent='coral'],
-:root[data-theme='dark'][data-accent='coral']
-  :is(.campus-blue, .blue-onboarding, .blue-startup) {
-  --color-accent: #c2461f;
-  --color-accent-soft: #3a1d14;
-  --color-accent-ink: #ffaa8a;
-  --color-accent-hover: #d0532a;
-  --color-selection: #5a2b1d;
-  --color-focus: #ffaa8a;
-}
-:root[data-theme='dark'][data-accent='violeta'],
-:root[data-theme='dark'][data-accent='violeta']
-  :is(.campus-blue, .blue-onboarding, .blue-startup) {
-  --color-accent: #7c3aed;
-  --color-accent-soft: #26193f;
-  --color-accent-ink: #c9a8ff;
-  --color-accent-hover: #8b4ff0;
-  --color-selection: #3b2766;
-  --color-focus: #c9a8ff;
-}
-
-/* ---------------------------------------------------------------------------
- * Viewport-relative utilities Tailwind's scale cannot express.
- *
- * `dvh`, not `vh`: on a phone the address bar makes 100vh taller than what is
- * visible, which pushed a dialog's footer under the fold.
- * ------------------------------------------------------------------------- */
+/* ---- Utilities Tailwind has no word for ------------------------------------ */
 /* A bottom sheet on a phone leaves a sliver of the page visible above it. */
+/* A text link inside a row: 44px to a thumb, without the row growing. */
+@utility tap {
+  @media (pointer: coarse) {
+    padding-block: 0.8rem;
+    margin-block: -0.8rem;
+  }
+}
 @utility max-h-sheet {
   max-height: calc(100dvh - 2rem);
 }

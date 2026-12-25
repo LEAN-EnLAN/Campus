@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { useId } from 'react'
 import type {
   InputHTMLAttributes,
@@ -11,27 +11,11 @@ import type {
 import { cn } from '@/lib/utils'
 
 /**
- * Form field primitives.
- *
- * Every control is wired to its label and, when present, its error — via real
- * `htmlFor` / `aria-describedby` / `aria-invalid`, not visual proximity. Error
- * text is never colour-only: it carries words.
- *
- * Look: 48px tall, 12px radius, label above, a soft FILLED surface instead of a
- * bordered box, and a 2px accent ring on focus. The hairline edge stays (WCAG
- * 1.4.11 wants the control's boundary findable) — the fill is what makes it read
- * as a place to type rather than a browser default.
+ * Form field primitives: a label, a control, its hint and its error, wired with
+ * real `htmlFor` / `aria-describedby` / `aria-invalid`. An error carries words,
+ * never only a colour. How the control itself looks is in `styles/controls.css`,
+ * for every control in the app.
  */
-export const fieldControlClass =
-  'w-full rounded-lg border border-field/45 bg-paper-sunken px-3.5 text-base text-ink sm:text-sm ' +
-  'placeholder:text-ink-faint transition-[border-color,box-shadow,background-color] duration-150 ease-out-expo ' +
-  'hover:border-field focus:border-focus focus:bg-paper-elevated focus:outline-none ' +
-  'focus:ring-2 focus:ring-focus/35 ' +
-  'aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/25 ' +
-  'disabled:cursor-not-allowed disabled:opacity-55'
-
-/** Height of a single-line control. 48px: one comfortable thumb target. */
-export const fieldHeightClass = 'h-12'
 
 interface FieldShellProps {
   label: string
@@ -125,12 +109,7 @@ export function TextField({
             id={id}
             aria-describedby={describedBy}
             aria-invalid={invalid}
-            className={cn(
-              fieldControlClass,
-              fieldHeightClass,
-              leadingIcon && 'pl-10',
-              className,
-            )}
+            className={cn(leadingIcon && 'pl-10', className)}
             {...props}
           />
         </div>
@@ -156,26 +135,15 @@ export function SelectField({
   return (
     <Field label={label} hint={hint} error={error} required={props.required}>
       {({ id, describedBy, invalid }) => (
-        <div className="relative">
-          <select
-            id={id}
-            aria-describedby={describedBy}
-            aria-invalid={invalid}
-            className={cn(
-              fieldControlClass,
-              fieldHeightClass,
-              'appearance-none pr-9',
-              className,
-            )}
-            {...props}
-          >
-            {children}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="text-ink-muted pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2"
-          />
-        </div>
+        <select
+          id={id}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          className={className}
+          {...props}
+        >
+          {children}
+        </select>
       )}
     </Field>
   )
@@ -195,10 +163,26 @@ export function TextareaField({ label, hint, error, className, ...props }: Texta
           id={id}
           aria-describedby={describedBy}
           aria-invalid={invalid}
-          className={cn(fieldControlClass, 'min-h-24 py-3 leading-relaxed', className)}
+          className={className}
           {...props}
         />
       )}
     </Field>
+  )
+}
+
+/** Looking for something in a list that is already on the screen. */
+export function SearchField({
+  label,
+  className,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string }) {
+  return (
+    <div className={cn('relative min-w-48 flex-1', className)}>
+      <FieldLeadingIcon>
+        <Search />
+      </FieldLeadingIcon>
+      <input type="search" aria-label={label} className="pl-10" {...props} />
+    </div>
   )
 }

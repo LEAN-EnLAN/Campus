@@ -21,7 +21,6 @@ export function StatusGlyph({
   className?: string
 }) {
   const spec = STATUS[status]
-  const Icon = spec.Icon
 
   return (
     <span
@@ -32,7 +31,9 @@ export function StatusGlyph({
         className,
       )}
     >
-      <Icon className="size-4" strokeWidth={2} />
+      <svg viewBox="0 0 16 16" className="size-4" fill="currentColor">
+        {spec.mark}
+      </svg>
     </span>
   )
 }
@@ -45,10 +46,8 @@ export function AcademicStatus({
   status: SubjectStatus
   className?: string
 }) {
-  const spec = STATUS[status]
-
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-xs', spec.tone, className)}>
+    <span className={cn('text-ink inline-flex items-center gap-1.5 text-xs', className)}>
       <StatusGlyph status={status} />
       {statusLabel(status)}
     </span>

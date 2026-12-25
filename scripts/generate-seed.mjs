@@ -239,11 +239,20 @@ for (const file of files) {
         console.error(`[generate-seed] SELF prerequisite in ${file}: "${subject.name}"`)
         process.exit(1)
       }
+      // Declared by the research, never defaulted (see generate-catalog.mjs).
+      if (prerequisite.requires !== 'regularized' && prerequisite.requires !== 'passed') {
+        console.error(
+          `[generate-seed] ${file}: "${subject.name}" → "${prerequisite.subject_name}" must ` +
+            'declare `requires` as "regularized" or "passed".',
+        )
+        process.exit(1)
+      }
       prerequisites.push({
         id: uuid5(`prereq:${fromId}:${requiredId}:${prerequisite.kind}`),
         curriculum_subject_id: fromId,
         required_curriculum_subject_id: requiredId,
         kind: prerequisite.kind,
+        requires: prerequisite.requires,
       })
     }
   }
@@ -363,13 +372,14 @@ insert(
 
 insert(
   'prerequisites',
-  ['id', 'curriculum_subject_id', 'required_curriculum_subject_id', 'kind'],
+  ['id', 'curriculum_subject_id', 'required_curriculum_subject_id', 'kind', 'requires'],
   prerequisites,
   {
     id: q,
     curriculum_subject_id: q,
     required_curriculum_subject_id: q,
     kind: (v) => `${q(v)}::public.prerequisite_kind`,
+    requires: q,
   },
 )
 

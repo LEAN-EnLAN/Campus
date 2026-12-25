@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 
 import { MaskedDateInput } from '@/components/ui/masked-date-input'
 import { MaskedTimeInput } from '@/components/ui/masked-time-input'
-import { quickDateChips } from '@/features/items/date-chips'
 import {
   maskDateDigits,
   maskTimeDigits,
@@ -295,42 +294,5 @@ describe('MaskedTimeInput', () => {
     input.setSelectionRange(3, 3)
     await user.keyboard('{Backspace}')
     expect(input).toHaveValue('01:30')
-  })
-})
-
-describe('quickDateChips', () => {
-  // Thursday 19 November 2026.
-  const thursday = new Date(2026, 10, 19, 15, 0)
-
-  it('gives hoy, mañana, viernes and +1 semana as dd/mm/aaaa', () => {
-    expect(quickDateChips(thursday)).toEqual([
-      { label: 'Hoy', date: '19/11/2026' },
-      { label: 'Mañana', date: '20/11/2026' },
-      { label: 'Viernes', date: '20/11/2026' },
-      { label: '+1 semana', date: '26/11/2026' },
-    ])
-  })
-
-  it('takes the next Friday strictly after today', () => {
-    const saturday = new Date(2026, 10, 21)
-    expect(quickDateChips(saturday)[2]?.date).toBe('27/11/2026')
-    const monday = new Date(2026, 10, 16)
-    expect(quickDateChips(monday)[2]?.date).toBe('20/11/2026')
-  })
-
-  it('on a Friday, Viernes is today', () => {
-    const friday = new Date(2026, 10, 20, 23, 30)
-    expect(quickDateChips(friday)[2]?.date).toBe('20/11/2026')
-  })
-
-  it('crosses months and years', () => {
-    const chips = quickDateChips(new Date(2026, 11, 30))
-    expect(chips[1]?.date).toBe('31/12/2026')
-    expect(chips[3]?.date).toBe('06/01/2027')
-  })
-
-  it('every chip parses back as a real date', () => {
-    for (const chip of quickDateChips(thursday))
-      expect(parseDateInput(chip.date)).not.toBeNull()
   })
 })

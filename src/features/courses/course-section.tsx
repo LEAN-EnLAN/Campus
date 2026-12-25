@@ -3,15 +3,13 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * One block of the materia page: a raised icon chip, the title, one line that
- * says what the block is for, an optional action, then the content indented
- * under the title. The same shape as Ajustes, so the app reads as one.
+ * One block of the materia page: a raised icon chip, the title, an optional
+ * action, then the content indented under the title.
  */
 export function CourseSection({
   id,
   icon,
   title,
-  purpose,
   action,
   children,
   className,
@@ -21,7 +19,6 @@ export function CourseSection({
   /** A decorative lucide icon. */
   icon: ReactNode
   title: string
-  purpose?: ReactNode
   action?: ReactNode
   children: ReactNode
   className?: string
@@ -36,7 +33,6 @@ export function CourseSection({
           <h2 id={id} className="course-section-title">
             {title}
           </h2>
-          {purpose ? <p className="course-section-purpose">{purpose}</p> : null}
         </div>
         {action ? <div className="course-section-action">{action}</div> : null}
       </div>

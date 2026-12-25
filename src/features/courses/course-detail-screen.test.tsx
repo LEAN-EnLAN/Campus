@@ -172,7 +172,7 @@ describe('the summary strip', () => {
 
     const strip = await screen.findByLabelText('Resumen de la materia')
     expect(within(strip).getByText('El plan no las publicó')).toBeInTheDocument()
-    expect(screen.getByText(/no lo vamos a inventar/)).toBeInTheDocument()
+    expect(screen.getByText(/todavía no las publicó/)).toBeInTheDocument()
   })
 })
 

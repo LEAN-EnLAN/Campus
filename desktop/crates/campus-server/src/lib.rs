@@ -6,10 +6,12 @@
 //! | `origins` | `src/server/vault-origins.ts`                 |
 //! | `bind`    | `src/server/bind-guard.ts`                    |
 //! | `assets`  | `vite-catalog-plugin.ts`, `catalog-assets.ts`, the token injection in `vite-vault-plugin.ts`, and Vite's static/SPA serving |
+//! | `agent`   | nothing: the student's own Claude Code / Codex and dictation (docs/desktop/AGENTES.md) |
 //!
 //! `Campus::respond` is the whole app behind one function, so the Tauri custom
 //! protocol and the loopback HTTP binary mount exactly the same code.
 
+pub mod agent;
 pub mod api;
 pub mod assets;
 pub mod bind;
@@ -20,6 +22,7 @@ use std::path::PathBuf;
 use campus_core::VaultSessions;
 use campus_core::sessions::{ALLOWED_ROOTS_ENV, home_dir, parse_allowed_roots};
 
+pub use agent::{Agent, AgentConfig};
 pub use api::{ApiOptions, PREFIX, Request, Response};
 pub use assets::{AssetSource, DirAssets};
 
@@ -27,6 +30,7 @@ pub struct Campus {
     pub sessions: VaultSessions,
     pub options: ApiOptions,
     pub assets: Box<dyn AssetSource>,
+    pub agent: Agent,
 }
 
 impl Campus {
@@ -43,12 +47,15 @@ impl Campus {
             sessions: VaultSessions::new(roots),
             options,
             assets,
+            agent: Agent::new(AgentConfig::from_env()),
         }
     }
 
     pub fn respond(&self, req: &Request) -> Response {
         if req.url.starts_with(PREFIX) {
             api::handle(req, &self.sessions, &self.options)
+        } else if req.url.starts_with(agent::PREFIX) {
+            agent::handle(req, &self.sessions, &self.options, &self.agent)
         } else {
             assets::serve(req, self.assets.as_ref(), &self.options.token)
         }

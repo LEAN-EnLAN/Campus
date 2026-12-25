@@ -35,12 +35,7 @@ export function ItemRowActions({
 }) {
   if (!onShare && !onDownloadIcs && !onEdit && !onDelete) return null
   return (
-    <span
-      className={cn(
-        '-my-1.5 flex shrink-0 items-center gap-0.5 transition-opacity duration-150 pointer-fine:opacity-40 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100',
-        className,
-      )}
-    >
+    <span className={cn('reveal -my-1.5 flex shrink-0 items-center gap-0.5', className)}>
       {onShare ? (
         <Button
           variant="ghost"

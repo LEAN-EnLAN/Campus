@@ -46,7 +46,7 @@ export function DemoBanner() {
   }
 
   return (
-    <div className="campus-blue">
+    <div className="campus-blue demo-banner">
       <aside
         aria-label="Demo de Campus"
         className="border-rule bg-paper-elevated text-ink flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2 text-sm"
@@ -55,7 +55,7 @@ export function DemoBanner() {
           <strong className="font-medium">Estás en la demo</strong>
           <span className="text-ink-muted"> · nada se guarda</span>
         </p>
-        <div className="flex items-center gap-2">
+        <div className="-ml-3 flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={demo.leave} disabled={leaving}>
             Salir de la demo
           </Button>

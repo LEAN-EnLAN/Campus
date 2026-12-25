@@ -16,8 +16,13 @@ describe('navigation model', () => {
     for (const item of NAV) expect(reachable.has(item.to)).toBe(true)
   })
 
-  it('keeps Notas, Material and Ajustes behind "Más"', () => {
-    expect(MORE_ITEMS.map((item) => item.label)).toEqual(['Notas', 'Material', 'Ajustes'])
+  it('keeps Notas, Calendario, Material and Ajustes behind "Más"', () => {
+    expect(MORE_ITEMS.map((item) => item.label)).toEqual([
+      'Notas',
+      'Calendario',
+      'Material',
+      'Ajustes',
+    ])
   })
 
   it('keeps four direct tabs plus "Más" so each tab stays above 56px at 375px', () => {
@@ -37,11 +42,11 @@ describe('navigation model', () => {
 })
 
 describe('floating add button', () => {
-  it.each(['/today', '/plan', '/courses', '/calendar'])('is shown on %s', (path) => {
+  it.each(['/plan', '/courses', '/calendar'])('is shown on %s', (path) => {
     expect(showsFloatingAdd(path)).toBe(true)
   })
 
-  it.each(['/courses/algebra-12', '/library', '/vault', '/settings'])(
+  it.each(['/today', '/finales', '/courses/algebra-12', '/library', '/vault', '/settings'])(
     'is hidden on %s, where the page has its own add control or would be covered',
     (path) => {
       expect(showsFloatingAdd(path)).toBe(false)
@@ -53,7 +58,8 @@ describe('document titles', () => {
   it.each([
     ['/today', 'Hoy · Campus'],
     ['/', 'Hoy · Campus'],
-    ['/plan', 'Plan · Campus'],
+    ['/plan', 'Carrera · Campus'],
+    ['/finales', 'Finales · Campus'],
     ['/courses', 'Materias · Campus'],
     ['/calendar', 'Calendario · Campus'],
     ['/vault', 'Notas · Campus'],

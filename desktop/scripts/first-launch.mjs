@@ -64,7 +64,10 @@ async function attach() {
   while (Date.now() < deadline) {
     try {
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`)
-      const page = browser.contexts()[0]?.pages().find((p) => p.url().includes('campus'))
+      const page = browser
+        .contexts()[0]
+        ?.pages()
+        .find((p) => p.url().includes('campus'))
       if (page) return { browser, page }
       await browser.close()
     } catch (e) {
@@ -82,7 +85,11 @@ let child = launch()
 try {
   console.log(`\nfirst launch: ${EXE}`)
   const { browser, page } = await attach()
-  check('the window loads the app from the campus:// origin', page.url().startsWith('http://campus.localhost'), page.url())
+  check(
+    'the window loads the app from the campus:// origin',
+    page.url().startsWith('http://campus.localhost'),
+    page.url(),
+  )
 
   const local = page.getByText('En esta computadora')
   await local.waitFor({ state: 'visible', timeout: 20_000 })
@@ -90,7 +97,10 @@ try {
   const cloud = page.getByRole('heading', { name: 'En la nube' })
   check('Startup offers CLOUD mode', await cloud.isVisible().catch(() => false))
   const failures = []
-  page.on('response', (r) => r.status() >= 400 && failures.push(`${r.status()} ${new URL(r.url()).pathname}`))
+  page.on(
+    'response',
+    (r) => r.status() >= 400 && failures.push(`${r.status()} ${new URL(r.url()).pathname}`),
+  )
   await shot(page, '01-startup')
 
   await page.getByRole('button', { name: 'Usar esta carpeta' }).click()
@@ -98,9 +108,18 @@ try {
   check('"Usar esta carpeta" created the vault folder', existsSync(vault), vault)
   const setup = page.getByText('Organicemos tu recorrido')
   await setup.waitFor({ state: 'visible', timeout: 20_000 }).catch(() => {})
-  check('a fresh vault lands on academic setup', await setup.isVisible(), new URL(page.url()).pathname)
+  check(
+    'a fresh vault lands on academic setup',
+    await setup.isVisible(),
+    new URL(page.url()).pathname,
+  )
 
-  const cascade = ['Universidad Tecnológica Nacional', 'Facultad Regional Rosario', 'Ingeniería en Sistemas', 'Plan 2023']
+  const cascade = [
+    'Universidad Tecnológica Nacional',
+    'Facultad Regional Rosario',
+    'Ingeniería en Sistemas',
+    'Plan 2023',
+  ]
   await page.getByText(cascade[0]).first().waitFor({ state: 'visible', timeout: 20_000 })
   check('the bundled catalog renders with no network', true, cascade[0])
   await shot(page, '02-onboarding')
@@ -110,7 +129,10 @@ try {
     await el.click()
     await page.waitForTimeout(300)
   }
-  await page.getByRole('button', { name: /Guardar y continuar|Listo|empezar/i }).first().click()
+  await page
+    .getByRole('button', { name: /Guardar y continuar|Listo|empezar/i })
+    .first()
+    .click()
   const contextFile = join(vault, '.campus', 'academic', 'context.json')
   for (let i = 0; i < 40 && !existsSync(contextFile); i += 1) await page.waitForTimeout(250)
   const context = existsSync(contextFile) ? JSON.parse(readFileSync(contextFile, 'utf8')) : null
@@ -131,8 +153,15 @@ try {
   await page.waitForTimeout(2500)
   check(
     'reload keeps the vault open and the carrera chosen',
-    !(await page.getByText('En esta computadora').first().isVisible().catch(() => false)) &&
-      !(await page.getByText('Organicemos tu recorrido').isVisible().catch(() => false)),
+    !(await page
+      .getByText('En esta computadora')
+      .first()
+      .isVisible()
+      .catch(() => false)) &&
+      !(await page
+        .getByText('Organicemos tu recorrido')
+        .isVisible()
+        .catch(() => false)),
     new URL(page.url()).pathname,
   )
   await shot(page, '03b-after-reload')
@@ -147,8 +176,14 @@ try {
   await second.page.waitForTimeout(2500)
   check(
     'relaunch reopens the same vault without asking',
-    !(await second.page.getByRole('button', { name: 'Usar esta carpeta' }).isVisible().catch(() => false)) &&
-      !(await second.page.getByText('Organicemos tu recorrido').isVisible().catch(() => false)),
+    !(await second.page
+      .getByRole('button', { name: 'Usar esta carpeta' })
+      .isVisible()
+      .catch(() => false)) &&
+      !(await second.page
+        .getByText('Organicemos tu recorrido')
+        .isVisible()
+        .catch(() => false)),
     new URL(second.page.url()).pathname,
   )
   await shot(second.page, '04-relaunch')

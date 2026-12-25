@@ -9,7 +9,7 @@ import {
 } from 'react'
 
 import { cn } from '@/lib/utils'
-import { FieldLeadingIcon, fieldControlClass, fieldHeightClass } from './field'
+import { FieldLeadingIcon } from './field'
 
 export type MaskedInputProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -121,7 +121,7 @@ export function MaskedInput({
         onChange={(e) => apply(e.target.value, e.target.selectionStart)}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
-        className={cn(fieldControlClass, fieldHeightClass, leadingIcon && 'pl-10', className)}
+        className={cn('tabular-nums', leadingIcon && 'pl-10', className)}
       />
     </div>
   )

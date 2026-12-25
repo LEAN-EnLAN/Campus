@@ -70,11 +70,7 @@ function DevScreen() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-5 py-10 sm:px-6">
-      <PageHeader
-        eyebrow="Herramientas de tester"
-        title="Escenarios"
-        description="Cada uno es una cuenta real con datos reales en Postgres. Entrás con un clic."
-      />
+      <PageHeader title="Escenarios" />
 
       <p className="text-ink-muted mt-4 text-xs">
         origen <span className="text-ink font-mono">{window.location.origin}</span> · supabase{' '}

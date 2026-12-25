@@ -1,0 +1,559 @@
+/* Carrera (features/plan/career-tree): the plan as a skill tree.
+ *
+ *   1° 7/8        2° 1/8        3°
+ *   (●)───────────(◐)╲
+ *  Análisis I   Análisis II ╲──( ○ )
+ *
+ * Columns never move: what is picked lights up in place and its card floats on top. */
+.blue-screen-wide {
+  max-width: 88rem;
+}
+.tree {
+  position: relative;
+  min-width: 0;
+}
+.tree-scroll {
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tree-map {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--years), minmax(8.75rem, 1fr));
+  isolation: isolate;
+}
+.tree-map h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-display);
+  letter-spacing: var(--tracking-title);
+
+  & small {
+    color: var(--color-ink-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-label);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+}
+.tree-map ul {
+  position: relative;
+  height: var(--tree-height);
+}
+.tree-map li {
+  position: absolute;
+  top: var(--y);
+  left: 50%;
+  width: min(9.75rem, 100% - 0.5rem);
+  /* The disc's centre is the point the lines aim at. */
+  transform: translate(-50%, -1.5rem);
+}
+
+/* ---- Lines ---- */
+.tree-lines {
+  position: absolute;
+  inset: 2.5rem 0 0;
+  z-index: -1;
+  width: 100%;
+  height: var(--tree-height);
+  fill: none;
+  stroke-width: 1.5;
+  overflow: visible;
+  pointer-events: none;
+
+  & path {
+    stroke: color-mix(in srgb, var(--color-ink) 11%, transparent);
+    vector-effect: non-scaling-stroke;
+    transition: stroke var(--duration-panel) var(--ease-out-quiet);
+  }
+  & path[data-open] {
+    stroke: color-mix(in srgb, var(--color-ink) 34%, transparent);
+  }
+}
+.tree[data-picked] .tree-lines:not(.tree-light) {
+  opacity: 0.35;
+}
+.tree-lines:not(.tree-light) {
+  transition: opacity var(--duration-panel) var(--ease-out-quiet);
+}
+.tree-light path {
+  stroke: color-mix(in srgb, var(--color-accent) 50%, transparent);
+}
+.tree-light path[data-direct] {
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+}
+
+/* ---- A subject ---- */
+.tree-node {
+  --disc: var(--color-paper-elevated);
+  --mark: var(--color-ink);
+  --track: var(--color-rule);
+  --fill: var(--color-accent);
+  display: grid;
+  justify-items: center;
+  gap: 0.3125rem;
+  width: 100%;
+  border-radius: var(--radius-lg);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+.tree-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--mark);
+  transition:
+    scale var(--spring-snap),
+    color var(--duration-panel) var(--ease-out-quiet);
+
+  /* The face, a step inside its ring. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0.25rem;
+    z-index: -1;
+    border-radius: 50%;
+    background: var(--disc);
+    box-shadow: var(--thumb-shadow);
+  }
+  /* What is behind the ring: the lines stop here. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: 50%;
+    background: var(--color-paper);
+  }
+  & > svg:not(.tree-ring) {
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke-width: 1.75;
+  }
+}
+.tree-node {
+  isolation: isolate;
+}
+.tree-ring {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke-width: 2;
+  rotate: -90deg;
+
+  & circle {
+    stroke: var(--track);
+  }
+  & circle + circle {
+    stroke: var(--fill);
+    stroke-linecap: round;
+    transition: stroke-dashoffset var(--spring-soft);
+  }
+}
+.tree-badge {
+  position: absolute;
+  right: -0.0625rem;
+  bottom: -0.0625rem;
+  display: grid;
+  place-items: center;
+  width: 1.0625rem;
+  height: 1.0625rem;
+  border-radius: 50%;
+  background: var(--badge, var(--color-ink-muted));
+  box-shadow: 0 0 0 2px var(--color-paper);
+  color: var(--color-paper);
+
+  & svg {
+    width: 0.6875rem;
+    height: 0.6875rem;
+    stroke-width: 3.5;
+  }
+}
+
+/* Behind you: grey and struck. What you are taking now: lit and underlined. */
+.tree-node:is([data-status='passed'], [data-status='equivalent']) {
+  --disc: color-mix(in srgb, var(--color-ink) 12%, var(--color-paper-elevated));
+  --mark: var(--color-ink-muted);
+  --fill: var(--color-ink-faint);
+  color: var(--color-ink-muted);
+
+  & .tree-name {
+    text-decoration: line-through;
+    text-decoration-color: var(--color-ink-faint);
+  }
+}
+.tree-node[data-status='in_progress'] {
+  --disc: var(--color-accent);
+  --mark: var(--color-on-tint);
+
+  & .tree-name {
+    font-weight: var(--font-weight-title);
+    text-decoration: underline;
+    text-decoration-color: var(--color-accent);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+}
+.tree-node[data-status='regularized'] {
+  --disc: var(--color-accent-soft);
+  --mark: var(--color-accent-ink);
+}
+.tree-node[data-status='available'] {
+  --track: color-mix(in srgb, var(--color-ink) 62%, transparent);
+}
+.tree-node:is([data-status='blocked'], [data-status='pending']) {
+  --disc: color-mix(in srgb, var(--color-ink) 4%, var(--color-paper));
+  --mark: var(--color-ink-faint);
+  color: var(--color-ink-muted);
+
+  & .tree-disc {
+    scale: 0.86;
+  }
+  & .tree-disc::before {
+    box-shadow: none;
+  }
+}
+.tree-node[data-status='pending'] .tree-ring circle:first-child {
+  stroke-dasharray: 4 5;
+}
+.tree-node[data-status='failed'] {
+  --badge: var(--color-danger);
+}
+/* Imagined: taken with your colour, not with the grey of what is done. */
+.tree-node[data-imagined][data-status='passed'] {
+  --disc: var(--color-accent);
+  --mark: var(--color-on-tint);
+  --fill: var(--color-accent);
+  --badge: var(--color-accent-ink);
+  color: var(--color-ink);
+
+  & .tree-name {
+    text-decoration: none;
+  }
+}
+.tree-node[data-opened] {
+  --track: var(--color-accent);
+  --mark: var(--color-accent-ink);
+
+  & .tree-name {
+    font-weight: var(--font-weight-title);
+  }
+}
+.tree-node[aria-disabled] {
+  cursor: default;
+}
+
+.tree-node:not([aria-disabled]):hover .tree-disc {
+  scale: 1.1;
+}
+.tree-node:not([aria-disabled]):active .tree-disc {
+  scale: 0.94;
+}
+.tree-node:hover {
+  color: var(--color-ink);
+}
+.tree-node:focus-visible {
+  outline: none;
+
+  & .tree-disc {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+    border-radius: 50%;
+  }
+}
+
+/* The way of the one that is picked. */
+.tree-node > .tree-name,
+.tree-disc > *,
+.tree-disc::before {
+  transition:
+    opacity var(--duration-panel) var(--ease-out-quiet) calc(var(--far) * var(--stagger)),
+    background-color var(--duration-panel) var(--ease-out-quiet);
+}
+/* Piece by piece, or the lines would show through the disc. */
+.tree[data-picked] .tree-node:not([data-relation]) :is(.tree-name, .tree-disc > *),
+.tree[data-picked] .tree-node:not([data-relation]) .tree-disc::before {
+  opacity: 0.3;
+}
+.tree-node[data-relation='self'] {
+  color: var(--color-ink);
+
+  & .tree-disc {
+    scale: 1.22;
+  }
+  & .tree-disc::before {
+    box-shadow:
+      0 0 0 0.25rem color-mix(in srgb, var(--color-accent) 24%, transparent),
+      0 0.5rem 1.25rem color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+  & .tree-name {
+    translate: 0 0.25rem;
+    font-weight: var(--font-weight-title);
+  }
+}
+
+/* ---- The card, over the tree ---- */
+/* Below the years: a card never hides which year a column is. */
+.tree-card {
+  position: absolute;
+  inset: 2.75rem 0 0 auto;
+  z-index: 5;
+  width: 18.5rem;
+  pointer-events: none;
+
+  &[data-side='left'] {
+    inset: 2.75rem auto 0 0;
+  }
+  &[data-end='bottom'] {
+    display: grid;
+    align-items: end;
+  }
+  &[data-end='bottom'] .peek {
+    top: auto;
+    bottom: 1.5rem;
+  }
+}
+.peek {
+  position: sticky;
+  top: 1.5rem;
+  max-height: calc(100dvh - 3rem);
+  border-radius: var(--radius-2xl);
+  font-size: var(--text-sm);
+  pointer-events: auto;
+
+  & header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 1.125rem 0.75rem 0 1.25rem;
+  }
+  & h3 {
+    min-width: 0;
+    padding-top: 0.25rem;
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-title);
+    letter-spacing: var(--tracking-title);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  & h4 {
+    margin-bottom: 0.125rem;
+    padding-inline: 0.5rem;
+    color: var(--color-ink-muted);
+    font-size: var(--text-xs);
+  }
+}
+.peek-body {
+  display: grid;
+  gap: 0.875rem;
+  max-height: calc(100dvh - 9rem);
+  padding: 0.75rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+
+  & > :first-child {
+    justify-self: start;
+    margin-left: 0.5rem;
+  }
+  & .status-trigger {
+    background: var(--color-fill-strong);
+    color: var(--color-ink);
+  }
+  & li > button {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.125rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-md);
+    text-align: left;
+    transition: background-color var(--duration-quick) var(--ease-out-quiet);
+
+    &:hover {
+      background: var(--color-fill-strong);
+    }
+    & small {
+      color: var(--color-ink-muted);
+      font-size: var(--text-xs);
+    }
+  }
+}
+
+/* ---- Simulating: the score, at the foot of the window ---- */
+.tree-bar {
+  position: sticky;
+  bottom: 1.25rem;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-self: center;
+  gap: 0.5rem 1rem;
+  max-width: 100%;
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  border-radius: var(--radius-2xl);
+  font-size: var(--text-sm);
+
+  & h2 {
+    font-weight: var(--font-weight-title);
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+  & p {
+    color: var(--color-ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  & strong {
+    display: inline-block;
+    color: var(--color-accent-ink);
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-display);
+  }
+}
+.glass.tree-bar:has(> .glass-fill) {
+  position: sticky;
+}
+
+/* ---- Narrow: no room for five columns, so each year is a small grid ---- */
+@media (max-width: 767px) {
+  .tree-map {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .tree-lines {
+    display: none;
+  }
+  .tree-map h2 {
+    justify-content: flex-start;
+  }
+  .tree-map ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.125rem 0.25rem;
+    height: auto;
+  }
+  .tree-map li {
+    position: static;
+    width: auto;
+    transform: none;
+  }
+  .tree-card,
+  .tree-card[data-side='left'] {
+    position: fixed;
+    inset: auto 0.75rem calc(5.25rem + env(safe-area-inset-bottom));
+    z-index: 45;
+    width: auto;
+  }
+  .peek {
+    position: relative;
+    top: 0;
+  }
+  .peek-body {
+    max-height: 42dvh;
+  }
+  .tree-bar,
+  .glass.tree-bar:has(> .glass-fill) {
+    position: fixed;
+    right: 0.75rem;
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    left: 0.75rem;
+    z-index: 45;
+  }
+}
+
+/* ---- It grows from the first year on, and light travels along it ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .tree-lines:not(.tree-light) {
+    animation: tree-grow var(--tree-grow) both;
+  }
+  .tree-map li {
+    animation: tree-pop var(--spring-soft) calc(var(--turn) * var(--stagger)) backwards;
+  }
+  .tree-light {
+    animation: tree-spread var(--tree-grow) both;
+  }
+  .tree-node[data-opened] .tree-disc::before {
+    animation: tree-open var(--tree-grow) var(--stagger);
+  }
+  .peek {
+    animation: card-in var(--spring-glide);
+  }
+  .tree-card[data-side='left'] .peek {
+    --from: -1.5rem;
+  }
+  .peek-body {
+    animation: fade-in var(--duration-panel) var(--ease-out-quiet);
+  }
+  .tree-bar {
+    animation: bar-in var(--spring-glide);
+  }
+  .tree-bar strong {
+    animation: tree-count var(--spring-snap);
+  }
+}
+@keyframes tree-grow {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 -1% 0 0);
+  }
+}
+@keyframes tree-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@keyframes tree-spread {
+  from {
+    clip-path: circle(0 at var(--x) var(--y));
+  }
+  to {
+    clip-path: circle(120% at var(--x) var(--y));
+  }
+}
+@keyframes tree-open {
+  from {
+    box-shadow: 0 0 0 0 var(--color-accent);
+  }
+  to {
+    box-shadow: 0 0 0 1.5rem transparent;
+  }
+}
+@keyframes tree-count {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: var(--from, 1.5rem) 0;
+  }
+}
+@keyframes bar-in {
+  from {
+    opacity: 0;
+    translate: 0 2rem;
+  }
+}

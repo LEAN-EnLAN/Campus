@@ -39,51 +39,6 @@
 .campus-logo-word {
   font-family: var(--font-sans);
   font-size: var(--logo-em);
-  font-weight: 600;
+  font-weight: var(--font-weight-title);
   letter-spacing: -0.017em;
-}
-
-/* The giant C (`<BrandWatermark>`): the signature device on navy hero surfaces
- * only. It bleeds off the surface's right edge and draws itself once. The
- * surface owns `position: relative; overflow: hidden`; the caller places it. */
-.brand-watermark {
-  position: absolute;
-  z-index: 0;
-  aspect-ratio: 1;
-  pointer-events: none;
-  user-select: none;
-}
-.brand-watermark-arc {
-  fill: none;
-  stroke: var(--brand-watermark-arc);
-  stroke-width: 9;
-  stroke-linecap: round;
-  stroke-dasharray: 101;
-  animation: brand-watermark-draw 1400ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both;
-}
-.brand-watermark-dot {
-  fill: var(--brand-watermark-dot);
-  animation: brand-watermark-dot 500ms cubic-bezier(0.16, 1, 0.3, 1) 1300ms both;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes brand-watermark-draw {
-  from {
-    stroke-dashoffset: 101;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes brand-watermark-dot {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .brand-watermark-arc,
-  .brand-watermark-dot {
-    animation: none;
-  }
 }

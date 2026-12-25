@@ -12,10 +12,15 @@
 //! the capability instead of minting one).
 
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use campus_server::bind::assert_loopback_bind;
 use campus_server::origins::{ALLOWED_ORIGINS_ENV, vault_allowed_origins};
-use campus_server::{ApiOptions, Campus, DirAssets, Request, api};
+use campus_server::{ApiOptions, Campus, DirAssets, Request, agent, api};
+
+/// A long poll holds its thread for 20 s, so requests are handled in parallel.
+const MAX_IN_FLIGHT: usize = 64;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -24,6 +29,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 }
 
 fn main() -> ExitCode {
+    agent::hold_termination_signals();
     let args: Vec<String> = std::env::args().collect();
     let dist = arg(&args, "--dist").unwrap_or_else(|| "dist".into());
     let port: u16 = arg(&args, "--port")
@@ -55,14 +61,16 @@ fn main() -> ExitCode {
         port,
         std::env::var(ALLOWED_ORIGINS_ENV).ok().as_deref(),
     );
-    let campus = Campus::new(
+    let campus = Arc::new(Campus::new(
         roots,
         ApiOptions {
             allowed_origins,
             token,
         },
         Box::new(DirAssets::new(&dist)),
-    );
+    ));
+    let closing = campus.clone();
+    agent::on_termination(move || closing.agent.shutdown());
 
     let addr = format!("{bind_host}:{port}");
     let server = match tiny_http::Server::http(&addr) {
@@ -74,32 +82,46 @@ fn main() -> ExitCode {
     };
     println!("Campus\nDist   {dist}\nURL    http://{addr}");
 
-    for mut request in server.incoming_requests() {
-        let mut body = Vec::new();
-        let _ = request.as_reader().read_to_end(&mut body);
-        let req = Request {
-            method: request.method().as_str().to_owned(),
-            url: request.url().to_owned(),
-            headers: request
-                .headers()
-                .iter()
-                .map(|h| {
-                    (
-                        h.field.as_str().as_str().to_owned(),
-                        h.value.as_str().to_owned(),
-                    )
-                })
-                .collect(),
-            body,
-        };
-        let res = campus.respond(&req);
-        let mut out = tiny_http::Response::from_data(res.body).with_status_code(res.status);
-        for (k, v) in res.headers {
-            if let Ok(h) = tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()) {
-                out.add_header(h);
-            }
+    let in_flight = Arc::new(AtomicUsize::new(0));
+    for request in server.incoming_requests() {
+        if in_flight.fetch_add(1, Ordering::SeqCst) >= MAX_IN_FLIGHT {
+            in_flight.fetch_sub(1, Ordering::SeqCst);
+            let _ = request.respond(tiny_http::Response::empty(503));
+            continue;
         }
-        let _ = request.respond(out);
+        let (campus, in_flight) = (campus.clone(), in_flight.clone());
+        std::thread::spawn(move || {
+            answer(&campus, request);
+            in_flight.fetch_sub(1, Ordering::SeqCst);
+        });
     }
     ExitCode::SUCCESS
+}
+
+fn answer(campus: &Campus, mut request: tiny_http::Request) {
+    let mut body = Vec::new();
+    let _ = request.as_reader().read_to_end(&mut body);
+    let req = Request {
+        method: request.method().as_str().to_owned(),
+        url: request.url().to_owned(),
+        headers: request
+            .headers()
+            .iter()
+            .map(|h| {
+                (
+                    h.field.as_str().as_str().to_owned(),
+                    h.value.as_str().to_owned(),
+                )
+            })
+            .collect(),
+        body,
+    };
+    let res = campus.respond(&req);
+    let mut out = tiny_http::Response::from_data(res.body).with_status_code(res.status);
+    for (k, v) in res.headers {
+        if let Ok(h) = tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()) {
+            out.add_header(h);
+        }
+    }
+    let _ = request.respond(out);
 }

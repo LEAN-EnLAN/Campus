@@ -1,13 +1,9 @@
-import { HardDriveDownload } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { useLocalCopy, type LocalCopyValue } from '@/lib/runtime/local-copy'
 
-import { SettingsDetail, SettingsRow } from './settings-ui'
-
-const ONE_WAY_NOTE =
-  'Es una copia de un solo sentido: lo que cambies en esa carpeta todavía no se sube a la nube, y la próxima copia lo reemplaza.'
+import { SettingsRow } from './settings-ui'
 
 function statusLine(copy: LocalCopyValue): string | null {
   if (copy.status === 'copying') return 'Copiando…'
@@ -17,7 +13,7 @@ function statusLine(copy: LocalCopyValue): string | null {
       hour: '2-digit',
       minute: '2-digit',
     })
-    return `Última copia: hoy a las ${time}.`
+    return `Copiado a las ${time}`
   }
   return null
 }
@@ -28,7 +24,6 @@ function statusLine(copy: LocalCopyValue): string | null {
  */
 export function LocalCopySection() {
   const copy = useLocalCopy()
-  const titleId = useId()
   const [busy, setBusy] = useState(false)
   if (!copy) return null
 
@@ -46,55 +41,37 @@ export function LocalCopySection() {
   }
 
   return (
-    <section aria-labelledby={titleId}>
-      <SettingsRow
-        label="Copia en esta computadora"
-        labelId={titleId}
-        headingLevel="h3"
-        helper="Tus materias y fechas en una carpeta de esta computadora, como archivos que podés abrir sin Campus. Se actualiza sola cuando cambiás algo."
-        align="start"
-      >
-        <div className="flex flex-col items-start gap-2">
-          <div className="flex flex-wrap gap-2">
-            {on ? (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() => void copy.copyNow()}
-                  disabled={copy.status === 'copying'}
-                >
-                  Copiar ahora
-                </Button>
-                <Button variant="ghost" onClick={copy.disable}>
-                  Dejar de guardar la copia
-                </Button>
-              </>
-            ) : (
-              <Button variant="secondary" onClick={() => void turnOn()} disabled={busy}>
-                <HardDriveDownload aria-hidden="true" />
-                Guardar también una copia en esta computadora
-              </Button>
-            )}
-          </div>
-          {on && copy.folder ? (
-            <p className="text-ink-muted text-sm">
-              Carpeta: <code className="settings-filepath">{copy.folder}</code>
-            </p>
-          ) : null}
-          <p
-            aria-live="polite"
-            className={
-              copy.status === 'error' ? 'text-danger text-sm' : 'text-ink-muted text-sm'
-            }
+    <SettingsRow label="Copia en esta computadora">
+      {on && copy.folder ? (
+        <p className="settings-value" title={copy.folder}>
+          {copy.folder.split(/[\\/]/).filter(Boolean).at(-1)}
+        </p>
+      ) : null}
+      {on ? (
+        <>
+          <Button variant="ghost" onClick={copy.disable}>
+            Dejar
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void copy.copyNow()}
+            disabled={copy.status === 'copying'}
           >
-            {line}
-          </p>
-          <SettingsDetail>
-            <p>{ONE_WAY_NOTE}</p>
-          </SettingsDetail>
-        </div>
-      </SettingsRow>
-    </section>
+            Copiar ahora
+          </Button>
+        </>
+      ) : (
+        <Button variant="secondary" onClick={() => void turnOn()} disabled={busy}>
+          Activar
+        </Button>
+      )}
+      <p
+        aria-live="polite"
+        className={copy.status === 'error' ? 'settings-error' : 'settings-done'}
+      >
+        {line}
+      </p>
+    </SettingsRow>
   )
 }
 
@@ -130,7 +107,7 @@ export function LocalCopyPrompt() {
             ¿Guardar también una copia en esta computadora?
           </h2>
           <p className="text-ink-muted text-xs">
-            Tus materias y fechas, como archivos en una carpeta tuya. {ONE_WAY_NOTE}
+            Lo que cambies en esa carpeta no vuelve a la nube.
           </p>
         </div>
         <div className="flex gap-2">

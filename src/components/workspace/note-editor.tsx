@@ -11,6 +11,7 @@ import { EditorState } from '@codemirror/state'
 import { EditorView, keymap, placeholder } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { useFiles } from '@/lib/files/context'
 import { vaultErrorMessage } from '@/lib/files/errors'
 import { NoteAutosave, type SaveState } from '@/lib/workspace/autosave'
@@ -236,11 +237,8 @@ export function NoteEditor({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {status.kind === 'conflict' && (
-        <div
-          role="alert"
-          className="border-warning/40 bg-warning/5 flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm"
-        >
-          <span className="font-medium">Este archivo cambió fuera de Campus.</span>
+        <div role="alert" className="note-notice">
+          <span>Este archivo cambió fuera de Campus.</span>
           <BannerButton onClick={() => void autosave?.reload()}>
             Recargar del disco
           </BannerButton>
@@ -250,11 +248,8 @@ export function NoteEditor({
         </div>
       )}
       {status.kind === 'missing' && (
-        <div
-          role="alert"
-          className="border-warning/40 bg-warning/5 flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm"
-        >
-          <span className="font-medium">Esta nota se movió o se eliminó.</span>
+        <div role="alert" className="note-notice">
+          <span>Esta nota se movió o se eliminó.</span>
           <BannerButton onClick={() => void autosave?.saveAsNew()}>
             Guardar como nueva
           </BannerButton>
@@ -262,25 +257,23 @@ export function NoteEditor({
         </div>
       )}
       {status.kind === 'error' && (
-        <div
-          role="alert"
-          className="border-danger/40 bg-danger/5 flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm"
-        >
-          <span className="font-medium">{status.message}</span>
+        <div role="alert" className="note-notice" data-tone="danger">
+          <span>{status.message}</span>
         </div>
       )}
       <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" data-testid="note-editor" />
       <div
         // Shares the text axis with the ruled lines above it. The file name is
         // NOT repeated here: the tab and the masthead already show it.
-        className="border-rule text-ink-muted md:pr-rule-gutter md:pl-rule-inset flex items-center justify-end border-t px-4 py-1 text-xs"
+        className="note-foot"
         aria-live="polite"
       >
         <span
-          className={
-            status.kind === 'error' || status.kind === 'conflict' || status.kind === 'missing'
-              ? 'text-danger font-medium'
-              : ''
+          data-problem={
+            status.kind === 'error' ||
+            status.kind === 'conflict' ||
+            status.kind === 'missing' ||
+            undefined
           }
         >
           {STATUS_LABEL[status.kind]}
@@ -292,12 +285,8 @@ export function NoteEditor({
 
 function BannerButton({ onClick, children }: { onClick: () => void; children: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="border-rule rounded-md border px-2 py-0.5 text-xs"
-    >
+    <Button variant="secondary" size="sm" onClick={onClick}>
       {children}
-    </button>
+    </Button>
   )
 }

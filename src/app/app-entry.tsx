@@ -11,6 +11,7 @@ import { AuthProvider } from '@/features/auth/auth-context'
 import { WorkspaceQueryProvider } from '@/features/auth/workspace-query-provider'
 import { DemoBanner } from '@/features/demo/demo-banner'
 import { LocalCopyPrompt } from '@/features/settings/local-copy-section'
+import { canTransition } from '@/lib/motion/morph'
 import { RuntimeProvider } from '@/lib/runtime/context'
 import { ThemeProvider } from '@/lib/theme/theme-context'
 
@@ -24,6 +25,8 @@ const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
   scrollRestoration: true,
+  // One screen gives way to the next (styles/motion.css); not for whoever asked for stillness.
+  defaultViewTransition: canTransition(),
 })
 
 declare module '@tanstack/react-router' {

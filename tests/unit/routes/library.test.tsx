@@ -47,15 +47,13 @@ async function openLinkDraft() {
 }
 
 describe('/library add material', () => {
-  it('opens a fresh dialog whose Título and Link share one height', async () => {
+  it('opens a fresh dialog that starts clean', async () => {
     const { dialog } = await openLinkDraft()
 
     // A previous failed save must not greet the next opening.
     expect(state.reset).toHaveBeenCalledOnce()
-    const title = within(dialog).getByRole('textbox', { name: /Título/ })
-    const link = within(dialog).getByRole('textbox', { name: /Link/ })
-    expect(title.className).toContain('h-12')
-    expect(link.className).toContain('h-12')
+    expect(within(dialog).getByRole('textbox', { name: /Título/ })).toHaveValue('')
+    expect(within(dialog).getByRole('textbox', { name: /Link/ })).toHaveValue('')
   })
 
   it('answers an empty save in Spanish, inline, without the browser bubble', async () => {

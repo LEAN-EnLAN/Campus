@@ -1,8 +1,13 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { askToConfirm } from '@/components/ui/confirm'
+
 import type { EditorHandle } from './note-editor'
 import { useEditorGuard } from './editor-guard'
+
+vi.mock('@/components/ui/confirm', () => ({ askToConfirm: vi.fn() }))
+const confirm = vi.mocked(askToConfirm)
 
 /**
  * Nothing the student typed is thrown away without them being asked (DEV-02).
@@ -24,11 +29,10 @@ function handle(path: string, unsavedAfterFlush = false) {
   return h
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => vi.resetAllMocks())
 
 describe('settle', () => {
   it('flushes the matching editors and lets the caller proceed when everything saved', async () => {
-    const confirm = vi.spyOn(window, 'confirm')
     const { result } = renderHook(() => useEditorGuard())
     const a = handle('a.md')
     const b = handle('b.md')
@@ -42,28 +46,27 @@ describe('settle', () => {
   })
 
   it('asks before discarding text that could not be saved, and obeys the answer', async () => {
-    const confirm = vi.spyOn(window, 'confirm')
     const { result } = renderHook(() => useEditorGuard())
     result.current.register(handle('a.md', true))
 
-    confirm.mockReturnValueOnce(false)
+    confirm.mockResolvedValueOnce(false)
     expect(await result.current.settle()).toBe(false)
     expect(confirm).toHaveBeenCalledWith(
-      'Esta nota tiene cambios que no se pudieron guardar. ¿Salir y perderlos?',
+      expect.objectContaining({ body: 'Esta nota tiene cambios que no se pudieron guardar.' }),
     )
 
-    confirm.mockReturnValueOnce(true)
+    confirm.mockResolvedValueOnce(true)
     expect(await result.current.settle()).toBe(true)
   })
 
   it('names how many notes when several are affected', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    confirm.mockResolvedValue(false)
     const { result } = renderHook(() => useEditorGuard())
     result.current.register(handle('a.md', true))
     result.current.register(handle('b.md', true))
     await result.current.settle()
     expect(confirm).toHaveBeenCalledWith(
-      'Hay 2 notas con cambios que no se pudieron guardar. ¿Salir y perderlas?',
+      expect.objectContaining({ body: 'Hay 2 notas con cambios que no se pudieron guardar.' }),
     )
   })
 

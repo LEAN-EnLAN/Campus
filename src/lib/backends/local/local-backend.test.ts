@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { beforeEach, afterEach, describe, expect, it } from 'vitest'
 
+import { EMPTY_STUDY, setPreferences } from '@/domain/study-data'
 import { nodeFileSystem } from '@/lib/vault/node-fs'
 import { VaultRepository } from '@/lib/vault/vault-repository'
 
@@ -418,5 +419,16 @@ describe('the vault files', () => {
 
     // Silently migrating or ignoring it is how a student loses a semester.
     await expect(fresh().items.list()).rejects.toThrow(/versión|version/i)
+  })
+})
+
+describe('the study plan', () => {
+  it('starts empty, and what is saved is read back from the folder', async () => {
+    expect(await fresh().study.get()).toEqual(EMPTY_STUDY)
+    await fresh().study.update(setPreferences({ simple: true, ready: true }))
+    await fresh().study.update(setPreferences({ part: 'dusk' }))
+
+    const stored = await fresh().study.get()
+    expect(stored.preferences).toMatchObject({ simple: true, ready: true, part: 'dusk' })
   })
 })

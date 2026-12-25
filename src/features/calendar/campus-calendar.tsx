@@ -22,11 +22,13 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
 } from 'react'
 import { createPortal } from 'react-dom'
 
 import { itemKindLabel } from '@/components/deadline-row'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Modal } from '@/components/ui/modal'
 import type { AcademicItem } from '@/domain/types'
 import { useAcademicPlan } from '@/features/academic/queries'
@@ -192,6 +194,14 @@ function itemOf(meta: Record<string, unknown> | undefined): AcademicItem | null 
 }
 
 const timeLabel = dueTimeLabel
+
+function chipStyle(paint: EventPaint): CSSProperties {
+  return {
+    '--chip': paint.bg,
+    '--chip-ink': paint.ink,
+    '--chip-mark': paint.line,
+  } as CSSProperties
+}
 
 export function CampusCalendar({
   focusDate,
@@ -446,7 +456,7 @@ export function CampusCalendar({
       </div>
 
       {undated.length > 0 && (
-        <p className="text-ink-muted border-rule border-t py-2 pr-20 pl-4 text-xs md:pr-4">
+        <p className="text-ink-muted border-rule border-t-(length:--hairline) px-5 py-2.5 text-xs">
           {undatedNote(undated.length)}
         </p>
       )}
@@ -471,7 +481,7 @@ function CalendarChrome({
   onToday: () => void
 }) {
   return (
-    <div className="blue-calendar-toolbar border-rule flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 p-3 pl-2">
       <div className="flex items-center gap-1">
         {mode === 'agenda' ? null : (
           <>
@@ -492,34 +502,18 @@ function CalendarChrome({
           </>
         )}
         {title ? (
-          <h2 className="text-ink ml-2 font-serif text-lg font-semibold first-letter:uppercase">
+          <h2 className="tracking-title ml-2 text-xl font-semibold first-letter:uppercase">
             {title}
           </h2>
         ) : null}
       </div>
 
-      <div
-        role="group"
-        aria-label="Vista del calendario"
-        className="border-rule flex items-center gap-px rounded-md border p-0.5"
-      >
-        {MODES.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={mode === value}
-            onClick={() => onMode(value)}
-            className={cn(
-              'min-h-8 rounded-sm px-3 text-xs',
-              mode === value
-                ? 'bg-accent-soft text-accent-ink font-medium'
-                : 'text-ink-muted hover:text-ink',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        label="Vista del calendario"
+        options={MODES}
+        value={mode}
+        onChange={onMode}
+      />
     </div>
   )
 }
@@ -585,8 +579,9 @@ function MonthChip({
   return (
     <span
       {...openableChip}
-      className={cn('df-campus-chip', done && 'opacity-55')}
-      style={{ backgroundColor: paint.bg, color: paint.ink, borderColor: paint.line }}
+      className="df-campus-chip"
+      data-done={done || undefined}
+      style={chipStyle(paint)}
     >
       <span className="df-campus-chip-line">
         {time && <span className="df-campus-chip-time">{time}</span>}
@@ -623,8 +618,9 @@ function GridChip({
   return (
     <span
       {...openableChip}
-      className={cn('df-campus-chip df-campus-chip-block', done && 'opacity-55')}
-      style={{ backgroundColor: paint.bg, color: paint.ink, borderColor: paint.line }}
+      className="df-campus-chip df-campus-chip-block"
+      data-done={done || undefined}
+      style={chipStyle(paint)}
     >
       <span className={cn('df-campus-chip-title', done && 'line-through')}>{item.title}</span>
       {subject && <span className="df-campus-chip-detail">{subject}</span>}
@@ -698,79 +694,82 @@ export function EventDetail({
   const icsBlocked = icsUnavailableReason(item)
 
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <div>
-        <p className="text-2xs text-ink-muted tracking-caps uppercase">
-          {itemKindLabel(item.kind)}
-        </p>
-        <h3 id={titleId} className="text-ink font-serif text-lg font-semibold">
+    <div className="flex flex-col gap-4 p-5">
+      <div className="flex flex-col gap-1">
+        <h3 id={titleId} className="text-ink tracking-title text-lg font-semibold text-balance">
           {item.title}
         </h3>
-        {subject && <p className="text-ink-muted text-sm">{subject}</p>}
+        <p className="text-ink-muted text-sm">
+          {[itemKindLabel(item.kind), subject].filter(Boolean).join(' · ')}
+        </p>
+        <p className="text-ink-muted text-sm">
+          {time ? `A las ${time}` : 'Sin hora — cuenta para todo el día.'}
+        </p>
       </div>
 
-      <p className="text-ink-muted text-sm">
-        {time ? `A las ${time}` : 'Sin hora — cuenta para todo el día.'}
-      </p>
+      {item.notes && <p className="text-ink text-sm text-pretty">{item.notes}</p>}
 
-      {item.notes && <p className="text-ink text-sm">{item.notes}</p>}
-
-      <Button
-        variant={done ? 'ghost' : 'primary'}
-        size="sm"
-        onClick={() => {
-          onToggle(item, !done)
-          args.onClose?.()
-        }}
-      >
-        {done ? 'Marcar como pendiente' : 'Marcar como hecho'}
-      </Button>
-
-      {/* Copying and downloading keep the popover open: no dialog follows them. */}
-      {onShare || onDownloadIcs ? (
-        <div className="border-rule-soft flex flex-wrap gap-2 border-t pt-3">
-          {onShare ? (
-            <Button variant="ghost" size="sm" onClick={() => onShare(item)}>
-              <Share2 aria-hidden="true" /> Copiar para WhatsApp
-            </Button>
-          ) : null}
-          {onDownloadIcs ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-disabled={icsBlocked ? true : undefined}
-              title={icsBlocked ?? undefined}
-              onClick={icsBlocked ? undefined : () => onDownloadIcs(item)}
-              className={cn(icsBlocked && 'cursor-not-allowed opacity-40')}
-            >
-              <CalendarPlus aria-hidden="true" /> Descargar .ics
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* The popover closes first, so the dialog it opens owns the focus. */}
-      <div className="border-rule-soft flex gap-2 border-t pt-3">
+      <div className="flex items-center gap-0.5">
+        <Button
+          variant={done ? 'secondary' : 'primary'}
+          className="mr-auto"
+          onClick={() => {
+            onToggle(item, !done)
+            args.onClose?.()
+          }}
+        >
+          {done ? 'Marcar como pendiente' : 'Marcar como hecho'}
+        </Button>
+        {/* Copying and downloading keep the popover open: no dialog follows them. */}
+        {onShare ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Copiar para WhatsApp"
+            title="Copiar para WhatsApp"
+            onClick={() => onShare(item)}
+          >
+            <Share2 aria-hidden="true" />
+          </Button>
+        ) : null}
+        {onDownloadIcs ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Descargar .ics"
+            aria-disabled={icsBlocked ? true : undefined}
+            title={icsBlocked ?? 'Descargar .ics'}
+            onClick={icsBlocked ? undefined : () => onDownloadIcs(item)}
+            className={cn(icsBlocked && 'cursor-not-allowed opacity-40')}
+          >
+            <CalendarPlus aria-hidden="true" />
+          </Button>
+        ) : null}
+        {/* The popover closes first, so the dialog it opens owns the focus. */}
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
+          aria-label="Editar"
+          title="Editar"
           onClick={() => {
             args.onClose?.()
             onEdit(item)
           }}
         >
-          <Pencil aria-hidden="true" /> Editar
+          <Pencil aria-hidden="true" />
         </Button>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
+          aria-label="Eliminar"
+          title="Eliminar"
           className="hover:text-danger"
           onClick={() => {
             args.onClose?.()
             onDelete(item)
           }}
         >
-          <Trash2 aria-hidden="true" /> Eliminar
+          <Trash2 aria-hidden="true" />
         </Button>
       </div>
     </div>

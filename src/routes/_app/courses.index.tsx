@@ -1,17 +1,17 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight, Columns3, Layers, List, Search, type LucideIcon } from 'lucide-react'
+import { Columns3, Layers, List, type LucideIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { StatusGlyph } from '@/components/academic-status'
 import { GROUP_STATUS } from '@/components/academic-status-vocabulary'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
 import type { IllustrationName } from '@/components/ui/illustrations'
+import { SearchField } from '@/components/ui/field'
 import { PageHeader, SectionHeading } from '@/components/page-header'
 import { SubjectRow } from '@/components/subject-row'
 import {
   AddManualSubjectForm,
   RemoveManualSubjectButton,
-  manualSubjectsBanner,
 } from '@/features/academic/manual-subjects'
 import { SubjectStatusControl } from '@/features/academic/subject-status-control'
 import {
@@ -24,9 +24,6 @@ import {
 import type { SubjectView } from '@/domain/types'
 import { useAcademicPlan } from '@/features/academic/queries'
 import { SubjectBoardView } from '@/features/courses/subject-board-view'
-import { StateBlocks, type BlockTone } from '@/components/progress-art'
-import { countLabel, plural } from '@/lib/text/plural'
-import { cn } from '@/lib/utils'
 
 function searchKey(text: string): string {
   return text
@@ -41,48 +38,12 @@ export const Route = createFileRoute('/_app/courses/')({
 
 type Filter = StatusGroupId | 'todas'
 
-const GROUP_TONE: Record<StatusGroupId, BlockTone> = {
-  disponibles: 'pending',
-  cursando: 'cursando',
-  final_pendiente: 'regular',
-  aprobadas: 'approved',
-}
-
-/** A group's name agreeing with its count: "1 final pendiente", "3 aprobadas". */
-function groupLabel(id: StatusGroupId, count: number): string {
-  switch (id) {
-    case 'disponibles':
-      return plural(count, 'disponible', 'disponibles')
-    case 'cursando':
-      return 'cursando'
-    case 'final_pendiente':
-      return plural(count, 'final pendiente', 'finales pendientes')
-    case 'aprobadas':
-      return plural(count, 'aprobada', 'aprobadas')
-  }
-}
 type View = 'list' | 'board'
 
 const VIEWS: { value: View; label: string; Icon: LucideIcon }[] = [
   { value: 'list', label: 'Lista', Icon: List },
   { value: 'board', label: 'Tablero', Icon: Columns3 },
 ]
-
-/** One quiet track for both segmented controls; the chosen segment is lifted onto white. */
-const SEGMENTED =
-  'border-rule-soft bg-paper-sunken inline-flex flex-wrap items-center gap-0.5 rounded-lg border p-0.5'
-
-function segmentClass(active: boolean): string {
-  return cn(
-    // 32px visible; the ::after makes it 44px to a finger without growing the track.
-    'relative inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium whitespace-nowrap',
-    'after:absolute after:inset-x-0 after:-inset-y-1.5',
-    'transition-colors duration-150',
-    active
-      ? 'bg-paper-elevated text-ink shadow-raised'
-      : 'text-ink-muted hover:bg-paper-elevated/70 hover:text-ink',
-  )
-}
 
 /**
  * The empty list's picture. A search that matched nothing is about the search,
@@ -177,7 +138,7 @@ function CoursesScreen() {
   if (plan.isLoading) {
     return (
       <div className="flex flex-col gap-8">
-        <PageHeader title="Tus materias" />
+        <PageHeader title="Materias" />
         <LoadingRows rows={6} />
       </div>
     )
@@ -186,7 +147,7 @@ function CoursesScreen() {
   if (plan.error) {
     return (
       <div className="flex flex-col gap-8">
-        <PageHeader title="Tus materias" />
+        <PageHeader title="Materias" />
         <ErrorState error={plan.error} illustration="gentle-error" />
       </div>
     )
@@ -195,11 +156,10 @@ function CoursesScreen() {
   if (!plan.hasContext) {
     return (
       <div className="flex flex-col gap-8">
-        <PageHeader title="Tus materias" />
+        <PageHeader title="Materias" />
         <EmptyState
           illustration="plan-unselected"
           title="Todavía no elegiste tu carrera"
-          description="Elegí universidad, facultad, carrera y plan para ver tus materias."
           action={
             <Link
               to="/onboarding"
@@ -215,37 +175,20 @@ function CoursesScreen() {
 
   return (
     <div className="blue-screen">
-      <PageHeader
-        eyebrow={
-          plan.isUnmapped
-            ? plan.context?.unmappedLabel
-            : (plan.programName ?? plan.curriculum?.version)
-        }
-        title="Materias"
-        description={
-          plan.isUnmapped
-            ? manualSubjectsBanner
-            : (plan.curriculum?.version ?? 'Tu recorrido académico')
-        }
-      />
-      <div className="blue-layout">
-        <div className="grid min-w-0 gap-5">
+      <PageHeader title="Materias" />
+      <div className="grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="border-rule bg-paper-elevated flex min-w-[190px] flex-1 items-center gap-2 rounded-lg border px-3">
-              <Search aria-hidden="true" className="text-ink-muted size-4" />
-              <span className="sr-only">Buscar materias</span>
-              <input
-                className="min-h-10 w-full min-w-0 bg-transparent text-sm outline-none"
-                type="search"
-                placeholder="Buscar materias…"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
+            <SearchField
+              label="Buscar materias"
+              placeholder="Buscar materias…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
             {/* The board shows every column at once, so status filters would only
             contradict it (a pressed filter over a board that ignores it). */}
             {showBoard ? null : (
-              <div role="group" aria-label="Filtrar materias" className={SEGMENTED}>
+              <div role="group" aria-label="Filtrar materias" className="seg">
                 {filters.map((f) => {
                   const active = filter === f.value
                   const count = counts.get(f.value) ?? 0
@@ -256,7 +199,6 @@ function CoursesScreen() {
                       aria-pressed={active}
                       title={`${f.label}: ${count}`}
                       onClick={() => chooseFilter(f.value)}
-                      className={segmentClass(active)}
                     >
                       {f.value === 'todas' ? (
                         <Layers aria-hidden="true" className="text-ink-muted size-4 shrink-0" />
@@ -273,7 +215,7 @@ function CoursesScreen() {
               </div>
             )}
 
-            <div role="group" aria-label="Cómo ver tus materias" className={SEGMENTED}>
+            <div role="group" aria-label="Cómo ver tus materias" className="seg">
               {VIEWS.map(({ value, label, Icon }) => (
                 <button
                   key={value}
@@ -281,7 +223,6 @@ function CoursesScreen() {
                   aria-pressed={view === value}
                   title={label}
                   onClick={() => setView(value)}
-                  className={segmentClass(view === value)}
                 >
                   <Icon aria-hidden="true" className="size-4 shrink-0" />
                   <span className={view === value ? undefined : 'sr-only'}>{label}</span>
@@ -291,7 +232,10 @@ function CoursesScreen() {
           </div>
 
           <section aria-labelledby="listado" className="flex min-w-0 flex-col gap-1">
-            <SectionHeading id="listado">{showBoard ? 'Tablero' : spec.label}</SectionHeading>
+            {/* The pressed filter already says it; the outline still needs a heading. */}
+            <h2 id="listado" className="sr-only">
+              {showBoard ? 'Tablero' : spec.label}
+            </h2>
             {showBoard ? (
               <div className="mt-2 min-w-0 overflow-x-auto">
                 <SubjectBoardView subjects={boardSubjects} />
@@ -315,13 +259,6 @@ function CoursesScreen() {
                           ? 'Todavía no tenés materias aprobadas'
                           : 'No hay materias acá'
                 }
-                description={
-                  plan.isUnmapped && plan.views.length === 0
-                    ? 'Agregalas más abajo y marcá en qué estás.'
-                    : filter === 'cursando'
-                      ? 'Pasá a "Todas" y marcá una materia como "Cursando" para que aparezca en Hoy, o cargá todo tu avance de una.'
-                      : undefined
-                }
                 action={
                   filter === 'cursando' && plan.views.length > 0 ? (
                     <Link
@@ -334,7 +271,7 @@ function CoursesScreen() {
                 }
               />
             ) : (
-              <ul className="border-rule bg-paper-elevated mt-1 flex flex-col gap-px rounded-lg border p-1">
+              <ul className="pane pane-rows mt-1 [--rows-inset:2.75rem]">
                 {visible.map((subject) => (
                   <li key={subject.id}>
                     <SubjectRow
@@ -362,64 +299,6 @@ function CoursesScreen() {
             </section>
           ) : null}
         </div>
-        <aside aria-label="Resumen de materias" className="grid min-w-0 content-start gap-4">
-          <section className="blue-panel">
-            <div className="blue-panel-head">
-              <h2>Resumen de materias</h2>
-              <Link to="/plan" className="blue-text-link">
-                Ver plan
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            </div>
-            <StateBlocks
-              blocks={STATUS_GROUPS.map((group) => ({
-                id: group.id,
-                label: groupLabel(group.id, groups[group.id].length),
-                count: groups[group.id].length,
-                tone: GROUP_TONE[group.id],
-              }))}
-            />
-            <p className="text-ink-muted mt-2 text-xs">
-              Total: {countLabel(plan.progress.total, 'materia', 'materias')}
-            </p>
-          </section>
-          <section className="blue-panel">
-            <div className="blue-panel-head">
-              <h2>Estado actual</h2>
-            </div>
-            <div className="blue-stat-row">
-              <StatusGlyph status="in_progress" />
-              {countLabel(groups.cursando.length, 'materia cursando', 'materias cursando')}
-            </div>
-            <div className="blue-stat-row">
-              <StatusGlyph status="regularized" />
-              {countLabel(
-                groups.final_pendiente.length,
-                'final pendiente',
-                'finales pendientes',
-              )}
-            </div>
-            {plan.prerequisitesKnown ? (
-              <div className="blue-stat-row">
-                <StatusGlyph status="available" />
-                {countLabel(groups.disponibles.length, 'disponible', 'disponibles')}
-              </div>
-            ) : (
-              <p className="text-ink-muted mt-2 text-xs">
-                Las correlativas no se muestran como disponibles sin información oficial.
-              </p>
-            )}
-          </section>
-          <section className="blue-panel">
-            <div className="blue-panel-head">
-              <h2>Continuá tu recorrido</h2>
-            </div>
-            <Link to="/plan/progress" className="blue-text-link">
-              Actualizar avance académico
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          </section>
-        </aside>
       </div>
     </div>
   )

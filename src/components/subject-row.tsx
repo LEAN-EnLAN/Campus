@@ -62,8 +62,8 @@ export function SubjectRow({
   return (
     <div
       className={cn(
-        'group relative flex min-h-12 items-center gap-3 rounded-md px-3 py-1.5',
-        'hover:bg-paper-sunken/70 focus-within:bg-paper-sunken/70 transition-colors duration-150',
+        'group relative flex min-h-12 items-center gap-3 rounded-(--row-radius,var(--radius-md)) px-3 py-1.5',
+        'hover:bg-fill focus-within:bg-fill transition-colors duration-(--duration-quick)',
         className,
       )}
     >
@@ -75,7 +75,7 @@ export function SubjectRow({
         className={cn(
           // The whole row is the target; the ring follows the row, not the text.
           'grid min-w-0 flex-1 gap-x-4 gap-y-0.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center',
-          'after:absolute after:inset-0 after:rounded-md',
+          'after:absolute after:inset-0 after:rounded-[inherit]',
           'focus-visible:after:outline-focus focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:-outline-offset-2',
         )}
       >
@@ -107,7 +107,7 @@ export function SubjectRow({
       ) : (
         <ChevronRight
           aria-hidden="true"
-          className="text-ink-faint size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+          className="text-ink-faint size-4 shrink-0 transition-transform duration-(--duration-quick) group-hover:translate-x-0.5"
         />
       )}
     </div>

@@ -1,0 +1,160 @@
+/* Finales: a ranked sheet. The position is the message. */
+.finals {
+  width: 100%;
+  max-width: 56rem;
+  margin: 0 auto;
+}
+.finals-sheet {
+  display: grid;
+  gap: 0.6rem;
+}
+.finals-row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  padding: 1.25rem 1.5rem 1.25rem 1.25rem;
+  border-radius: var(--radius-2xl);
+  background: var(--c-glass);
+  box-shadow: var(--glass-edge);
+}
+.finals-position {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-ink) 7%, transparent);
+  color: var(--c-ink);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-title);
+  font-variant-numeric: tabular-nums;
+}
+.finals-row:first-child .finals-position {
+  background: var(--c-accent);
+  color: var(--color-on-tint);
+}
+.finals-body {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.finals-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  color: var(--c-ink);
+  font-family: var(--font-display);
+  min-height: 2.25rem;
+  align-content: center;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-title);
+  letter-spacing: -0.01em;
+}
+.finals-name a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.finals-year {
+  color: var(--c-ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-body);
+  letter-spacing: 0;
+}
+.finals-facts {
+  display: grid;
+  gap: 0.45rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+}
+.finals-facts > li {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.finals-facts strong {
+  color: var(--c-ink);
+  font-weight: var(--font-weight-title);
+}
+.finals-fact-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.12rem;
+}
+.finals-facts li[data-tone='warning'],
+.finals-facts li[data-tone='warning'] strong {
+  color: var(--color-warning);
+}
+.finals-facts summary {
+  width: fit-content;
+  color: var(--c-ink);
+  font-weight: var(--font-weight-label);
+}
+@media (pointer: coarse) {
+  .finals-name a {
+    padding-block: 0.6rem;
+  }
+  .finals-facts summary {
+    min-height: 2.75rem;
+    margin-block: -0.55rem;
+    align-items: center;
+  }
+}
+.finals-dependents {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.35rem;
+}
+.finals-inline-action {
+  font-weight: var(--font-weight-title);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.finals-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.9rem;
+  grid-column: 2;
+}
+.finals-fields {
+  display: flex;
+  gap: 0.75rem;
+}
+.finals-fields label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+}
+.finals-fields select {
+  width: auto;
+  min-width: 5.5rem;
+  min-height: var(--control);
+  font-size: var(--text-sm);
+}
+.finals-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.finals-rules {
+  max-width: 44rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+}
+.finals-rules a {
+  color: var(--c-accent-ink);
+  text-decoration: underline;
+}
+@media (max-width: 560px) {
+  .finals-row {
+    padding: 1rem;
+  }
+  .finals-side {
+    grid-column: 1 / -1;
+  }
+}

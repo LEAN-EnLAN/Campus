@@ -147,10 +147,13 @@ describe('errors', () => {
     const before = document.getElementById('vault-path-error')
     expect(before).not.toBeNull()
     expect(before).toBeEmptyDOMElement()
-    expect(before!.className).toMatch(/min-h-/)
+    // Its room is kept under the card, and given back once the line is there.
+    const choices = before!.closest('section')!.parentElement!
+    expect(choices).toHaveClass('pb-8')
 
     await user.type(input, '/mal{Enter}')
     await screen.findByText(/No encontramos esa carpeta/)
     expect(document.getElementById('vault-path-error')).toBe(before)
+    expect(choices).not.toHaveClass('pb-8')
   })
 })

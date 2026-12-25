@@ -76,7 +76,6 @@ describe('Cargar mi avance', () => {
     await expandYear(1)
     await expandYear(2)
     expect(screen.getAllByRole('group', { name: /^Estado de / })).toHaveLength(18)
-    expect(screen.getByText(/Marcá lo que ya tenés/)).toBeInTheDocument()
   })
 
   it('a 2nd-year student sets 13 subjects in fewer than 20 actions, without leaving the page', async () => {

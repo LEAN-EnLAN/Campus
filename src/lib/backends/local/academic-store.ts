@@ -22,7 +22,7 @@ export const SCHEMA_VERSION = 1
 const DIR = '.campus/academic'
 
 export type AcademicFile =
-  'context' | 'subject-state' | 'items' | 'resources' | 'manual-subjects'
+  'context' | 'subject-state' | 'items' | 'resources' | 'manual-subjects' | 'study'
 
 /** Every file is an envelope, so the payload can change shape without ambiguity. */
 interface Envelope {

@@ -74,15 +74,15 @@ describe('readAccentHue', () => {
 })
 
 describe('accents', () => {
-  it('maps every offered hue to its id and anything else to Azul Campus', () => {
+  it('maps every offered hue to its id and anything else to the house orange', () => {
     for (const accent of ACCENTS) expect(accentIdForHue(accent.hue)).toBe(accent.id)
-    expect(accentIdForHue(null)).toBe('azul')
-    expect(accentIdForHue(202)).toBe('azul')
+    expect(accentIdForHue(null)).toBe('coral')
+    expect(accentIdForHue(202)).toBe('coral')
   })
 
-  it('reads a stored Índigo (retired, not Campus) as Azul Campus', () => {
+  it('reads a stored Índigo (retired) as the house orange', () => {
     expect(ACCENTS.map((accent) => accent.id)).not.toContain('indigo')
-    expect(accentIdForHue(250)).toBe('azul')
+    expect(accentIdForHue(250)).toBe('coral')
   })
 
   it('keeps the boot script in index.html in step with ACCENTS', () => {
@@ -97,7 +97,7 @@ describe('accents', () => {
   it('has a token block for every accent in both themes', () => {
     const css = readFileSync('src/styles/tokens.css', 'utf8')
     for (const accent of ACCENTS) {
-      expect(css).toContain(`:root[data-accent='${accent.id}'] :is(.campus-blue`)
+      expect(css).toContain(`\n:root[data-accent='${accent.id}'] {`)
       expect(css).toContain(`:root[data-theme='dark'][data-accent='${accent.id}']`)
     }
   })

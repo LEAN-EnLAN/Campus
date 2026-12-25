@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { computeSubjectViews, groupByYear, type AvailabilityInput } from '@/domain/availability'
 import { manualStates, manualToCurriculumSubject } from '@/domain/manual-subjects'
 import { computeProgress } from '@/domain/progress'
+import { studyRulesFor, type StudyRules } from '@/domain/study-rules'
 import type {
   AcademicContext,
   Curriculum,
@@ -27,10 +28,11 @@ const REFERENCE = { staleTime: Number.POSITIVE_INFINITY, gcTime: Number.POSITIVE
 
 // --- Onboarding cascade ------------------------------------------------------
 
-export function useInstitutions() {
+export function useInstitutions(enabled = true) {
   const backend = useBackend()
   return useQuery({
     queryKey: queryKeys.institutions,
+    enabled,
     ...REFERENCE,
     queryFn: () => backend.catalog.institutions(),
   })
@@ -257,6 +259,8 @@ export interface AcademicPlan {
    */
   prerequisitesKnown: boolean
   prerequisitesNote: string | null
+  /** The reglamento de estudios, when the student's university is one we read. */
+  rules: StudyRules | null
   /** Only meaningful while `isUnmapped`: what the student typed in. */
   manualSubjects: ManualSubject[]
   views: SubjectView[]
@@ -308,10 +312,16 @@ export function useAcademicPlan(): AcademicPlan {
   const states = statesQuery.data
   const prerequisitesKnown = isUnmapped ? false : (bundleQuery.data?.prerequisitesKnown ?? true)
 
+  // Which reglamento applies is a fact about the institution, not about the plan.
+  // Not part of `isLoading` or `error`: without it the screens claim less, not wrong.
+  const institutionId = isUnmapped ? null : (context?.institutionId ?? null)
+  const institutions = useInstitutions(institutionId !== null).data
+  const rules = studyRulesFor(institutions?.find((i) => i.id === institutionId)?.slug)
+
   const availabilityInput = useMemo((): AvailabilityInput | null => {
     if (isUnmapped || !bundleSubjects || !prerequisites || !states) return null
-    return { subjects: bundleSubjects, prerequisites, states, prerequisitesKnown }
-  }, [isUnmapped, bundleSubjects, prerequisites, states, prerequisitesKnown])
+    return { subjects: bundleSubjects, prerequisites, states, prerequisitesKnown, rules }
+  }, [isUnmapped, bundleSubjects, prerequisites, states, prerequisitesKnown, rules])
 
   const views = useMemo(() => {
     if (isUnmapped) {
@@ -336,6 +346,7 @@ export function useAcademicPlan(): AcademicPlan {
     programName: bundleQuery.data?.programName ?? null,
     prerequisitesKnown,
     prerequisitesNote: isUnmapped ? null : (bundleQuery.data?.prerequisitesNote ?? null),
+    rules,
     manualSubjects: manualSubjects ?? [],
     views,
     availabilityInput,

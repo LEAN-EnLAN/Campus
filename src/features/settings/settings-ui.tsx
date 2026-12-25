@@ -1,156 +1,105 @@
-import { Info } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
 /**
- * The anatomy every Ajustes section shares (styles in `styles/settings.css`):
- *
- *   [chip]  Title              ← the section's illustration, cropped to its object
- *           One-line purpose
- *   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
- *   Label (+ helper)  |  control
- *   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
- *   …
- *
- * Long explanations do not live in rows: a row says one thing, the rest waits
- * behind "Ver detalle", and a notice goes in a callout.
+ * The anatomy of every Ajustes section (styles in `styles/settings.css`): panes
+ * of `name … control` rows. There is no room for a description on purpose: if a
+ * row needs one, its name is wrong.
  */
-export function SettingsPanel({
-  id,
+export function SettingsGroup({
   title,
-  description,
-  art,
   children,
 }: {
-  /** The heading's id; the section is named by it. */
-  id: string
-  title: string
-  description: string
-  /** Decorative: an illustration or a line icon. The title already says it. */
-  art: ReactNode
+  /** Only to tell two groups of the same section apart. */
+  title?: string
   children: ReactNode
 }) {
+  const id = useId()
   return (
-    <section className="settings-panel" aria-labelledby={id}>
-      <header className="settings-panel-head">
-        <span className="settings-chip" aria-hidden="true">
-          {art}
-        </span>
-        <div className="min-w-0">
-          <h2 id={id}>{title}</h2>
-          <p>{description}</p>
-        </div>
-      </header>
-      <div className="settings-panel-body">{children}</div>
-    </section>
+    <div
+      className="settings-group"
+      role={title ? 'group' : undefined}
+      aria-labelledby={title ? id : undefined}
+    >
+      {title ? <h3 id={id}>{title}</h3> : null}
+      <div className="settings-pane">{children}</div>
+    </div>
   )
 }
 
-/**
- * One `label | control` row. `labelFor` makes the label a real `<label>` for a
- * control in the right column; `heading` makes it the heading of a nested
- * section instead (the caller wires `aria-labelledby`).
- */
+/** `labelFor` makes the name a real `<label>` for the control beside it. */
 export function SettingsRow({
   label,
   labelId,
   labelFor,
-  headingLevel,
-  helper,
-  helperId,
-  required = false,
-  align = 'center',
-  className,
+  wide = false,
   children,
 }: {
   label?: string
   labelId?: string
   labelFor?: string
-  headingLevel?: 'h3'
-  helper?: ReactNode
-  helperId?: string
-  /** A brand-blue marker beside the label, for the few things that really are. */
-  required?: boolean
-  /** `start` for tall controls: the label stays by the control's first line. */
-  align?: 'center' | 'start'
-  className?: string
+  /** The control takes the whole width, under the name. */
+  wide?: boolean
   children: ReactNode
 }) {
-  const Title = labelFor ? 'label' : (headingLevel ?? 'span')
+  const Title = labelFor ? 'label' : 'span'
   return (
-    <div className={cn('settings-row', align === 'start' && 'settings-row-start', className)}>
-      <div className="settings-row-label">
-        {label ? (
-          <span className="settings-row-title">
-            <Title id={labelId} {...(labelFor ? { htmlFor: labelFor } : {})}>
-              {label}
-            </Title>
-            {required ? (
-              <span className="settings-required" aria-hidden="true">
-                *
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        {helper ? (
-          <p id={helperId} className="settings-row-helper">
-            {helper}
-          </p>
-        ) : null}
-      </div>
+    <div className={cn('settings-row', wide && 'settings-row-wide')}>
+      {label ? (
+        <Title
+          id={labelId}
+          className="settings-row-title"
+          {...(labelFor ? { htmlFor: labelFor } : {})}
+        >
+          {label}
+        </Title>
+      ) : null}
       <div className="settings-row-control">{children}</div>
     </div>
   )
 }
 
-/** The rest of a row's statement, closed until asked for. */
-export function SettingsDetail({ children }: { children: ReactNode }) {
+/** A row that is on or off. The whole row is the switch. */
+export function SettingsSwitch({
+  label,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onChange: (checked: boolean) => void
+}) {
   return (
-    <details className="settings-detail">
-      <summary>Ver detalle</summary>
+    <label className="settings-row">
+      <span className="settings-row-title">{label}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </label>
+  )
+}
+
+export function SettingsError({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="settings-error">
+      {children}
+    </p>
+  )
+}
+
+/** The fine print: one closed line at the foot of a section. */
+export function SettingsFinePrint({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="settings-fine">
+      <summary>{title}</summary>
       <div>{children}</div>
     </details>
-  )
-}
-
-/** A short statement in a row's control column, with optional detail below. */
-export function SettingsStatement({
-  children,
-  detail,
-}: {
-  children: ReactNode
-  detail?: ReactNode
-}) {
-  return (
-    <div className="settings-statement">
-      <p>{children}</p>
-      {detail ? <SettingsDetail>{detail}</SettingsDetail> : null}
-    </div>
-  )
-}
-
-/** A notice: info icon, title, body, and the one link that acts on it. */
-export function SettingsCallout({
-  title,
-  children,
-  action,
-}: {
-  title: string
-  children: ReactNode
-  action?: ReactNode
-}) {
-  const titleId = useId()
-  return (
-    <div role="note" className="settings-callout" aria-labelledby={titleId}>
-      <Info aria-hidden="true" className="settings-callout-icon" />
-      <div className="min-w-0">
-        <p id={titleId} className="settings-callout-title">
-          {title}
-        </p>
-        <div className="settings-callout-body">{children}</div>
-        {action ? <div className="settings-callout-action">{action}</div> : null}
-      </div>
-    </div>
   )
 }

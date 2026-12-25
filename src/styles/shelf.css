@@ -1,0 +1,191 @@
+/* Notas with nothing open (components/workspace/note-shelf): glass folders, real notes. */
+.shelf {
+  height: 100%;
+  padding: 2rem clamp(1.25rem, 4vw, 3rem) 3rem;
+  overflow-y: auto;
+}
+.shelf header {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: -0.5rem 0 1.25rem -0.75rem;
+}
+.shelf h2 {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-title);
+}
+.shelf ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 42%), 1fr));
+  gap: 2rem 1.5rem;
+}
+.folder {
+  --lean-x: 0;
+  --lean-y: 0;
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.22;
+  border-radius: var(--radius-xl);
+  text-align: left;
+  perspective: 38rem;
+}
+.folder:focus-visible,
+.sheet-of-paper:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 5px;
+}
+/* The back, with its tab. */
+.folder-back,
+.folder-back::before {
+  position: absolute;
+  background: color-mix(in srgb, var(--c-ink) 17%, var(--color-paper));
+}
+.folder-back {
+  inset: 13% 0 0;
+  border-radius: 0 var(--radius-xl) var(--radius-xl);
+}
+.folder-back::before {
+  content: '';
+  bottom: calc(100% - 1px);
+  left: 0;
+  width: 42%;
+  height: 0.95rem;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.sheet-of-paper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  overflow: hidden;
+  padding: 0.7rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--shelf-paper);
+  box-shadow:
+    0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.06),
+    0 6px 16px -8px rgb(var(--shadow-tint) / 0.4);
+  color: var(--shelf-ink);
+  font-size: var(--text-2xs);
+  line-height: 1.3;
+  text-align: left;
+}
+/* The rest of the page is still lined. */
+.sheet-of-paper::after {
+  content: '';
+  flex: 1;
+  margin-top: 0.25rem;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(0.875rem - var(--hairline)),
+    color-mix(in srgb, var(--shelf-ink) 14%, transparent) 0 0.875rem
+  );
+}
+.sheet-of-paper b {
+  font-weight: var(--font-weight-display);
+}
+.sheet-of-paper span {
+  overflow: hidden;
+  opacity: 0.72;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-of-paper [data-level='3'] {
+  padding-left: 0.6rem;
+}
+.folder .sheet-of-paper {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 58%;
+  height: 78%;
+  transform: translate(var(--x), var(--y)) rotate(var(--turn));
+}
+.folder [data-at='0'] {
+  --x: 14%;
+  --y: 10%;
+  --turn: -5deg;
+}
+.folder [data-at='1'] {
+  --x: 52%;
+  --y: 7%;
+  --turn: 4deg;
+}
+.folder [data-at='2'] {
+  --x: 33%;
+  --y: 1%;
+  --turn: -1deg;
+}
+/* The front: frosted, so the paper shows through it as colour and not as words. */
+.folder-front {
+  position: absolute;
+  inset: 40% 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--c-surface) 62%, transparent),
+    color-mix(in srgb, var(--c-surface) 82%, transparent) 70%
+  );
+  -webkit-backdrop-filter: blur(7px) saturate(1.5);
+  backdrop-filter: blur(7px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / var(--shelf-shine)),
+    inset 0 0 0 var(--hairline) rgb(255 255 255 / calc(var(--shelf-shine) * 0.35)),
+    0 14px 28px -16px rgb(var(--shadow-tint) / 0.45);
+  transform-origin: 50% 100%;
+}
+.folder-front strong {
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-front small {
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+}
+.shelf button.sheet-of-paper {
+  width: 78%;
+  aspect-ratio: 0.78;
+  margin: 0 auto;
+  padding: 1rem;
+  font-size: var(--text-2xs);
+}
+.shelf button.sheet-of-paper b {
+  font-size: var(--text-base);
+  line-height: 1.25;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .folder-front,
+  .folder .sheet-of-paper,
+  .shelf button.sheet-of-paper {
+    transition: transform var(--duration-panel) var(--ease-out-expo);
+  }
+  .folder:hover .folder-front {
+    transform: rotateX(calc(-20deg - var(--lean-y) * 12deg)) rotateY(calc(var(--lean-x) * 9deg));
+  }
+  .folder:hover .sheet-of-paper {
+    transform: translate(calc(var(--x) + var(--lean-x) * 7%), calc(var(--y) - 9%))
+      rotate(calc(var(--turn) * 1.7));
+  }
+  .folder:active .folder-front {
+    transform: rotateX(-34deg);
+  }
+  .shelf button.sheet-of-paper:hover {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+  .shelf button[data-fanned] {
+    animation: shelf-fan var(--duration-panel) var(--ease-out-expo) both;
+    animation-delay: calc(min(var(--i), 10) * var(--stagger));
+  }
+}
+@keyframes shelf-fan {
+  from {
+    opacity: 0;
+    transform: translate(calc(-2.5rem - var(--i) * 0.6rem), 3rem) rotate(-14deg);
+  }
+}

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
 import { useToast } from '@/components/toast'
+import { afterFailedFinal } from '@/domain/study-rules'
 import type { AcademicItem } from '@/domain/types'
-import { useSetSubjectStatus } from '@/features/academic/queries'
+import { useAcademicPlan, useSetSubjectStatus } from '@/features/academic/queries'
 
 import { FinalOutcomeDialog, type FinalOutcomeResult } from './final-outcome-dialog'
 import { useToggleAcademicItem } from './queries'
@@ -11,6 +12,15 @@ const DONE_FAILED = 'No pudimos marcarla como hecha. Probá de nuevo.'
 const OPEN_FAILED = 'No pudimos marcarla como pendiente. Probá de nuevo.'
 const SUBJECT_FAILED =
   'Quedó como hecha, pero no pudimos actualizar la materia. Cambiala desde su página.'
+
+const RESULT_FAILED = 'No pudimos guardar el resultado. Probá de nuevo.'
+
+interface AskedFinal {
+  /** The dated item it settles, if there is one. */
+  item: AcademicItem | null
+  title: string
+  subjectId: string | null
+}
 
 /**
  * Marking an item done, wherever the student does it (Hoy, the calendar, the
@@ -29,8 +39,9 @@ const SUBJECT_FAILED =
 export function useCompleteItem(subjectName: (subjectId: string | null) => string | null) {
   const toggle = useToggleAcademicItem()
   const setSubjectStatus = useSetSubjectStatus()
+  const { rules, subjectById } = useAcademicPlan()
   const toast = useToast()
-  const [asking, setAsking] = useState<AcademicItem | null>(null)
+  const [asking, setAsking] = useState<AskedFinal | null>(null)
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
 
   function track(id: string, inFlight: boolean) {
@@ -63,7 +74,7 @@ export function useCompleteItem(subjectName: (subjectId: string | null) => strin
   async function complete(item: AcademicItem, done: boolean) {
     if (pending.has(item.id)) return
     if (done && item.kind === 'final') {
-      setAsking(item)
+      setAsking({ item, title: item.title, subjectId: item.curriculumSubjectId })
       return
     }
     if (!done) {
@@ -79,24 +90,38 @@ export function useCompleteItem(subjectName: (subjectId: string | null) => strin
     }
   }
 
-  async function confirmFinal(item: AcademicItem, result: FinalOutcomeResult) {
+  async function confirmFinal({ item, subjectId }: AskedFinal, result: FinalOutcomeResult) {
     setAsking(null)
-    if (!(await setDone(item, true))) return
+    if (item && !(await setDone(item, true))) return
 
-    if (result.updateSubject && item.curriculumSubjectId && result.outcome !== 'absent') {
+    if (result.updateSubject && subjectId && result.outcome !== 'absent') {
+      const previous = subjectById.get(subjectId)?.failedFinals ?? 0
+      const aplazo =
+        result.outcome === 'failed' && rules ? afterFailedFinal(previous, rules) : null
+      const status =
+        result.outcome === 'passed'
+          ? 'passed'
+          : aplazo && !aplazo.mustRetake
+            ? 'regularized'
+            : 'failed'
       try {
         await setSubjectStatus.mutateAsync({
-          curriculumSubjectId: item.curriculumSubjectId,
-          status: result.outcome === 'passed' ? 'passed' : 'failed',
+          curriculumSubjectId: subjectId,
+          status,
           grade: result.grade,
+          ...(aplazo ? { failedFinals: aplazo.failedFinals } : {}),
         })
       } catch {
-        toast.show({ tone: 'error', message: SUBJECT_FAILED })
+        toast.show({ tone: 'error', message: item ? SUBJECT_FAILED : RESULT_FAILED })
         return
       }
-      const name = subjectName(item.curriculumSubjectId)
-      const state = result.outcome === 'passed' ? 'Aprobada' : 'Desaprobada'
-      toast.show({ message: name ? `Anotado: ${name} quedó ${state}.` : 'Anotado.' })
+      const name = subjectName(subjectId)
+      const state = status === 'passed' ? 'Aprobada' : 'Desaprobada'
+      const outcome =
+        status === 'regularized'
+          ? `${name} sigue regularizada, con ${aplazo!.failedFinals} de ${rules!.maxFailedFinals} aplazos.`
+          : `${name} quedó ${state}.`
+      toast.show({ message: name ? `Anotado: ${outcome}` : 'Anotado.' })
     } else {
       toast.show({ message: 'Anotado.' })
     }
@@ -106,7 +131,11 @@ export function useCompleteItem(subjectName: (subjectId: string | null) => strin
     <FinalOutcomeDialog
       open
       title={asking.title}
-      subjectName={subjectName(asking.curriculumSubjectId)}
+      subjectName={subjectName(asking.subjectId)}
+      rules={rules}
+      failedFinals={
+        asking.subjectId ? (subjectById.get(asking.subjectId)?.failedFinals ?? 0) : 0
+      }
       onConfirm={(result) => void confirmFinal(asking, result)}
       onClose={() => setAsking(null)}
     />
@@ -114,6 +143,9 @@ export function useCompleteItem(subjectName: (subjectId: string | null) => strin
 
   return {
     complete: (item: AcademicItem, done: boolean) => void complete(item, done),
+    /** The same question for a final that was never written down as a date. */
+    recordFinal: (subject: { id: string; name: string }) =>
+      setAsking({ item: null, title: `el final de ${subject.name}`, subjectId: subject.id }),
     isPending: (id: string) => pending.has(id),
     dialog,
   }

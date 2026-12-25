@@ -13,7 +13,7 @@
       content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#10224a" />
+    <meta name="theme-color" content="#f5f5f3" />
 
     <!--
       Resolve the palette BEFORE the first paint.
@@ -28,9 +28,9 @@
       ;(function () {
         var root = document.documentElement
         // Hue -> accent id. Repeats ACCENTS in theme.ts (pinned by theme.test.ts).
-        var accents = { 225: 'azul', 250: 'azul', 150: 'verde', 30: 'coral', 290: 'violeta' }
+        var accents = { 225: 'azul', 150: 'verde', 30: 'coral', 290: 'violeta' }
         var theme = 'light'
-        var accent = 'azul'
+        var accent = 'coral'
         try {
           var stored = localStorage.getItem('campus.theme')
           var preference =
@@ -41,9 +41,9 @@
                 ? 'dark'
                 : 'light'
               : preference
-          accent = accents[localStorage.getItem('campus.accent-hue')] || 'azul'
+          accent = accents[localStorage.getItem('campus.accent-hue')] || 'coral'
         } catch (_) {
-          // No storage, no matchMedia, a locked-down browser: light + Azul Campus,
+          // No storage, no matchMedia, a locked-down browser: light + orange,
           // the documented defaults the stylesheet already renders.
         }
         root.setAttribute('data-theme', theme)

@@ -1,4 +1,4 @@
-import { joinNames } from './requirements'
+import { describeGap } from './requirements'
 import type { MissingRequirement, SubjectView } from './types'
 
 /**
@@ -57,22 +57,4 @@ export function listOrderConflicts(views: readonly SubjectView[]): OrderConflict
 
 export function orderConflictMessage(conflict: OrderConflict): string {
   return `El plan indica que todavía te falta ${describeGap(conflict.missing)}. Si es una equivalencia o excepción, ignorá este aviso.`
-}
-
-/** "aprobar A y B", or "aprobar A y B, y cursar C". Aprobar implies cursar, so it wins. */
-function describeGap(missing: readonly MissingRequirement[]): string {
-  const toPass = distinctNames(missing.filter((m) => m.kind === 'to_pass'))
-  const passIds = new Set(toPass.map((m) => m.curriculumSubjectId))
-  const toTake = distinctNames(
-    missing.filter((m) => m.kind === 'to_take' && !passIds.has(m.curriculumSubjectId)),
-  )
-
-  const parts: string[] = []
-  if (toPass.length > 0) parts.push(`aprobar ${joinNames(toPass.map((m) => m.name))}`)
-  if (toTake.length > 0) parts.push(`cursar ${joinNames(toTake.map((m) => m.name))}`)
-  return parts.join(', y ')
-}
-
-function distinctNames(items: readonly MissingRequirement[]): MissingRequirement[] {
-  return [...new Map(items.map((m) => [m.curriculumSubjectId, m])).values()]
 }

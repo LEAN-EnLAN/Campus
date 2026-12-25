@@ -22,7 +22,7 @@ async function logIn(page, email) {
 }
 
 async function logOut(page) {
-  await page.goto('/settings')
+  await page.goto('/settings?seccion=cuenta')
   await page.getByRole('button', { name: /Cerrar sesión/ }).click()
   await expect(page).toHaveURL(/\/login|\/$/)
 }

@@ -1,6 +1,6 @@
-import { Link, useNavigate } from '@tanstack/react-router'
-import { Download, Trash2, UserX } from 'lucide-react'
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { UserX } from 'lucide-react'
+import { useId, useState, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
@@ -14,55 +14,16 @@ import { SettingsRow } from './settings-ui'
 /** The word the student types. Exact, upper case — a deliberate act, not a click. */
 const DELETE_CONFIRMATION_WORD = 'BORRAR'
 
-/**
- * Ajustes → Cuenta → "Borrar mi cuenta". The way to download the data sits
- * right next to the destructive action, so nobody deletes without the chance
- * to keep a copy.
- */
+/** Ajustes → Cuenta → "Borrar mi cuenta". The downloads sit right above it. */
 export function DeleteAccountRow() {
   const [open, setOpen] = useState(false)
-  const titleId = useId()
-  const helperId = useId()
-
   return (
-    <section aria-labelledby={titleId} aria-describedby={helperId}>
-      <SettingsRow
-        label="Borrar mi cuenta"
-        labelId={titleId}
-        headingLevel="h3"
-        helper="Borra tu cuenta de Campus Cloud y todos tus datos. No se puede deshacer."
-        helperId={helperId}
-      >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <ExportDataLink className="settings-link">
-            <Download aria-hidden="true" />
-            Descargar mis datos
-          </ExportDataLink>
-          <Button variant="danger-outline" onClick={() => setOpen(true)}>
-            <Trash2 aria-hidden="true" />
-            Borrar mi cuenta
-          </Button>
-        </div>
-      </SettingsRow>
+    <SettingsRow label="Borrar mi cuenta">
+      <Button variant="danger-outline" onClick={() => setOpen(true)}>
+        Borrar mi cuenta
+      </Button>
       <DeleteAccountDialog open={open} onClose={() => setOpen(false)} />
-    </section>
-  )
-}
-
-/** Ajustes → Tus datos, where the export lives. */
-function ExportDataLink({
-  className,
-  onClick,
-  children,
-}: {
-  className?: string
-  onClick?: () => void
-  children: ReactNode
-}) {
-  return (
-    <Link to="/settings" search={{ seccion: 'datos' }} className={className} onClick={onClick}>
-      {children}
-    </Link>
+    </SettingsRow>
   )
 }
 
@@ -108,19 +69,18 @@ export function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose:
         <ModalHeader
           titleId={titleId}
           title="¿Borrar tu cuenta?"
-          description="Es definitivo: no se puede deshacer."
           icon={<UserX />}
           tone="danger"
         />
         <p className="text-ink-muted text-sm">
-          Se borran tu cuenta, tu carrera, los estados de tus materias, tus fechas y tu
-          material. No se puede deshacer. Si querés quedarte con una copia, primero{' '}
-          <ExportDataLink
+          Se borra todo lo que cargaste y no se puede deshacer. Antes podés{' '}
+          <button
+            type="button"
             className="text-accent-ink underline underline-offset-4"
             onClick={close}
           >
-            descargá tus datos
-          </ExportDataLink>
+            descargarlo
+          </button>
           .
         </p>
         <TextField

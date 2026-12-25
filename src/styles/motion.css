@@ -1,0 +1,81 @@
+/* Between screens (View Transitions). The rail and the sky stay; the page gives way.
+   Names exist only while a transition runs: a permanent one would trap every
+   dialog and every blur inside its own stacking context. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition {
+    view-transition-name: none;
+
+    & #contenido {
+      view-transition-name: page;
+    }
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(*) {
+    animation-duration: var(--duration-panel);
+  }
+  ::view-transition-old(page) {
+    animation: fade-out var(--duration-blink) linear both;
+  }
+  ::view-transition-new(page) {
+    animation: page-in var(--spring-glide) both;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+/* Arriving: things rise into place, bars grow from their own zero. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@keyframes bar-grow {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes bar-fill {
+  from {
+    scale: 0 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .progress-fill {
+    animation: bar-fill var(--spring-soft) backwards;
+    transform-origin: 0 50%;
+  }
+  .pane-rows > li {
+    animation: rise var(--spring-glide) backwards;
+
+    &:nth-child(2) {
+      animation-delay: var(--stagger);
+    }
+    &:nth-child(3) {
+      animation-delay: calc(2 * var(--stagger));
+    }
+    &:nth-child(4) {
+      animation-delay: calc(3 * var(--stagger));
+    }
+    &:nth-child(5) {
+      animation-delay: calc(4 * var(--stagger));
+    }
+    &:nth-child(6) {
+      animation-delay: calc(5 * var(--stagger));
+    }
+    &:nth-child(n + 7) {
+      animation-delay: calc(6 * var(--stagger));
+    }
+  }
+}

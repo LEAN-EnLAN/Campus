@@ -1,12 +1,13 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowUp, CalendarPlus, KeyRound, RotateCcw, Sparkles, Square, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowUp, CalendarPlus, RotateCcw, Square, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 
 import { Button, buttonVariants } from '@/components/ui/button'
 import { tabbables } from '@/components/ui/tabbable'
 import { cn } from '@/lib/utils'
 
 import { useAssistantData } from './context'
+import { RichText } from './rich-text'
 import { useAssistantSettings } from './storage'
 import type { ItemProposal } from './tools'
 import { useAssistantChat, type ChatEntry } from './use-assistant-chat'
@@ -113,7 +114,7 @@ export function AssistantPanel({
       <div
         aria-hidden="true"
         onClick={close}
-        className="bg-ink/25 motion-safe:animate-fade-in absolute inset-0 backdrop-blur-[6px]"
+        className="motion-safe:animate-fade-in absolute inset-0 bg-(--scrim) backdrop-blur-[6px]"
       />
       <div
         ref={panelRef}
@@ -128,15 +129,12 @@ export function AssistantPanel({
         )}
       >
         <header className="border-rule flex items-start gap-3 border-b px-5 pt-5 pb-4">
-          <span className="bg-accent-soft text-accent-ink flex size-10 shrink-0 items-center justify-center rounded-xl">
-            <Sparkles aria-hidden="true" className="size-5" />
-          </span>
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="text-ink text-lg font-semibold tracking-tight">
-              Asistente
+              Agente
             </h2>
-            <p id={purposeId} className="text-ink-muted text-[13px] leading-snug">
-              Responde con tus fechas y tu plan. Va directo de este dispositivo a Anthropic.
+            <p id={purposeId} className="text-ink-muted text-sm leading-snug">
+              Lo que preguntás va a Anthropic.
             </p>
           </div>
           {settings && chat.entries.length > 0 ? (
@@ -149,12 +147,7 @@ export function AssistantPanel({
               <RotateCcw aria-hidden="true" />
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="icon-touch"
-            onClick={close}
-            aria-label="Cerrar asistente"
-          >
+          <Button variant="ghost" size="icon-touch" onClick={close} aria-label="Cerrar agente">
             <X aria-hidden="true" />
           </Button>
         </header>
@@ -190,11 +183,12 @@ export function AssistantPanel({
                 submit(draft)
               }}
             >
-              <div className="bg-paper-sunken focus-within:ring-focus flex items-end gap-2 rounded-2xl p-1.5 pl-3.5 focus-within:ring-2">
+              <div className="bg-fill flex items-end gap-2 rounded-2xl p-1.5 pl-3.5 transition-shadow focus-within:shadow-(--focus-ring)">
                 <label htmlFor={`${titleId}-input`} className="sr-only">
                   Tu pregunta
                 </label>
                 <textarea
+                  data-bare
                   id={`${titleId}-input`}
                   ref={inputRef}
                   rows={1}
@@ -228,7 +222,7 @@ export function AssistantPanel({
                 )}
               </div>
               <p className="text-ink-muted mt-2 px-1 text-xs">
-                Puede equivocarse: revisá las fechas antes de guardarlas.
+                Puede equivocarse: revisá las fechas.
               </p>
             </form>
           </>
@@ -241,20 +235,14 @@ export function AssistantPanel({
 function NoKeyState({ onNavigate }: { onNavigate: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-12 text-center">
-      <span className="bg-accent-soft text-accent-ink flex size-14 items-center justify-center rounded-2xl">
-        <KeyRound aria-hidden="true" className="size-6" />
-      </span>
-      <p className="text-ink max-w-72 text-sm leading-relaxed">
-        Para usar el asistente, pegá tu clave de Anthropic en Ajustes. Queda solo en este
-        dispositivo.
-      </p>
+      <p className="text-ink max-w-72 text-sm leading-relaxed">Falta tu clave de Anthropic.</p>
       <Link
         to="/settings"
         search={{ seccion: 'asistente' }}
         onClick={onNavigate}
         className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'rounded-full')}
       >
-        Configurar el asistente <span aria-hidden="true">→</span>
+        Poner la clave
       </Link>
     </div>
   )
@@ -313,11 +301,11 @@ function Bubble({
   return (
     <div className="flex max-w-[92%] flex-col gap-2 self-start">
       {waiting ? (
-        <p className="bg-paper-sunken text-ink-muted rounded-2xl rounded-bl-md px-4 py-2.5 text-sm">
+        <p className="bg-fill-strong text-ink-muted rounded-2xl rounded-bl-md px-4 py-2.5 text-sm">
           <span className="motion-safe:animate-pulse">Mirando tus datos…</span>
         </p>
       ) : entry.text ? (
-        <div className="bg-paper-sunken text-ink rounded-2xl rounded-bl-md px-4 py-2.5 text-sm leading-relaxed">
+        <div className="bg-fill-strong text-ink rounded-2xl rounded-bl-md px-4 py-2.5 text-sm leading-relaxed">
           <RichText text={entry.text} />
           {entry.state === 'streaming' ? (
             <span
@@ -355,11 +343,9 @@ function ProposalCard({
 }) {
   return (
     <div className="border-rule bg-paper rounded-2xl border p-4">
-      <p className="text-ink-muted text-xs font-medium tracking-wide uppercase">
-        Propuesta · {proposal.kindLabel}
-      </p>
+      <p className="text-ink-muted text-xs font-medium">{proposal.kindLabel}</p>
       <p className="text-ink mt-1 text-sm font-semibold">{proposal.title}</p>
-      <p className="text-ink-muted text-[13px]">
+      <p className="text-ink-muted text-sm">
         {[proposal.subjectName, proposal.whenLabel ?? 'Sin fecha'].filter(Boolean).join(' · ')}
       </p>
       <Button variant="primary" size="md" className="mt-3 rounded-full" onClick={onReview}>
@@ -369,51 +355,4 @@ function ProposalCard({
       <p className="text-ink-muted mt-2 text-xs">No se guarda nada hasta que confirmes.</p>
     </div>
   )
-}
-
-/** Paragraphs, "- " bullets and **bold** — the little Markdown the model uses. No HTML. */
-function RichText({ text }: { text: string }) {
-  const blocks: ReactNode[] = []
-  let bullets: string[] = []
-  const flush = () => {
-    if (!bullets.length) return
-    blocks.push(
-      <ul key={`ul-${blocks.length}`} className="my-1 list-disc space-y-0.5 pl-5">
-        {bullets.map((line, i) => (
-          <li key={i}>{inline(line)}</li>
-        ))}
-      </ul>,
-    )
-    bullets = []
-  }
-  for (const raw of text.split('\n')) {
-    const line = raw.trimEnd()
-    const bullet = /^\s*(?:[-*•]|\d+\.)\s+(.*)$/.exec(line)
-    if (bullet) {
-      bullets.push(bullet[1] ?? '')
-      continue
-    }
-    flush()
-    if (line.trim() === '') continue
-    const heading = /^#{1,6}\s+(.*)$/.exec(line)
-    blocks.push(
-      <p key={`p-${blocks.length}`} className={cn('my-1', heading && 'font-semibold')}>
-        {inline(heading?.[1] ?? line)}
-      </p>,
-    )
-  }
-  flush()
-  return <>{blocks}</>
-}
-
-function inline(text: string): ReactNode[] {
-  return text
-    .split(/(\*\*[^*]+\*\*)/g)
-    .map((part, i) =>
-      part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-        <strong key={i}>{part.slice(2, -2)}</strong>
-      ) : (
-        part
-      ),
-    )
 }

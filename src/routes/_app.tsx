@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { AcademicShell } from '@/components/academic-shell'
 import type { AccountIdentity } from '@/components/account-menu'
@@ -8,13 +8,17 @@ import {
   type QuickCaptureInitialValues,
   type QuickCaptureValues,
 } from '@/components/quick-capture'
-import { titleForPath } from '@/components/nav-model'
+import { APP_KEYS, NAV, titleForPath } from '@/components/nav-model'
 import { ToastProvider, useToast } from '@/components/toast'
 import { FeedbackDialog } from '@/features/account/feedback-dialog'
 import { AssistantPanel } from '@/features/assistant/assistant-panel'
 import { feedbackAvailable } from '@/features/account/feedback-channel'
+import { useAgents } from '@/features/study/use-agents'
 import { SearchPalette } from '@/features/search/search-palette'
 import { InstallOfferBanner } from '@/features/install/install-offer-banner'
+import { parseCapture } from '@/domain/capture-intake'
+import { localDay } from '@/domain/search'
+import { combineDue, parseDateInput, parseTimeInput } from '@/features/items/date-input'
 import { useAcademicPlan } from '@/features/academic/queries'
 import { useRequiresAccount } from '@/lib/runtime/identity'
 import { useBackend } from '@/lib/backends/context'
@@ -66,6 +70,15 @@ function AppFrame() {
   // A date the assistant proposed: Quick capture opens on it, nothing is saved yet.
   const [capturePrefill, setCapturePrefill] = useState<QuickCaptureInitialValues | null>(null)
   const backend = useBackend()
+  const agents = useAgents()
+  // Where Claude Code or Codex answer, there is one conversation and it is on Hoy.
+  const ownAgent = workspace.vaultId !== undefined && agents.agent !== null
+  const openAssistant = useCallback(() => {
+    if (!ownAgent) return setAssistantOpen(true)
+    void Promise.resolve(navigate({ to: '/today' })).then(() =>
+      document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(),
+    )
+  }, [ownAgent, navigate])
 
   const plan = useAcademicPlan()
   const courseId = courseIdOf(pathname)
@@ -97,8 +110,19 @@ function AppFrame() {
     // a plan. Bouncing /vault through onboarding would tell a student their
     // own files are gated behind picking a university.
     if (window.location.pathname.startsWith('/vault')) return
+    // With a study plan on this device the first thing is studying: the carrera is
+    // chosen from Carrera, whenever the student wants its correlativas.
+    if (backend.study) return
     void navigate({ to: '/onboarding' })
-  }, [loading, session, plan.contextSettled, plan.contextError, plan.hasContext, navigate])
+  }, [
+    backend.study,
+    loading,
+    session,
+    plan.contextSettled,
+    plan.contextError,
+    plan.hasContext,
+    navigate,
+  ])
 
   // Search uses the familiar command palette shortcut; capture has its own.
   useEffect(() => {
@@ -115,9 +139,15 @@ function AppFrame() {
         setSearchOpen(true)
         return
       }
+      const section = APP_KEYS && event.metaKey ? NAV[Number(event.key) - 1] : undefined
+      if (section) {
+        event.preventDefault()
+        void navigate({ to: section.to })
+        return
+      }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
         event.preventDefault()
-        setAssistantOpen((open) => !open)
+        openAssistant()
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n' && !typing) {
@@ -133,7 +163,7 @@ function AppFrame() {
 
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [captureOpen])
+  }, [captureOpen, openAssistant, navigate])
 
   if (loading) {
     return (
@@ -163,6 +193,21 @@ function AppFrame() {
     }
   }
 
+  /** Agregar, opened on what was typed in the search box. */
+  function captureText(text: string) {
+    if (text) {
+      const heard = parseCapture(text, localDay(new Date().toISOString()), plan.views)
+      const day = heard.day?.split('-').reverse().join('/') ?? ''
+      setCapturePrefill({
+        title: heard.title || text,
+        kind: heard.kind,
+        curriculumSubjectId: heard.subject?.id ?? null,
+        dueAt: combineDue(parseDateInput(day), parseTimeInput(heard.time ?? '')),
+      })
+    }
+    setCaptureOpen(true)
+  }
+
   // Same reading as Settings: a folder means Local (no account), otherwise Cloud.
   const identity: AccountIdentity = workspace.folder
     ? { kind: 'local', folderName: workspace.folder.name }
@@ -183,10 +228,9 @@ function AppFrame() {
           onSignOut: requiresAccount && session ? () => void handleSignOut() : undefined,
           signingOut: signOut.pending,
         }}
-        academicLabel={plan.programName ?? plan.context?.unmappedLabel}
         onQuickCapture={() => setCaptureOpen(true)}
         onSearch={() => setSearchOpen(true)}
-        onAssistant={() => setAssistantOpen(true)}
+        onAssistant={openAssistant}
       >
         {/* On Hoy only, the screen a visit starts on; from the second visit on,
             when the browser can install. See install-offer.ts. */}
@@ -234,6 +278,12 @@ function AppFrame() {
         items={itemsQuery.data ?? []}
         resources={resourcesQuery.data ?? []}
         prerequisitesKnown={plan.prerequisitesKnown}
+        onCapture={captureText}
+        onAsk={
+          ownAgent
+            ? (pregunta) => void navigate({ to: '/today', search: { pregunta } })
+            : undefined
+        }
       />
     </>
   )

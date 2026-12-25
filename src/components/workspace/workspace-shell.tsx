@@ -1,3 +1,4 @@
+import { FilePlus, FolderPlus, PanelLeft, Sun, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { EmptyState } from '@/components/empty-state'
@@ -23,8 +24,9 @@ import { KnowledgeProvider, useKnowledge } from '@/lib/knowledge/provider'
 
 import { BacklinksPanel } from './backlinks-panel'
 import { useEditorGuard } from './editor-guard'
-import { FileExplorer } from './file-explorer'
+import { FileExplorer, type CreateRequest } from './file-explorer'
 import { NoteEditor } from './note-editor'
+import { NoteShelf } from './note-shelf'
 import { QuickSwitcher } from './quick-switcher'
 import { SearchDialog } from './search-dialog'
 
@@ -81,7 +83,7 @@ function WorkspaceShellInner({
   const guard = useEditorGuard()
   // A gesture that failed, said in Spanish. Cleared by the next one that works.
   const [notice, setNotice] = useState<string | null>(null)
-  const [createRequest, setCreateRequest] = useState(0)
+  const [createRequest, setCreateRequest] = useState<CreateRequest | null>(null)
 
   // Persist on every change, debounced by the event loop — layout writes are
   // tiny and losing one to a crash costs nothing.
@@ -300,39 +302,50 @@ function WorkspaceShellInner({
   }, [])
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="notes">
       <QuickSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} onOpen={open} />
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onOpen={open} />
       {/* Sidebar: fixed panel ≥768, overlay sheet below. */}
       {sidebarOpen && (
         <>
-          <div
-            className="bg-ink/20 fixed inset-0 z-20 md:hidden"
-            aria-hidden
-            onClick={() => setSidebarOpen(false)}
-          />
-          <aside
-            aria-label="Explorador de notas"
-            className="bg-paper border-rule fixed inset-y-0 left-0 z-30 w-72 border-r md:static md:z-auto md:w-60 md:shrink-0 lg:w-72"
-          >
-            <div className="flex items-center justify-between px-3 py-2 md:hidden">
-              <span className="text-ink text-sm font-medium">Archivos</span>
+          <div className="notes-scrim" aria-hidden onClick={() => setSidebarOpen(false)} />
+          <aside aria-label="Explorador de notas" className="notes-files">
+            <div className="notes-files-bar">
+              <button
+                type="button"
+                onClick={() => void openDailyNote()}
+                className="notes-today"
+              >
+                <Sun aria-hidden="true" />
+                Nota de hoy
+              </button>
+              <button
+                type="button"
+                className="notes-tool"
+                aria-label="Nota nueva"
+                title="Nota nueva"
+                onClick={() => setCreateRequest({ kind: 'note' })}
+              >
+                <FilePlus aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="notes-tool"
+                aria-label="Carpeta nueva"
+                title="Carpeta nueva"
+                onClick={() => setCreateRequest({ kind: 'folder' })}
+              >
+                <FolderPlus aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
                 aria-label="Cerrar explorador"
-                className="text-ink-muted px-2"
+                className="notes-tool notes-close"
               >
-                ✕
+                <X aria-hidden="true" />
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void openDailyNote()}
-              className="border-rule text-ink-muted hover:text-ink mx-2 mt-2 rounded-md border border-dashed px-2 py-1 text-left text-xs"
-            >
-              ☀ Nota de hoy
-            </button>
             <FileExplorer
               activePath={activePath}
               createRequest={createRequest}
@@ -345,20 +358,17 @@ function WorkspaceShellInner({
         </>
       )}
 
-      <div className="bg-paper-sunken/45 relative flex min-w-0 flex-1 overflow-hidden">
+      <div className="notes-panes">
         {notice && (
-          <p
-            role="alert"
-            className="border-warning/40 bg-paper-elevated text-ink absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
-          >
+          <p role="alert" className="note-notice">
             <span>{notice}</span>
             <button
               type="button"
               aria-label="Cerrar aviso"
               onClick={() => setNotice(null)}
-              className="text-ink-muted shrink-0 px-1"
+              className="notes-tool"
             >
-              ✕
+              <X aria-hidden="true" />
             </button>
           </p>
         )}
@@ -371,38 +381,29 @@ function WorkspaceShellInner({
               key={pane.id}
               aria-label={`Panel ${index + 1}`}
               onFocusCapture={() => setState((s) => activatePane(s, pane.id))}
-              className={`${hiddenOnMobile} min-w-0 flex-1 flex-col ${
-                index > 0 ? 'border-rule border-l' : ''
-              } ${isActivePane && state.panes.length > 1 ? 'bg-paper-sunken/45' : ''}`}
+              className={`notes-pane ${hiddenOnMobile}`}
             >
-              <div
-                aria-label={`Pestañas del panel ${index + 1}`}
-                className="border-rule flex items-center gap-px overflow-x-auto border-b px-1"
-              >
+              <div aria-label={`Pestañas del panel ${index + 1}`} className="notes-tabs">
                 {!sidebarOpen && index === 0 && (
                   <button
                     type="button"
                     onClick={() => setSidebarOpen(true)}
                     aria-label="Abrir explorador"
-                    className="text-ink-muted shrink-0 px-2 py-1.5 text-sm"
+                    className="notes-tool"
                   >
-                    ☰
+                    <PanelLeft aria-hidden="true" />
                   </button>
                 )}
                 {pane.tabs.map((tab) => (
                   <div
                     key={tab}
-                    className={`flex shrink-0 items-center rounded-t-md ${
-                      pane.activeTab === tab
-                        ? 'bg-paper-elevated text-ink'
-                        : 'text-ink-muted hover:text-ink'
-                    }`}
+                    className="notes-tab"
+                    data-active={pane.activeTab === tab || undefined}
                   >
                     <button
                       type="button"
                       aria-current={pane.activeTab === tab ? 'true' : undefined}
                       onClick={() => void requestActivate(pane.id, tab)}
-                      className="max-w-44 truncate px-2.5 py-1.5 text-xs"
                       title={tab}
                     >
                       {(tab.split('/').pop() ?? tab).replace(/\.md$/i, '')}
@@ -411,15 +412,12 @@ function WorkspaceShellInner({
                       type="button"
                       aria-label={`Cerrar ${tab}`}
                       onClick={() => void requestClose(pane.id, tab)}
-                      className="text-ink-faint hover:text-ink pr-1.5 text-xs"
+                      className="notes-tool"
                     >
-                      ×
+                      <X aria-hidden="true" />
                     </button>
                   </div>
                 ))}
-                {pane.tabs.length === 0 && (
-                  <span className="text-ink-muted px-2 py-1.5 text-xs">Sin notas abiertas</span>
-                )}
               </div>
 
               <div className="min-h-0 flex-1">
@@ -430,21 +428,10 @@ function WorkspaceShellInner({
                      needs from the chrome is the hairline the pane already
                      draws. Centring the page here is what produced the dead
                      gutters on either side of the note. */
-                  <div className="bg-paper-elevated flex h-full min-h-0 w-full flex-col overflow-hidden">
-                    {/* The masthead aligns to the text inset, not to an
-                        arbitrary px-4: the label, the first character of every
-                        ruled line and the filename below share one axis. */}
-                    <div className="border-rule-soft md:pr-rule-gutter md:pl-rule-inset flex items-center justify-between gap-3 border-b px-4 py-2">
-                      <div className="min-w-0" title={pane.activeTab}>
-                        <p className="text-2xs text-ink-muted tracking-caps uppercase">Notas</p>
-                        <h2 className="text-ink truncate font-serif text-lg font-semibold">
-                          {(pane.activeTab.split('/').pop() ?? pane.activeTab).replace(
-                            /\.md$/,
-                            '',
-                          )}
-                        </h2>
-                      </div>
-                    </div>
+                  <div className="note">
+                    <h2 className="note-title" title={pane.activeTab}>
+                      {(pane.activeTab.split('/').pop() ?? pane.activeTab).replace(/\.md$/, '')}
+                    </h2>
                     {/* The ruling itself lives in the editor theme, painted on
                         the scroller — see editor-theme.ts. Painting it here,
                         on a box the text scrolled inside, meant the lines and
@@ -464,14 +451,16 @@ function WorkspaceShellInner({
                     </div>
                     <BacklinksPanel path={pane.activeTab} onOpen={open} />
                   </div>
+                ) : knowledge.index.notes().length > 0 ? (
+                  <NoteShelf notes={knowledge.index.notes()} onOpen={open} />
                 ) : (
                   <EmptyPane
                     sidebarOpen={sidebarOpen}
-                    vaultIsEmpty={!knowledge.building && knowledge.index.notes().length === 0}
+                    vaultIsEmpty={!knowledge.building}
                     onOpenSidebar={() => setSidebarOpen(true)}
                     onCreateFirst={() => {
                       setSidebarOpen(true)
-                      setCreateRequest((n) => n + 1)
+                      setCreateRequest({ kind: 'note' })
                     }}
                   />
                 )}

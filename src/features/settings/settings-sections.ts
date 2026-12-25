@@ -1,11 +1,10 @@
 import {
   CircleUserRound,
-  FileDown,
   FolderOpen,
   GraduationCap,
   Palette,
-  ShieldCheck,
-  Sparkles,
+  MessageCircleMore,
+  Timer,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -15,30 +14,34 @@ import {
  * its default instead of guessing.
  */
 export const SETTINGS_SECTIONS = [
+  'estudio',
   'carrera',
   'apariencia',
   'asistente',
-  'espacio',
-  'privacidad',
-  'datos',
   'cuenta',
 ] as const
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 /** What a wide screen shows when the URL names no section. */
-export const DEFAULT_SETTINGS_SECTION: SettingsSection = 'carrera'
+export const DEFAULT_SETTINGS_SECTION: SettingsSection = 'estudio'
 
 export interface SettingsSearch {
   seccion?: SettingsSection
 }
 
-function isSettingsSection(value: unknown): value is SettingsSection {
-  return typeof value === 'string' && (SETTINGS_SECTIONS as readonly string[]).includes(value)
+/** Sections that were pages of their own and now live inside Cuenta. */
+const MERGED: Record<string, SettingsSection> = {
+  espacio: 'cuenta',
+  privacidad: 'cuenta',
+  datos: 'cuenta',
 }
 
 export function parseSettingsSearch(search: Record<string, unknown>): SettingsSearch {
-  return isSettingsSection(search.seccion) ? { seccion: search.seccion } : {}
+  if (typeof search.seccion !== 'string') return {}
+  const seccion = SETTINGS_SECTIONS.find((id) => id === search.seccion)
+  const found = seccion ?? MERGED[search.seccion]
+  return found ? { seccion: found } : {}
 }
 
 /**
@@ -51,9 +54,9 @@ const LEGACY_ANCHORS: Record<string, SettingsSection> = {
   'settings-assistant': 'asistente',
   'settings-academic': 'carrera',
   'settings-appearance': 'apariencia',
-  'settings-workspace': 'espacio',
-  'settings-privacy': 'privacidad',
-  'settings-export': 'datos',
+  'settings-workspace': 'cuenta',
+  'settings-privacy': 'cuenta',
+  'settings-export': 'cuenta',
   'settings-account': 'cuenta',
   'settings-delete-account': 'cuenta',
 }
@@ -68,50 +71,19 @@ export interface SettingsNavItem {
   icon: LucideIcon
 }
 
-export interface SettingsNavGroup {
-  label: string
-  items: readonly SettingsNavItem[]
-}
-
-export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
-  {
-    label: 'Tu cursada',
-    items: [
-      { id: 'carrera', label: 'Carrera', icon: GraduationCap },
-      { id: 'apariencia', label: 'Apariencia', icon: Palette },
-      { id: 'asistente', label: 'Asistente', icon: Sparkles },
-    ],
-  },
-  {
-    label: 'Cuenta',
-    items: [
-      { id: 'espacio', label: 'Espacio de trabajo', icon: FolderOpen },
-      { id: 'privacidad', label: 'Privacidad', icon: ShieldCheck },
-      { id: 'datos', label: 'Tus datos', icon: FileDown },
-      { id: 'cuenta', label: 'Cuenta', icon: CircleUserRound },
-    ],
-  },
-]
-
-/**
- * The navigation for this session: the account section only exists where
- * there is an account (Local has none).
- */
-export function settingsNav({ hasAccount }: { hasAccount: boolean }): SettingsNavGroup[] {
-  return SETTINGS_NAV.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => item.id !== 'cuenta' || hasAccount),
-  }))
-}
-
-/**
- * Which section to show. A section the session does not offer (Cuenta on Local)
- * falls back to the default rather than rendering an empty page.
- */
-export function resolveSettingsSection(
-  requested: SettingsSection | undefined,
-  nav: readonly SettingsNavGroup[],
-): SettingsSection {
-  const available = nav.flatMap((group) => group.items.map((item) => item.id))
-  return requested && available.includes(requested) ? requested : DEFAULT_SETTINGS_SECTION
+/** The sections. Without an account (Local) the last one is about the folder. */
+export function settingsNav({
+  hasAccount,
+}: {
+  hasAccount: boolean
+}): readonly SettingsNavItem[] {
+  return [
+    { id: 'estudio', label: 'Estudio', icon: Timer },
+    { id: 'carrera', label: 'Carrera', icon: GraduationCap },
+    { id: 'apariencia', label: 'Apariencia', icon: Palette },
+    { id: 'asistente', label: 'Agentes', icon: MessageCircleMore },
+    hasAccount
+      ? { id: 'cuenta', label: 'Cuenta', icon: CircleUserRound }
+      : { id: 'cuenta', label: 'Tus datos', icon: FolderOpen },
+  ]
 }

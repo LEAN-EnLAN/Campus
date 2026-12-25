@@ -19,6 +19,8 @@ export type CampusRuntime =
        * import the vault; they ask `useFiles()`, which is null in cloud mode.
        */
       access: VaultAccess
+      /** The server's id for the opened folder: what the agent bridge asks for. */
+      vaultId?: string
     }
   | { mode: 'cloud'; backend: CampusBackend }
   /**

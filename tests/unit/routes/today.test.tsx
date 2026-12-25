@@ -3,13 +3,12 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ToastProvider } from '@/components/toast'
 import type { QuickCaptureValues } from '@/components/quick-capture'
 import type { AcademicItem } from '@/domain/types'
 import { dateOnlyDueAt } from '@/features/items/due'
-import { BlueTodayScreen } from '@/features/blue/blue-today-screen'
 import { Route } from '@/routes/_app/today'
 
+import { TodayProviders } from '../../support/today-providers'
 import { renderRoute } from '../helpers/render-route'
 
 const state = vi.hoisted(() => ({
@@ -86,9 +85,9 @@ const item = (id: string, over: Partial<AcademicItem> = {}): AcademicItem => ({
 
 const mount = () =>
   renderRoute(() => (
-    <ToastProvider>
+    <TodayProviders>
       <Today />
-    </ToastProvider>
+    </TodayProviders>
   ))
 
 beforeEach(() => {
@@ -104,14 +103,17 @@ beforeEach(() => {
   state.deleteError = null
 })
 
+/** The dates on Hoy. The study plan has its own tests, next to the screen. */
 describe('Hoy', () => {
-  it('shows a skeleton while the dates load, never "No hay tareas pendientes"', async () => {
+  it('shows a skeleton while the dates load, never "No tenés fechas anotadas."', async () => {
     state.itemsLoading = true
     mount()
 
     expect(await screen.findByText('Cargando…')).toBeInTheDocument()
-    expect(screen.queryByText('No hay tareas pendientes')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Agregar mi primera entrega' })).toBeNull()
+    expect(screen.queryByText('No tenés fechas anotadas.')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Agregar un parcial o una entrega' }),
+    ).toBeNull()
   })
 
   it('lists the next 14 days under "Próximas", with the days left', async () => {
@@ -130,23 +132,23 @@ describe('Hoy', () => {
     mount()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()
-    // The Radar hero names what comes next instead of calling the day empty.
-    expect(screen.getByRole('heading', { level: 2, name: /Parcial de Álgebra/ })).toBeInTheDocument()
     const upcoming = screen.getByRole('heading', { name: /^Próximas/ }).closest('section')!
     expect(within(upcoming).getByText('Parcial de Álgebra')).toBeInTheDocument()
     expect(within(upcoming).getByText(/En 3 días/)).toBeInTheDocument()
     // The page must not claim there are no pending tasks while one is coming.
-    expect(screen.queryByText('No hay tareas pendientes')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Agregar mi primera entrega' })).toBeNull()
+    expect(screen.queryByText('No tenés fechas anotadas.')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Agregar un parcial o una entrega' }),
+    ).toBeNull()
   })
 
-  it('offers "Agregar mi primera entrega" only with zero open items', async () => {
+  it('offers "Agregar un parcial o una entrega" only with zero open items', async () => {
     state.items = [item('Hecho', { dueAt: at(2), status: 'done' })]
     mount()
 
-    expect(await screen.findByText('No hay tareas pendientes')).toBeInTheDocument()
+    expect(await screen.findByText('No tenés fechas anotadas.')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Agregar mi primera entrega' }),
+      screen.getByRole('button', { name: 'Agregar un parcial o una entrega' }),
     ).toBeInTheDocument()
   })
 
@@ -161,15 +163,13 @@ describe('Hoy', () => {
     ]
     mount()
 
-    expect(
-      await screen.findByRole('heading', { level: 2, name: /Final de Álgebra/ }),
-    ).toBeInTheDocument()
-    expect(screen.queryByText('No hay tareas pendientes')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Agregar mi primera entrega' })).toBeNull()
-
-    const line = screen.getByText(
+    const line = await screen.findByText(
       `Más adelante: 2 fechas · la próxima es Final de Álgebra (Álgebra), ${ddmm}`,
     )
+    expect(screen.queryByText('No tenés fechas anotadas.')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Agregar un parcial o una entrega' }),
+    ).toBeNull()
     // Folded until asked; the summary line itself opens it.
     expect(line.closest('details')).not.toHaveAttribute('open')
     await user.click(line)
@@ -177,7 +177,7 @@ describe('Hoy', () => {
     expect(screen.getByRole('button', { name: 'Editar TP integrador' })).toBeVisible()
   })
 
-  it('says so inside "Hoy" when only overdue work is left, as one quiet sentence', async () => {
+  it('lists overdue work first, and does not call the day empty', async () => {
     state.items = [item('Informe viejo', { dueAt: at(-2) })]
     mount()
 
@@ -185,10 +185,7 @@ describe('Hoy', () => {
       'section',
     )!
     expect(within(section).getByText('Informe viejo')).toBeInTheDocument()
-    expect(screen.getByText('Tenés 1 pendiente para revisar')).toBeInTheDocument()
-    expect(screen.queryByText('No hay tareas pendientes')).toBeNull()
-    expect(screen.queryByRole('heading', { level: 2, name: /^Hoy/ })).toBeNull()
-    expect(section.querySelector('.border-dashed')).toBeNull()
+    expect(screen.queryByText('No tenés fechas anotadas.')).toBeNull()
   })
 
   it('shows undated items under "Sin fecha", so the calendar footnote is true', async () => {
@@ -262,39 +259,14 @@ describe('Hoy', () => {
     )
     expect(screen.queryByRole('button', { name: 'Deshacer' })).toBeNull()
   })
-
-  it('files a Regularizada subject under "Final pendiente", not under "Cursando"', async () => {
-    state.views = [
-      { id: 'a', name: 'Álgebra', status: 'in_progress', yearLevel: 1 },
-      { id: 'b', name: 'Física I', status: 'regularized', yearLevel: 1 },
-    ]
-    mount()
-
-    const cursando = (await screen.findByRole('heading', { name: 'Mis materias' })).closest(
-      'section',
-    )!
-    expect(within(cursando).getByText('Álgebra')).toBeInTheDocument()
-    expect(within(cursando).queryByText('Física I')).toBeNull()
-    const pendiente = screen
-      .getByRole('heading', { name: 'Regularizadas (final pendiente)' })
-      .closest('section')!
-    expect(within(pendiente).getByText('Física I')).toBeInTheDocument()
-  })
 })
 
 describe('Hoy: direct capture', () => {
-  const mountBlueToday = () =>
-    renderRoute(() => (
-      <ToastProvider>
-        <BlueTodayScreen />
-      </ToastProvider>
-    ))
-
   it('creates an item from Today and resets the previous mutation state when opened', async () => {
     const user = userEvent.setup()
-    mountBlueToday()
+    mount()
 
-    await user.click(await screen.findByRole('button', { name: 'Agregar entrega' }))
+    await user.click(await screen.findByRole('button', { name: 'Agregar fecha' }))
     expect(state.resetCreate).toHaveBeenCalledTimes(1)
     await user.type(screen.getByRole('textbox', { name: '¿Qué es?' }), 'TP 3 de Álgebra')
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -313,9 +285,9 @@ describe('Hoy: direct capture', () => {
   it('keeps a failed capture open with the typed draft intact', async () => {
     const user = userEvent.setup()
     state.createAsync.mockRejectedValue(new Error('No pudimos guardar la entrega'))
-    mountBlueToday()
+    mount()
 
-    await user.click(await screen.findByRole('button', { name: 'Agregar entrega' }))
+    await user.click(await screen.findByRole('button', { name: 'Agregar fecha' }))
     expect(state.resetCreate).toHaveBeenCalledTimes(1)
     const title = screen.getByRole('textbox', { name: '¿Qué es?' })
     await user.type(title, 'TP 4 de Análisis')

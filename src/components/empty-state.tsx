@@ -14,7 +14,6 @@ export function EmptyState({
   icon: Icon,
   illustration,
   title,
-  description,
   action,
   quiet = false,
   className,
@@ -24,10 +23,9 @@ export function EmptyState({
   illustration?: IllustrationName
   /** The sentence. One. */
   title: string
-  description?: string
   /** At most one. */
   action?: ReactNode
-  /** No dashed box, for inside a section that already has its own heading. */
+  /** No pane of its own, for inside a section that already has its own heading. */
   quiet?: boolean
   className?: string
 }) {
@@ -35,7 +33,7 @@ export function EmptyState({
     <div
       className={cn(
         'flex flex-col items-start gap-2',
-        quiet ? 'py-3' : 'border-rule rounded-lg border border-dashed px-5 py-8',
+        quiet ? 'py-3' : 'empty-pane px-6 py-7',
         className,
       )}
     >
@@ -43,10 +41,13 @@ export function EmptyState({
         <Illustration name={illustration} decorative size={quiet ? 'sm' : 'md'} />
       ) : null}
       {Icon ? <Icon aria-hidden="true" className="text-ink-faint size-5" /> : null}
-      <p className={quiet ? 'text-ink-muted text-sm' : 'text-ink font-serif text-lg'}>
+      <p
+        className={
+          quiet ? 'text-ink-muted text-sm' : 'text-ink tracking-title text-lg font-semibold'
+        }
+      >
         {title}
       </p>
-      {description ? <p className="text-ink-muted max-w-prose text-sm">{description}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   )

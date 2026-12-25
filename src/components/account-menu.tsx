@@ -1,8 +1,6 @@
 import { ArrowLeftRight, Cloud, FolderOpen, Laptop, LogOut, MessageSquare } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 
-import { Illustration } from './ui/illustration'
-
 /** Who/where the student is. Local has no account: the identity IS the folder. */
 export type AccountIdentity =
   { kind: 'cloud'; email: string | null } | { kind: 'local'; folderName: string }
@@ -15,8 +13,8 @@ export interface AccountMenuProps {
   /** Only when there is a session to end. Absent in Local: there is no account. */
   onSignOut?: () => void
   signingOut?: boolean
-  /** `shell` sits on the navy mobile bar; `paper` on the white desktop top bar. */
-  tone?: 'paper' | 'shell'
+  /** `rail`: at the foot of the rail, so the menu opens upwards and names itself. */
+  tone?: 'paper' | 'rail'
 }
 
 function menuItems(menu: HTMLElement | null): HTMLElement[] {
@@ -141,18 +139,15 @@ export function AccountMenu({
         <span className="campus-account-avatar" aria-hidden="true">
           {initial ?? <Laptop className="size-4" />}
         </span>
+        {tone === 'rail' ? <span className="campus-account-label">{name}</span> : null}
       </button>
 
       {open ? (
         <div className="campus-account-popover">
           <div id={identityId} className="campus-account-identity">
-            {/* Where the work lives, drawn: the name and the mode beside it say it in words. */}
-            <Illustration
-              name={isLocal ? 'account-local' : 'account-cloud'}
-              decorative
-              size="icon"
-              className="w-16"
-            />
+            <span className="campus-account-avatar" aria-hidden="true">
+              {initial ?? <Laptop className="size-4" />}
+            </span>
             <span className="min-w-0">
               <span className="campus-account-name">{name}</span>
               <span className="campus-account-detail">

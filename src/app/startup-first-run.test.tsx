@@ -55,6 +55,13 @@ function mount(over: Partial<RuntimeCapabilities> = {}) {
 }
 
 describe('the first screen', () => {
+  it('offers only this computer when the build has no cloud', async () => {
+    mount({ cloudAvailable: false })
+    expect(await screen.findByRole('button', { name: 'Usar esta carpeta' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Entrar o crear cuenta' })).toBeNull()
+    expect(screen.queryByText(/nube/i)).toBeNull()
+  })
+
   it('recommends the cloud first and keeps this computer as the account-free option', async () => {
     mount()
 
@@ -63,13 +70,13 @@ describe('the first screen', () => {
     })
     const cloud = screen.getByRole('region', { name: 'En la nube' })
     expect(cloud).toHaveTextContent('Recomendado')
-    expect(cloud).toHaveTextContent('Tu progreso sincronizado en todos tus dispositivos')
-    expect(local).toHaveTextContent('Funciona sin internet y no necesitás cuenta')
+    expect(cloud).toHaveTextContent('En la compu y en el celu')
+    expect(local).toHaveTextContent('Sin cuenta y sin internet')
     // Cloud comes first in the reading order.
     expect(cloud.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(
       within(cloud).getByRole('button', { name: 'Entrar o crear cuenta' }).className,
-    ).toMatch(/bg-accent/)
+    ).toMatch(/bg-ink /)
     expect(screen.getByRole('link', { name: 'Probar la demo sin cuenta' })).toHaveAttribute(
       'href',
       '/demo',
@@ -83,16 +90,6 @@ describe('the first screen', () => {
     const text = document.body.textContent ?? ''
     expect(text).not.toMatch(/Vault/i)
     expect(text).not.toMatch(/invitado/i)
-  })
-
-  it('says the notes are plain files they can take with them', async () => {
-    mount()
-
-    expect(
-      await screen.findByText(
-        'Tus notas son archivos de texto: te los podés llevar cuando quieras.',
-      ),
-    ).toBeInTheDocument()
   })
 
   it('suggests a folder inside Documents and uses it in one click, creating it if needed', async () => {

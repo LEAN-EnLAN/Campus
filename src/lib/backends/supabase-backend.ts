@@ -30,6 +30,7 @@ import type { PrerequisiteEdge } from '@/domain/types'
 import {
   assertUniformBatch,
   completedAtFor,
+  cursadaChange,
   nextManualStatus,
   normalizeContextInput,
   normalizeItemInput,
@@ -156,23 +157,32 @@ export function createSupabaseBackend(client?: SupabaseClient): CampusBackend {
       if (error) backendError('No pudimos actualizar la materia', error.message)
     }
 
-    // Rows that carry a grade and rows that do not are written separately: one
-    // upsert with mixed keys would send `null` for the missing grade and wipe it.
+    // Rows are written in groups with the same keys: one upsert with mixed keys
+    // would send `null` for a missing grade and wipe the stored one.
     const now = new Date()
-    const set = inputs.filter((i) => i.status !== null)
-    for (const withGrade of [false, true]) {
-      const group = set.filter((i) => (i.grade !== undefined) === withGrade)
-      if (group.length === 0) continue
-      const { error } = await supabase.from('user_subject_states').upsert(
-        group.map((input) => ({
+    const rows = inputs
+      .filter((i) => i.status !== null)
+      .map((input) => {
+        const { startedAt, failedFinals } = cursadaChange(input)
+        return {
           user_id: userId,
           curriculum_subject_id: input.curriculumSubjectId,
           status: input.status!,
           ...(input.grade === undefined ? {} : { grade: input.grade }),
+          ...(startedAt === undefined ? {} : { started_at: startedAt }),
+          ...(failedFinals === undefined ? {} : { failed_finals: failedFinals }),
           completed_at: completedAtFor(input.status!, now),
-        })),
-        { onConflict: 'user_id,curriculum_subject_id' },
-      )
+        }
+      })
+    const groups = new Map<string, typeof rows>()
+    for (const row of rows) {
+      const keys = Object.keys(row).join()
+      groups.set(keys, [...(groups.get(keys) ?? []), row])
+    }
+    for (const group of groups.values()) {
+      const { error } = await supabase
+        .from('user_subject_states')
+        .upsert(group, { onConflict: 'user_id,curriculum_subject_id' })
       if (error) backendError('No pudimos actualizar la materia', error.message)
     }
   }
@@ -273,7 +283,7 @@ export function createSupabaseBackend(client?: SupabaseClient): CampusBackend {
         if (ids.length > 0) {
           const { data, error } = await supabase
             .from('prerequisites')
-            .select('curriculum_subject_id, required_curriculum_subject_id, kind')
+            .select('curriculum_subject_id, required_curriculum_subject_id, kind, requires')
             .in('curriculum_subject_id', ids)
           if (error) backendError('No pudimos cargar las correlativas', error.message)
           prerequisites = (data as PrerequisiteRow[]).map(toPrerequisiteEdge)
@@ -368,7 +378,9 @@ export function createSupabaseBackend(client?: SupabaseClient): CampusBackend {
       async subjectStates() {
         const { data, error } = await supabase
           .from('user_subject_states')
-          .select('curriculum_subject_id, status, grade, started_at, completed_at, notes')
+          .select(
+            'curriculum_subject_id, status, grade, started_at, failed_finals, completed_at, notes',
+          )
         if (error) backendError('No pudimos cargar tu progreso', error.message)
         return (data as UserSubjectStateRow[]).map(toUserSubjectState)
       },

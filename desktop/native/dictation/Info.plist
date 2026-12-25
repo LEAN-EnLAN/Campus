@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>ar.campus.desktop.dictation</string>
+  <key>CFBundleName</key>
+  <string>Campus</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Campus usa el micrófono solo mientras dictás, para pasar tu voz a texto.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Campus reconoce tu voz en esta Mac para escribir lo que dictás.</string>
+</dict>
+</plist>

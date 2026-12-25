@@ -90,7 +90,7 @@ pub fn js_number(n: f64) -> Value {
     }
 }
 
-fn json_response(status: u16, value: &Value, origin: Option<&str>) -> Response {
+pub(crate) fn json_response(status: u16, value: &Value, origin: Option<&str>) -> Response {
     let mut headers = vec![("content-type".to_owned(), "application/json".to_owned())];
     if let Some(o) = origin {
         headers.push(("access-control-allow-origin".into(), o.into()));
@@ -104,7 +104,12 @@ fn json_response(status: u16, value: &Value, origin: Option<&str>) -> Response {
     }
 }
 
-fn refusal(status: u16, code: ErrorCode, message: &str, origin: Option<&str>) -> Response {
+pub(crate) fn refusal(
+    status: u16,
+    code: ErrorCode,
+    message: &str,
+    origin: Option<&str>,
+) -> Response {
     json_response(
         status,
         &json!({ "ok": false, "code": code.as_str(), "error": message }),
@@ -141,14 +146,25 @@ fn bad(reply: &dyn Fn(u16, Value) -> Response, error: &str) -> Response {
     )
 }
 
-/// Handle one request.
-pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> Response {
+/// The gate in front of every privileged endpoint (this API and `/__campus/agent`):
+/// wrong origin, then preflight, then missing capability. `Ok` carries the
+/// origin to echo; `Err` is the finished answer.
+pub(crate) fn admit<'a>(
+    req: &'a Request,
+    options: &ApiOptions,
+    methods: &str,
+) -> Result<Option<&'a str>, Response> {
     let origin = req.header("origin");
     let allowed = origin.is_some_and(|o| options.allowed_origins.iter().any(|a| a == o));
 
     // A same-origin fetch may send no Origin; a PRESENT unlisted one is refused.
     if origin.is_some() && !allowed {
-        return refusal(403, ErrorCode::OriginNotAllowed, "origin not allowed", None);
+        return Err(refusal(
+            403,
+            ErrorCode::OriginNotAllowed,
+            "origin not allowed",
+            None,
+        ));
     }
     let echo = if allowed { origin } else { None };
 
@@ -158,27 +174,36 @@ pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> 
             headers.push(("access-control-allow-origin".into(), o.to_owned()));
             headers.push(("vary".into(), "Origin".into()));
         }
-        headers.push(("access-control-allow-methods".into(), "POST".into()));
+        headers.push(("access-control-allow-methods".into(), methods.to_owned()));
         headers.push((
             "access-control-allow-headers".into(),
             "content-type, x-campus-capability".into(),
         ));
         headers.push(("access-control-max-age".into(), "600".into()));
-        return Response {
+        return Err(Response {
             status: 204,
             headers,
             body: vec![],
-        };
+        });
     }
 
     if req.header("x-campus-capability") != Some(options.token.as_str()) {
-        return refusal(
+        return Err(refusal(
             401,
             ErrorCode::Unauthorized,
             "missing or invalid capability",
             echo,
-        );
+        ));
     }
+    Ok(echo)
+}
+
+/// Handle one request.
+pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> Response {
+    let echo = match admit(req, options, "POST") {
+        Ok(echo) => echo,
+        Err(answer) => return answer,
+    };
     if req.method != "POST" {
         return refusal(405, ErrorCode::BadRequest, "method not allowed", echo);
     }

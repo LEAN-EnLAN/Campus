@@ -1,7 +1,6 @@
 import { useId } from 'react'
 
 import { StatusGlyph } from '@/components/academic-status'
-import { statusTone } from '@/components/academic-status-vocabulary'
 import type { EntryOption } from '@/domain/progress-entry'
 import type { StoredSubjectStatus } from '@/domain/types'
 import { cn } from '@/lib/utils'
@@ -50,13 +49,12 @@ export function StatusPicker({
               aria-pressed={selected}
               title={option.hint}
               disabled={disabled}
-              data-tone={statusTone(shown)}
               className="status-picker-option"
               onClick={() => {
                 if (!selected) onChange(option.value)
               }}
             >
-              <StatusGlyph status={shown} className="text-current" />
+              <StatusGlyph status={shown} />
               {option.label}
             </button>
           )

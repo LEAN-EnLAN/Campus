@@ -31,6 +31,11 @@ export interface RuntimeCapabilities {
    * composition root; nothing below asks the environment again.
    */
   vaultAvailable: boolean
+  /**
+   * Was this build given a cloud to talk to? False on a build made without the
+   * cloud's address (your own computer, no account). Absent means yes.
+   */
+  cloudAvailable?: boolean
   /** Device-scoped preferences: recent vaults, last runtime. */
   store: DeviceStore
   /** Is this vault still on disk, and does it look like a vault? */

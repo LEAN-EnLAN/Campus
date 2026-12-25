@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
 import { QuickCapture, type QuickCaptureValues } from '@/components/quick-capture'
 import { StatusPicker } from '@/components/status-picker'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { statusLabel } from '@/domain/status-groups'
 import {
   courseSummary,
@@ -77,11 +77,7 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
     return (
       <div className="course-screen">
         <BackLink />
-        <EmptyState
-          illustration="course-not-found"
-          title="No encontramos esta materia"
-          description="Puede que no pertenezca al plan que tenés elegido."
-        />
+        <EmptyState illustration="course-not-found" title="No encontramos esta materia" />
       </div>
     )
   }
@@ -126,12 +122,7 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
       <CourseFacts summary={summary} />
 
       <div className="course-sections">
-        <CourseSection
-          id="fechas"
-          icon={<CalendarDays />}
-          title="Próximas fechas"
-          purpose="Parciales, entregas y finales de esta materia, por fecha."
-        >
+        <CourseSection id="fechas" icon={<CalendarDays />} title="Próximas fechas">
           {/* A failed fetch is not an empty list: telling the student "no tenés nada"
           here makes them re-add an entrega they already had. */}
           {itemsQuery.error ? (
@@ -171,12 +162,7 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
           )}
         </CourseSection>
 
-        <CourseSection
-          id="correlativas"
-          icon={<GitFork />}
-          title="Correlativas"
-          purpose="Qué te pide esta materia y qué materias destraba."
-        >
+        <CourseSection id="correlativas" icon={<GitFork />} title="Correlativas">
           <div className="flex flex-col gap-6">
             {subject.requirements.length > 0 ? (
               <CorrelativasPanel subject={subject} subjectById={plan.subjectById} />
@@ -246,7 +232,7 @@ function CourseHeader({ subject, onAdd }: { subject: SubjectView; onAdd: () => v
           <p className="course-meta">{meta.join(' · ')}</p>
         </div>
         <div className="course-head-actions">
-          <Link to="/calendar" className="blue-button-outline course-head-secondary">
+          <Link to="/calendar" className={buttonVariants({ variant: 'outline' })}>
             <CalendarDays aria-hidden="true" className="size-4" />
             <span>Calendario</span>
           </Link>

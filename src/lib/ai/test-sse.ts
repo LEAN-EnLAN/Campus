@@ -33,15 +33,13 @@ export function textTurn(text: string): string[] {
       index: 0,
       content_block: { type: 'text', text: '' },
     }),
-    ...text
-      .split(/(?<= )/)
-      .map((piece) =>
-        sseFrame({
-          type: 'content_block_delta',
-          index: 0,
-          delta: { type: 'text_delta', text: piece },
-        }),
-      ),
+    ...text.split(/(?<= )/).map((piece) =>
+      sseFrame({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: piece },
+      }),
+    ),
     sseFrame({ type: 'content_block_stop', index: 0 }),
     sseFrame({
       type: 'message_delta',

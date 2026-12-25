@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router'
 import { ExternalLink, Library, Plus, StickyNote, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -54,14 +53,6 @@ export function CourseMaterial({
       id="material"
       icon={<Library />}
       title="Material"
-      purpose={
-        <>
-          Apuntes, links y archivos de esta materia.{' '}
-          <Link to="/library" className="course-inline-link">
-            Ver toda tu biblioteca
-          </Link>
-        </>
-      }
       action={empty ? undefined : addButton}
     >
       {isLoading ? <LoadingRows rows={2} /> : null}

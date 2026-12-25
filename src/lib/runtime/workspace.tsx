@@ -14,6 +14,8 @@ import type { VaultDescriptor } from './types'
 export interface WorkspaceValue {
   /** The folder this device opened, or null when the workspace is an account. */
   folder: VaultDescriptor | null
+  /** The open folder's session on this computer, for the local agents. */
+  vaultId?: string
   /** Close this workspace and return to the startup picker. */
   change: () => void
 }

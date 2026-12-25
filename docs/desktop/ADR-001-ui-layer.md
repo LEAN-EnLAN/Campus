@@ -15,26 +15,26 @@ proved it identical (75/75 responses against the real `src/server/vault-api.ts`)
 
 ## What a UI rewrite would have to cover (measured in this repo, f75b81b)
 
-| Measure | Value | Command |
-|---|---|---|
-| Route files (screens) | 15 (`today`, `calendar`, `courses` list + detail, `library`, `plan`, `plan/progress`, `settings`, `vault`, `onboarding`, `login`, `dev`, index, layouts) | `find src/routes -name '*.tsx' \| grep -v test` |
-| Feature/component files | 39 `.tsx` under `src/components` + `src/features` | `find src/components src/features -name '*.tsx'` |
-| Non-test TS/TSX lines | 22,901 | `cat` of every non-test `.ts`/`.tsx` under `src/` |
-| Editor | CodeMirror 6 (8 `@codemirror/*` packages), Markdown, wiki links | `package.json` |
-| Cloud mode | Supabase Auth + Postgres client (`@supabase/supabase-js`) | `src/lib/supabase.ts` |
+| Measure                 | Value                                                                                                                                                    | Command                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Route files (screens)   | 15 (`today`, `calendar`, `courses` list + detail, `library`, `plan`, `plan/progress`, `settings`, `vault`, `onboarding`, `login`, `dev`, index, layouts) | `find src/routes -name '*.tsx' \| grep -v test`   |
+| Feature/component files | 39 `.tsx` under `src/components` + `src/features`                                                                                                        | `find src/components src/features -name '*.tsx'`  |
+| Non-test TS/TSX lines   | 22,901                                                                                                                                                   | `cat` of every non-test `.ts`/`.tsx` under `src/` |
+| Editor                  | CodeMirror 6 (8 `@codemirror/*` packages), Markdown, wiki links                                                                                          | `package.json`                                    |
+| Cloud mode              | Supabase Auth + Postgres client (`@supabase/supabase-js`)                                                                                                | `src/lib/supabase.ts`                             |
 
 ## Options compared
 
-| Criterion | (a) Tauri 2 + existing React | (b) Native Rust UI (egui / Slint / iced) |
-|---|---|---|
-| Parity risk | **None by construction**: the same bundle the dev server serves; only the privileged side changes, and it is contract-tested | Every screen, dialog, drag & drop, clipboard paste, a11y behaviour and the CodeMirror editor re-implemented; parity becomes a manual audit of 15 screens |
-| Effort | Shell + custom protocol + packaging: days | Rewrite of ~23k lines of UI/domain TS plus a Markdown editor: months |
-| Local vs Cloud | Same Startup screen and `CampusBackend` seam; Cloud keeps Supabase JS | Cloud needs a Rust Supabase/Auth client and RLS-aware data layer from scratch |
-| Accessibility | WebView2 = Chromium a11y tree; the existing axe WCAG 2.1 AA checks still apply to the same DOM | egui has partial AccessKit support; every a11y fix redone |
-| Startup | WebView2 cold start (measured in `docs/desktop/BUILD.md`) | Typically faster to first frame |
-| Binary size | Small exe (WebView2 is the OS runtime on Windows 11) — measured in `docs/desktop/BUILD.md` | Small exe, but no browser engine to reuse for Markdown/HTML rendering |
-| Maintenance | One UI codebase for web and desktop | Two UI codebases that drift |
-| Security surface | Zero Tauri capabilities; vault confinement enforced in Rust behind a custom protocol (no TCP listener) | Same Rust core; no web surface |
+| Criterion        | (a) Tauri 2 + existing React                                                                                                 | (b) Native Rust UI (egui / Slint / iced)                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parity risk      | **None by construction**: the same bundle the dev server serves; only the privileged side changes, and it is contract-tested | Every screen, dialog, drag & drop, clipboard paste, a11y behaviour and the CodeMirror editor re-implemented; parity becomes a manual audit of 15 screens |
+| Effort           | Shell + custom protocol + packaging: days                                                                                    | Rewrite of ~23k lines of UI/domain TS plus a Markdown editor: months                                                                                     |
+| Local vs Cloud   | Same Startup screen and `CampusBackend` seam; Cloud keeps Supabase JS                                                        | Cloud needs a Rust Supabase/Auth client and RLS-aware data layer from scratch                                                                            |
+| Accessibility    | WebView2 = Chromium a11y tree; the existing axe WCAG 2.1 AA checks still apply to the same DOM                               | egui has partial AccessKit support; every a11y fix redone                                                                                                |
+| Startup          | WebView2 cold start (measured in `docs/desktop/BUILD.md`)                                                                    | Typically faster to first frame                                                                                                                          |
+| Binary size      | Small exe (WebView2 is the OS runtime on Windows 11) — measured in `docs/desktop/BUILD.md`                                   | Small exe, but no browser engine to reuse for Markdown/HTML rendering                                                                                    |
+| Maintenance      | One UI codebase for web and desktop                                                                                          | Two UI codebases that drift                                                                                                                              |
+| Security surface | Zero Tauri capabilities; vault confinement enforced in Rust behind a custom protocol (no TCP listener)                       | Same Rust core; no web surface                                                                                                                           |
 
 ## Decision
 

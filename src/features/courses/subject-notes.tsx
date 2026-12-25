@@ -131,11 +131,6 @@ function Notes({ files, subject }: { files: FilesAccess; subject: NotedSubject }
       id="notas"
       icon={<NotebookPen />}
       title="Notas"
-      purpose={
-        ready && mentions.length > 0
-          ? `${mentions.length} ${mentions.length === 1 ? 'nota de tu carpeta la menciona' : 'notas de tu carpeta la mencionan'}.`
-          : 'Las notas de tu carpeta que la mencionan con [[link]].'
-      }
       // Only once the index has answered: the empty state carries the button
       // otherwise, and swapping it under a pointer loses the click.
       action={ready && !empty ? createButton : undefined}

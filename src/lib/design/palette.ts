@@ -125,10 +125,14 @@ export function clampToHarmony(input: Oklch): Oklch {
  */
 const GOLDEN_ANGLE = 137.508
 
+/** Yellow this calm is mud: the wheel closes over it, so no subject lands there. */
+const OLIVE = { from: 50, to: 140 } as const
+
 export function subjectHue(index: number): number {
   // Offset so subject zero is not Tomato: the accent's hue belongs to the app,
   // not to whichever subject happens to sort first.
-  return normalizeHue(SEED_HUES.tropicalTeal + index * GOLDEN_ANGLE)
+  const turn = normalizeHue(SEED_HUES.tropicalTeal - OLIVE.to + index * GOLDEN_ANGLE)
+  return normalizeHue(OLIVE.to + (turn * (360 - (OLIVE.to - OLIVE.from))) / 360)
 }
 
 function normalizeHue(hue: number): number {

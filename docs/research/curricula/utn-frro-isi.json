@@ -127,19 +127,23 @@
       "prerequisites": [
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -155,19 +159,23 @@
       "prerequisites": [
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Física I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Física I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -194,11 +202,13 @@
       "prerequisites": [
         {
           "subject_name": "Inglés I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Inglés I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -214,19 +224,23 @@
       "prerequisites": [
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -242,19 +256,23 @@
       "prerequisites": [
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -270,11 +288,13 @@
       "prerequisites": [
         {
           "subject_name": "Arquitectura de Computadoras",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Arquitectura de Computadoras",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -290,19 +310,23 @@
       "prerequisites": [
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Sistemas y Procesos de Negocio",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Sistemas y Procesos de Negocio",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -318,19 +342,23 @@
       "prerequisites": [
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -346,19 +374,23 @@
       "prerequisites": [
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -374,35 +406,43 @@
       "prerequisites": [
         {
           "subject_name": "Sintaxis y Semántica de los Lenguajes",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Sintaxis y Semántica de los Lenguajes",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -418,35 +458,43 @@
       "prerequisites": [
         {
           "subject_name": "Paradigmas de Programación",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Paradigmas de Programación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -462,19 +510,23 @@
       "prerequisites": [
         {
           "subject_name": "Física I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Física I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Arquitectura de Computadoras",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Arquitectura de Computadoras",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -490,27 +542,33 @@
       "prerequisites": [
         {
           "subject_name": "Análisis Matemático II",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Matemático II",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -526,43 +584,53 @@
       "prerequisites": [
         {
           "subject_name": "Paradigmas de Programación",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Paradigmas de Programación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Inglés I",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Inglés I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Sistemas y Procesos de Negocio",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Sistemas y Procesos de Negocio",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -589,11 +657,13 @@
       "prerequisites": [
         {
           "subject_name": "Ingeniería y Sociedad",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Ingeniería y Sociedad",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -609,43 +679,53 @@
       "prerequisites": [
         {
           "subject_name": "Bases de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Bases de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Desarrollo de Software",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Desarrollo de Software",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Sintaxis y Semántica de los Lenguajes",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Sintaxis y Semántica de los Lenguajes",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Paradigmas de Programación",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Paradigmas de Programación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -661,19 +741,23 @@
       "prerequisites": [
         {
           "subject_name": "Sistemas Operativos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Sistemas Operativos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Comunicación de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Comunicación de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -689,19 +773,23 @@
       "prerequisites": [
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Numérico",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Numérico",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ],
       "verified": true
@@ -717,19 +805,23 @@
       "prerequisites": [
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Matemático II",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Matemático II",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -745,27 +837,33 @@
       "prerequisites": [
         {
           "subject_name": "Física II",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Física II",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Numérico",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Numérico",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis Matemático II",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Matemático II",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -781,27 +879,33 @@
       "prerequisites": [
         {
           "subject_name": "Economía",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Economía",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -828,27 +932,33 @@
       "prerequisites": [
         {
           "subject_name": "Simulación",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Simulación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Numérico",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Numérico",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -864,27 +974,33 @@
       "prerequisites": [
         {
           "subject_name": "Simulación",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Simulación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Bases de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Bases de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -900,27 +1016,33 @@
       "prerequisites": [
         {
           "subject_name": "Economía",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Economía",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Investigación Operativa",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Investigación Operativa",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -936,27 +1058,33 @@
       "prerequisites": [
         {
           "subject_name": "Legislación",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Legislación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Administración de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Administración de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Economía",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Economía",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -972,35 +1100,43 @@
       "prerequisites": [
         {
           "subject_name": "Redes de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Redes de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Administración de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Administración de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subject_name": "Desarrollo de Software",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Desarrollo de Software",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Comunicación de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Comunicación de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -1016,179 +1152,223 @@
       "prerequisites": [
         {
           "subject_name": "Ingeniería y Calidad de Software",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Redes de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Administración de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Inglés II",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Desarrollo de Software",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Matemático I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Álgebra y Geometría Analítica",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Física I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Inglés I",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Lógica y Estructuras Discretas",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Algoritmos y Estructuras de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Arquitectura de Computadoras",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Sistemas y Procesos de Negocio",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Matemático II",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Física II",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Ingeniería y Sociedad",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Inglés II",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Sintaxis y Semántica de los Lenguajes",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Paradigmas de Programación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Sistemas Operativos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Probabilidad y Estadística",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Economía",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Bases de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Desarrollo de Software",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Comunicación de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Análisis Numérico",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Legislación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Ingeniería y Calidad de Software",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Redes de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Investigación Operativa",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Simulación",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Tecnologías para la automatización",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Administración de Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Inteligencia Artificial",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Ciencia de Datos",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Sistemas de Gestión",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Gestión Gerencial",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Seguridad en los Sistemas de Información",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Electivas 3º nivel",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Electivas 4º nivel",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subject_name": "Electivas 5º nivel",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ],
       "verified": true
@@ -1215,27 +1395,33 @@
       "prerequisites": [
         {
           "subject_name": "Ingeniería y Calidad de Software",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Redes de Datos",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Administración de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subject_name": "Inglés II",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Desarrollo de Software",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subject_name": "Diseño de Sistemas de Información",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         }
       ],
       "verified": false

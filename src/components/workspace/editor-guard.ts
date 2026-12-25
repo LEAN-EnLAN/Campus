@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
+import { askToConfirm } from '@/components/ui/confirm'
+
 import type { EditorHandle } from './note-editor'
 
 /**
@@ -42,11 +44,15 @@ export function useEditorGuard(): EditorGuard {
     await Promise.all(affected.map((h) => h.flush()))
     const stuck = affected.filter((h) => h.unsaved())
     if (stuck.length === 0) return true
-    return window.confirm(
-      stuck.length === 1
-        ? 'Esta nota tiene cambios que no se pudieron guardar. ¿Salir y perderlos?'
-        : `Hay ${stuck.length} notas con cambios que no se pudieron guardar. ¿Salir y perderlas?`,
-    )
+    return askToConfirm({
+      title: '¿Salir y perder los cambios?',
+      body:
+        stuck.length === 1
+          ? 'Esta nota tiene cambios que no se pudieron guardar.'
+          : `Hay ${stuck.length} notas con cambios que no se pudieron guardar.`,
+      confirm: 'Salir igual',
+      cancel: 'Quedarme',
+    })
   }, [])
 
   useEffect(() => {

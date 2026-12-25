@@ -11,7 +11,7 @@ export function ConfigError({ missing }: { missing: readonly string[] }) {
   return (
     <div className="campus-blue min-h-dvh">
       <main className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 p-6" role="alert">
-        <Illustration name="config-unavailable" decorative eager size="sm" />
+        <Illustration name="config-unavailable" decorative size="sm" />
         <h1 className="text-2xl font-semibold">Campus no está configurado</h1>
         <p className="text-ink-muted text-sm">Faltan estas variables de entorno en el build:</p>
         <ul className="space-y-1">

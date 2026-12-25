@@ -151,9 +151,7 @@ export function UnlocksList({ unlocks }: { unlocks: readonly SubjectView[] }) {
  */
 export function correlativasNote(subject: SubjectView, prerequisitesKnown: boolean): string {
   if (subject.manual) {
-    return 'Cargaste esta materia a mano, así que no tenemos sus correlativas ni calculamos si la podés cursar.'
+    return 'La cargaste a mano: no sabemos sus correlativas.'
   }
-  return prerequisitesKnown
-    ? 'No te falta ninguna correlativa para cursar esta materia.'
-    : 'Esta facultad todavía no publicó las correlatividades de este plan. No sabemos qué te piden para cursarla, y no lo vamos a inventar.'
+  return prerequisitesKnown ? 'No te falta ninguna.' : 'Tu facultad todavía no las publicó.'
 }

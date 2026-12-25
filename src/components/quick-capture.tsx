@@ -1,29 +1,38 @@
-import { CalendarPlus, PencilLine } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type SelectHTMLAttributes,
+} from 'react'
 
+import { parseCapture } from '@/domain/capture-intake'
 import type { AcademicItem, AcademicItemKind, SubjectView } from '@/domain/types'
-import { quickDateChips } from '@/features/items/date-chips'
 import { finalNoteSentence, finalPrerequisiteNote } from '@/features/items/final-check'
 import {
   combineDue,
   dueToInputs,
+  formatDateInput,
+  maskDateDigits,
+  maskTimeDigits,
+  normalizePastedDate,
   parseDateInput,
   parseTimeInput,
 } from '@/features/items/date-input'
 import { Button } from './ui/button'
-import { Modal, ModalFooter, ModalHeader } from './ui/modal'
-import { Field, SelectField, TextField } from './ui/field'
-import { MaskedDateInput } from './ui/masked-date-input'
-import { MaskedTimeInput } from './ui/masked-time-input'
+import { MaskedInput } from './ui/masked-input'
+import { Modal } from './ui/modal'
 
 /**
  * Quick capture — CAP-CAPTURE-001.
  *
- * Reachable from every screen: Cmd/Ctrl+K on desktop, a bottom sheet on mobile.
- * The fast path is `open → title → date → guardar`; everything else is optional.
- *
- * Hand-built rather than pulled from a dialog library: the POC needs exactly one
- * modal, and focus trap + Escape + restore is ~30 lines we fully control.
+ * One line: "parcial de Análisis el viernes a las 18:30". What it says fills the
+ * pills under it (type, subject, day, hour) while it is typed, and each pill is a
+ * control: touch one and it is yours, the sentence never changes it again.
+ * Editing an item reads nothing: there the words are only its title.
  */
 
 const KINDS: { value: AcademicItemKind; label: string }[] = [
@@ -120,9 +129,9 @@ export function QuickCapture({
   // Date and time complain after a save attempt (or on leaving the field), never
   // while the student is still typing "2" on the way to "23/10/2026".
   const [submitted, setSubmitted] = useState(false)
+  /** Fields the student (or whoever opened the dialog) set: the sentence leaves them alone. */
+  const [own, setOwn] = useState(NOTHING_SET)
   const dateRef = useRef<HTMLInputElement>(null)
-  // Computed per render: the dialog can stay open across midnight.
-  const dateChips = quickDateChips(new Date())
   const timeRef = useRef<HTMLInputElement>(null)
   // `isPending` arrives a render late; a double click lands before it does.
   const submitting = useRef(false)
@@ -153,14 +162,35 @@ export function QuickCapture({
     setDueTime(due.time)
     setTouched(false)
     setSubmitted(false)
-    const timer = window.setTimeout(() => firstFieldRef.current?.focus(), 20)
-    return () => window.clearTimeout(timer)
+    setOwn({
+      kind: editingId !== null || editingKind !== 'assignment',
+      subject: editingId !== null || editingSubject !== '',
+      date: editingId !== null || due.date !== '',
+      time: editingId !== null || due.time !== '',
+    })
   }, [open, editingId, editingTitle, editingKind, editingSubject, editingDueAt])
+
+  // Computed per render: the dialog can stay open across midnight.
+  const today = dayKey(new Date())
+  const read = useMemo(() => parseCapture(title, today, subjects), [title, today, subjects])
 
   if (!open) return null
   const editing = editingId !== null
 
-  const trimmed = title.trim()
+  function write(text: string) {
+    setTitle(text)
+    if (editing) return
+    const heard = parseCapture(text, today, subjects)
+    if (!own.kind) setKind(heard.kind ?? editingKind)
+    if (!own.subject) setSubjectId(heard.subject?.id ?? '')
+    if (!own.date) setDueDate(heard.day ? inputOf(heard.day) : '')
+    if (!own.time) setDueTime(heard.time ?? '')
+  }
+  const claim = (field: keyof typeof own) => setOwn((now) => ({ ...now, [field]: true }))
+
+  // The day and the hour that went to their pills are not repeated in the title.
+  const heardWhen = !editing && ((read.day && !own.date) || (read.time && !own.time))
+  const trimmed = heardWhen && read.title ? read.title : title.trim()
   const titleError = touched && trimmed.length === 0 ? 'Poné un título.' : null
 
   // The app's own messages, in the app's own voice. The form opts out of the
@@ -231,6 +261,17 @@ export function QuickCapture({
     }
   }
 
+  const sameDay = date
+    ? items.filter(
+        (other) =>
+          other.id !== editingId &&
+          other.status === 'open' &&
+          other.dueAt &&
+          dayKey(new Date(other.dueAt)) === dayKey(toDate(date)),
+      )
+    : []
+  const asks = own.subject || subjectId || editing ? [] : read.maybe
+
   return (
     <Modal
       open={open}
@@ -239,53 +280,56 @@ export function QuickCapture({
       }}
       labelledBy={titleId}
       initialFocus={firstFieldRef}
+      className="max-w-xl"
     >
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        aria-busy={isPending}
-        className="flex flex-col gap-4 p-4 sm:p-6"
-      >
-        <ModalHeader
-          titleId={titleId}
-          title={(editing ? EDIT_TITLE_BY_KIND : TITLE_BY_KIND)[kind]}
-          description={
-            editing
-              ? 'Cambiá lo que necesites. La materia y la fecha son opcionales.'
-              : 'Anotá lo importante. La materia y la fecha son opcionales.'
-          }
-          icon={editing ? <PencilLine /> : <CalendarPlus />}
-        />
+      <form onSubmit={handleSubmit} noValidate aria-busy={isPending} className="capture">
+        <h2 id={titleId}>{(editing ? EDIT_TITLE_BY_KIND : TITLE_BY_KIND)[kind]}</h2>
 
-        <TextField
+        <input
           ref={firstFieldRef}
-          label="¿Qué es?"
-          placeholder="TP 4 de Análisis Matemático II"
+          data-bare
+          className="capture-line"
+          aria-label="¿Qué es?"
+          aria-required="true"
+          aria-invalid={titleError !== null}
+          aria-describedby={`${titleId}-title`}
+          placeholder={editing ? undefined : exampleFor(subjects)}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          error={titleError}
+          onChange={(e) => write(e.target.value)}
           autoComplete="off"
-          required
         />
+        <Problem id={`${titleId}-title`}>{titleError}</Problem>
 
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          <SelectField
+        <div className="capture-pills">
+          <PillSelect
             label="Tipo"
             value={kind}
-            onChange={(e) => setKind(e.target.value as AcademicItemKind)}
+            shown={KINDS.find((k) => k.value === kind)!.label}
+            onChange={(e) => {
+              claim('kind')
+              setKind(e.target.value as AcademicItemKind)
+            }}
           >
             {KINDS.map((k) => (
               <option key={k.value} value={k.value}>
                 {k.label}
               </option>
             ))}
-          </SelectField>
+          </PillSelect>
 
-          <SelectField
+          <PillSelect
             label="Materia"
             value={subjectId}
-            onChange={(e) => setSubjectId(e.target.value)}
-            hint={subjects.length === 0 ? 'Todavía no tenés materias cargadas.' : undefined}
+            shown={
+              subjectId
+                ? (subjects.find((s) => s.id === subjectId)?.name ?? 'Materia actual')
+                : 'Sin materia'
+            }
+            empty={!subjectId}
+            onChange={(e) => {
+              claim('subject')
+              setSubjectId(e.target.value)
+            }}
           >
             <option value="">Sin materia</option>
             {/* An item whose subject is no longer in the plan keeps it unless
@@ -298,71 +342,93 @@ export function QuickCapture({
                 {s.name}
               </option>
             ))}
-          </SelectField>
-        </div>
+          </PillSelect>
 
-        <div className="grid min-w-0 grid-cols-2 gap-3">
-          <div className="flex min-w-0 flex-col gap-2">
-            <Field label="Fecha" error={dateError}>
-              {({ id, describedBy, invalid }) => (
-                <MaskedDateInput
-                  ref={dateRef}
-                  id={id}
-                  aria-describedby={describedBy}
-                  aria-invalid={invalid}
-                  value={dueDate}
-                  onChange={setDueDate}
-                  onBlur={() => dueDate.trim() !== '' && setSubmitted(true)}
-                />
-              )}
-            </Field>
-            <div className="flex flex-wrap gap-1.5">
-              {dateChips.map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  aria-pressed={dueDate === chip.date}
-                  onClick={() => setDueDate(chip.date)}
-                  className="border-rule text-ink-muted hover:text-ink aria-pressed:bg-accent-soft aria-pressed:text-accent-ink focus-visible:ring-focus/35 rounded-pill border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none aria-pressed:border-transparent"
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
+          <MaskedInput
+            ref={dateRef}
+            mask={maskDateDigits}
+            fromPaste={(text) => (/\d/.test(text) ? normalizePastedDate(text) : null)}
+            data-bare
+            className="capture-pill w-30"
+            placeholder="dd/mm/aaaa"
+            aria-label="Fecha"
+            aria-describedby={`${titleId}-date`}
+            aria-invalid={dateError !== null}
+            value={dueDate}
+            onChange={(value) => {
+              claim('date')
+              setDueDate(value)
+            }}
+            onBlur={() => dueDate.trim() !== '' && setSubmitted(true)}
+          />
+          <MaskedInput
+            ref={timeRef}
+            mask={maskTimeDigits}
+            data-bare
+            className="capture-pill w-20"
+            placeholder="hh:mm"
+            aria-label="Hora"
+            aria-describedby={`${titleId}-time`}
+            aria-invalid={timeError !== null}
+            value={dueTime}
+            onChange={(value) => {
+              claim('time')
+              setDueTime(value)
+            }}
+            onBlur={() => dueTime.trim() !== '' && setSubmitted(true)}
+          />
+        </div>
+        <Problem id={`${titleId}-date`}>{dateError}</Problem>
+        <Problem id={`${titleId}-time`}>{timeError}</Problem>
+
+        {asks.length > 1 ? (
+          <div className="capture-ask" role="group" aria-label="¿De qué materia?">
+            <span>¿De cuál?</span>
+            {asks.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  claim('subject')
+                  setSubjectId(s.id)
+                }}
+              >
+                {s.name}
+              </button>
+            ))}
           </div>
-          <Field
-            label="Hora"
-            error={timeError}
-            // Only while it is true: with a time typed it contradicts the form.
-            hint={dueTime.trim() === '' ? 'Sin hora, queda para todo el día.' : undefined}
-          >
-            {({ id, describedBy, invalid }) => (
-              <MaskedTimeInput
-                ref={timeRef}
-                id={id}
-                aria-describedby={describedBy}
-                aria-invalid={invalid}
-                value={dueTime}
-                onChange={setDueTime}
-                onBlur={() => dueTime.trim() !== '' && setSubmitted(true)}
-              />
-            )}
-          </Field>
-        </div>
-
-        {finalNote ? (
-          <p role="status" className="border-warning text-ink-muted border-l-2 pl-3 text-xs">
-            {finalNoteSentence(finalNote)}
-          </p>
         ) : null}
 
-        {error ? (
-          <p role="alert" className="text-danger text-sm font-medium">
-            {error}
-          </p>
-        ) : null}
+        <DayStrip
+          today={today}
+          picked={date ? dayKey(toDate(date)) : null}
+          items={items}
+          onPick={(day) => {
+            claim('date')
+            setDueDate(day ? inputOf(day) : '')
+          }}
+        />
 
-        <ModalFooter>
+        <div className="capture-foot">
+          <div className="capture-said">
+            <p role="status">
+              {date ? (
+                <>
+                  <strong>
+                    {LONG_DAY.format(toDate(date))}
+                    {time ? `, ${dueTime}` : ', todo el día'}
+                  </strong>{' '}
+                  · {distance(today, dayKey(toDate(date)))}
+                  {sameDay.length > 0 ? `. Ese día ya tenés ${sameDay[0]!.title}` : null}
+                  {sameDay.length > 1 ? ` y ${sameDay.length - 1} más` : null}
+                </>
+              ) : (
+                'Sin fecha: queda en tu lista.'
+              )}
+            </p>
+            {finalNote ? <p role="status">{finalNoteSentence(finalNote)}</p> : null}
+            <Problem>{error}</Problem>
+          </div>
           <Button
             variant="ghost"
             disabled={isPending}
@@ -376,8 +442,141 @@ export function QuickCapture({
           <Button type="submit" variant="primary" disabled={isPending}>
             {isPending ? 'Guardando…' : editing ? 'Guardar cambios' : 'Guardar'}
           </Button>
-        </ModalFooter>
+        </div>
       </form>
     </Modal>
+  )
+}
+
+const NOTHING_SET = { kind: false, subject: false, date: false, time: false }
+
+const LONG_DAY = new Intl.DateTimeFormat('es-AR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+})
+/** Sunday first, like `getDay`. X is Wednesday here as in the rest of Campus. */
+const WEEKDAY = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
+
+const toDate = (d: { year: number; month: number; day: number }) =>
+  new Date(d.year, d.month - 1, d.day)
+const fromKey = (key: string) => {
+  const [year, month, day] = key.split('-').map(Number)
+  return new Date(year!, month! - 1, day)
+}
+/** `YYYY-MM-DD` of a day here, not in UTC. */
+function dayKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+function inputOf(key: string): string {
+  const [year, month, day] = key.split('-').map(Number)
+  return formatDateInput({ year: year!, month: month!, day: day! })
+}
+const daysBetween = (from: string, to: string) =>
+  Math.round((fromKey(to).getTime() - fromKey(from).getTime()) / 86_400_000)
+
+function distance(today: string, day: string): string {
+  const days = daysBetween(today, day)
+  if (days === 0) return 'es hoy'
+  if (days === 1) return 'es mañana'
+  if (days < 0) return 'ya pasó'
+  return `faltan ${days} días`
+}
+
+/** An example with something they are really taking. */
+function exampleFor(subjects: readonly SubjectView[]): string {
+  const taking = subjects.find((s) => s.status === 'in_progress')
+  return `Parcial de ${taking?.name ?? 'Análisis'} el viernes 18:30`
+}
+
+function Problem({ id, children }: { id?: string; children: string | null }) {
+  // Announced: it appears next to a field the student may not be looking at.
+  return children ? (
+    <p id={id} role="alert" className="capture-problem">
+      {children}
+    </p>
+  ) : null
+}
+
+/** A native select wearing its own value: the pill is as wide as what it says. */
+function PillSelect({
+  label,
+  shown,
+  empty = false,
+  ...props
+}: {
+  label: string
+  shown: string
+  empty?: boolean
+} & SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className="capture-pill capture-select" data-empty={empty || undefined}>
+      <span aria-hidden="true">{shown}</span>
+      <ChevronDown aria-hidden="true" />
+      <select aria-label={label} {...props} />
+    </span>
+  )
+}
+
+const STRIP = 14
+
+/** Two weeks at a glance, with a dot on the days that already have something. */
+function DayStrip({
+  today,
+  picked,
+  items,
+  onPick,
+}: {
+  today: string
+  picked: string | null
+  items: readonly AcademicItem[]
+  onPick: (day: string | null) => void
+}) {
+  const ahead = picked ? daysBetween(today, picked) : 0
+  // A day further out brings its own two weeks.
+  const start = fromKey(ahead >= 0 && ahead < STRIP ? today : picked!)
+  if (ahead < 0 || ahead >= STRIP) start.setDate(start.getDate() - 3)
+  const days = Array.from({ length: STRIP }, (_, i) => {
+    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+    return { day, key: dayKey(day) }
+  })
+  const busy = new Map<string, number>()
+  for (const item of items) {
+    if (!item.dueAt || item.status !== 'open') continue
+    const key = dayKey(new Date(item.dueAt))
+    busy.set(key, (busy.get(key) ?? 0) + 1)
+  }
+  // One Tab stop; the arrows walk the days.
+  const stop = days.some((d) => d.key === picked) ? picked : days[0]!.key
+  function walk(event: KeyboardEvent<HTMLButtonElement>) {
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+    if (!by) return
+    event.preventDefault()
+    const next = by > 0 ? 'nextElementSibling' : 'previousElementSibling'
+    ;(event.currentTarget[next] as HTMLElement | null)?.focus()
+  }
+  return (
+    <div className="capture-days" role="group" aria-label="Elegir el día">
+      {days.map(({ day, key }) => {
+        const count = busy.get(key) ?? 0
+        return (
+          <button
+            key={key}
+            type="button"
+            tabIndex={key === stop ? 0 : -1}
+            aria-pressed={key === picked}
+            aria-label={`${LONG_DAY.format(day)}${count ? `, ya tenés ${count}` : ''}`}
+            data-today={key === today || undefined}
+            onKeyDown={walk}
+            onClick={() => onPick(key === picked ? null : key)}
+          >
+            <small aria-hidden="true">{WEEKDAY[day.getDay()]}</small>
+            <span aria-hidden="true">{day.getDate()}</span>
+            {count ? <i aria-hidden="true" /> : null}
+          </button>
+        )
+      })}
+    </div>
   )
 }

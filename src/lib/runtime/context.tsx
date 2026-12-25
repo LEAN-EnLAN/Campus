@@ -67,6 +67,8 @@ interface RuntimeValue {
    * a mode, so it says nothing about which runtime is active.
    */
   vaultAvailable: boolean
+  /** Whether this build has a cloud at all; the picker offers it only then. */
+  cloudAvailable: boolean
   /** Open the free demo in place (in memory, seeded). */
   startDemo(): Promise<void>
   /** Leave the demo: nothing of it is kept, and Campus starts again at `/`. */
@@ -210,6 +212,7 @@ export function RuntimeProvider({
     forget,
     recent,
     vaultAvailable: capabilities.vaultAvailable,
+    cloudAvailable: capabilities.cloudAvailable ?? true,
     startDemo,
     leaveDemo,
     demoToCloud,
@@ -231,6 +234,7 @@ export function RuntimeProvider({
         <WorkspaceProvider
           value={{
             folder: runtime.mode === 'local' ? runtime.vault : null,
+            vaultId: runtime.mode === 'local' ? runtime.vaultId : undefined,
             // "Cambiar de espacio" in the demo is leaving it.
             change: demo ? leaveDemo : changeWorkspace,
           }}

@@ -51,18 +51,18 @@ export function AgendaList({
   const days = buildAgendaDays(items, now)
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4">
-      <h3 className="text-ink font-serif text-lg font-semibold">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-6">
+      <h3 className="text-ink tracking-title text-lg font-semibold">
         Desde hoy, {HEADER_FORMAT.format(now)}
       </h3>
 
       {days.length === 0 ? (
         <EmptyState quiet title="No tenés nada agendado de hoy en adelante." />
       ) : (
-        <div className="mt-2 flex flex-col gap-5">
+        <div className="mt-4 flex flex-col gap-6">
           {days.map((day) => (
             <section key={day.date.getTime()} className="flex flex-col">
-              <h4 className="text-2xs text-ink-muted border-rule-soft tracking-eyebrow border-b py-2 font-semibold uppercase">
+              <h4 className="text-ink-muted border-rule border-b-(length:--hairline) pb-1.5 text-sm font-medium">
                 {capitalize(DAY_FORMAT.format(day.date))}
               </h4>
               <ul>
@@ -73,12 +73,12 @@ export function AgendaList({
                   return (
                     <li
                       key={item.id}
-                      className="group border-rule-soft flex items-baseline gap-3 border-b py-2.5"
+                      className="group border-rule flex items-baseline gap-x-3 border-b-(length:--hairline) py-2.5 max-sm:flex-wrap"
                     >
                       <span data-numeric className="text-ink-muted w-16 shrink-0 text-xs">
                         {time ?? 'Todo el día'}
                       </span>
-                      <span className="min-w-0 flex-1">
+                      <span className="min-w-0 flex-1 max-sm:basis-1/2">
                         <span
                           className={cn(
                             'block text-sm',
@@ -91,24 +91,26 @@ export function AgendaList({
                           {[itemKindLabel(item.kind), subject].filter(Boolean).join(' · ')}
                         </span>
                       </span>
-                      {onToggle ? (
-                        <button
-                          type="button"
-                          onClick={() => onToggle(item, !done)}
-                          disabled={isToggling?.(item.id)}
-                          aria-busy={isToggling?.(item.id)}
-                          className="text-accent-ink min-h-8 shrink-0 text-xs font-medium underline-offset-4 hover:underline disabled:cursor-progress disabled:opacity-50"
-                        >
-                          {done ? 'Marcar pendiente' : 'Marcar hecho'}
-                        </button>
-                      ) : null}
-                      <ItemRowActions
-                        title={item.title}
-                        onShare={onShare ? () => onShare(item) : undefined}
-                        onDownloadIcs={onDownloadIcs ? () => onDownloadIcs(item) : undefined}
-                        onEdit={onEdit ? () => onEdit(item) : undefined}
-                        onDelete={onDelete ? () => onDelete(item) : undefined}
-                      />
+                      <span className="ml-auto flex items-center gap-1 max-sm:w-full max-sm:pl-19">
+                        <ItemRowActions
+                          title={item.title}
+                          onShare={onShare ? () => onShare(item) : undefined}
+                          onDownloadIcs={onDownloadIcs ? () => onDownloadIcs(item) : undefined}
+                          onEdit={onEdit ? () => onEdit(item) : undefined}
+                          onDelete={onDelete ? () => onDelete(item) : undefined}
+                        />
+                        {onToggle ? (
+                          <button
+                            type="button"
+                            onClick={() => onToggle(item, !done)}
+                            disabled={isToggling?.(item.id)}
+                            aria-busy={isToggling?.(item.id)}
+                            className="text-ink-muted hover:text-ink hover:bg-fill-strong rounded-pill h-(--control-sm) shrink-0 px-3 text-xs font-medium transition-colors disabled:cursor-progress disabled:opacity-50 max-sm:-order-1 max-sm:mr-auto max-sm:-ml-3"
+                          >
+                            {done ? 'Marcar pendiente' : 'Marcar hecho'}
+                          </button>
+                        ) : null}
+                      </span>
                     </li>
                   )
                 })}

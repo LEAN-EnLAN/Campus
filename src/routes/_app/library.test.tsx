@@ -59,9 +59,9 @@ describe('Material', () => {
     expect(screen.queryByRole('button', { name: 'Cerrar formulario' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /Título/ })).not.toBeInTheDocument()
 
-    // The empty state's button opens the same dialog as the header's.
-    const [, emptyStateButton] = screen.getAllByRole('button', { name: 'Agregar material' })
-    await user.click(emptyStateButton!)
+    // Nothing saved: one way to add, and no filters over an empty list.
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Agregar material' }))
     const dialog = await screen.findByRole('dialog', { name: 'Agregar material' })
 
     await user.click(within(dialog).getByRole('button', { name: 'Escribir un link' }))

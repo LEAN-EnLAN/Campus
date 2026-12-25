@@ -212,15 +212,52 @@ describe('modal behaviour', () => {
 })
 
 describe('the all-day hint', () => {
-  it('says "Sin hora" only while there is no time', async () => {
+  it('says "todo el día" only while there is no time', async () => {
     const { user } = mount()
-    expect(screen.getByText('Sin hora, queda para todo el día.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Fecha'), '23/10/2026')
+    expect(screen.getByText(/23 de octubre, todo el día/)).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Hora'), '18:30')
-    expect(screen.queryByText('Sin hora, queda para todo el día.')).toBeNull()
+    expect(screen.getByText(/23 de octubre, 18:30/)).toBeInTheDocument()
 
     await user.clear(screen.getByLabelText('Hora'))
-    expect(screen.getByText('Sin hora, queda para todo el día.')).toBeInTheDocument()
+    expect(screen.getByText(/todo el día/)).toBeInTheDocument()
+  })
+})
+
+describe('one line that fills the pills', () => {
+  const materias = [
+    { id: 'am1', name: 'Análisis Matemático I', missingRequirements: [] },
+    { id: 'fis', name: 'Física I', missingRequirements: [] },
+  ] as unknown as SubjectView[]
+
+  it('reads the type, the subject, the day and the hour out of the sentence', async () => {
+    const { user, onSubmit } = mount({ subjects: materias })
+    await user.type(
+      screen.getByLabelText('¿Qué es?'),
+      'Parcial de física el 23/10/2027 a las 18:30',
+    )
+    expect(screen.getByLabelText('Tipo')).toHaveValue('midterm')
+    expect(screen.getByLabelText('Materia')).toHaveValue('fis')
+    expect(screen.getByLabelText('Fecha')).toHaveValue('23/10/2027')
+    expect(screen.getByLabelText('Hora')).toHaveValue('18:30')
+
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Parcial de física',
+        kind: 'midterm',
+        curriculumSubjectId: 'fis',
+      }),
+    )
+  })
+
+  it('never changes a pill the student already chose', async () => {
+    const { user } = mount({ subjects: materias })
+    await user.selectOptions(screen.getByLabelText('Materia'), 'am1')
+    await user.type(screen.getByLabelText('¿Qué es?'), 'Parcial de física')
+    expect(screen.getByLabelText('Materia')).toHaveValue('am1')
+    expect(screen.getByLabelText('Tipo')).toHaveValue('midterm')
   })
 })
 

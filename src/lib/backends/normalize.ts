@@ -37,21 +37,43 @@ export function completedAtFor(status: StoredSubjectStatus, now: Date): string |
 }
 
 /**
+ * What a change says about the cursada itself: when it was, and its aplazos.
+ *
+ * An absent key keeps what is stored. Taking the subject again starts from
+ * nothing: the old year and the old aplazos belong to the cursada that was lost.
+ */
+export function cursadaChange(
+  input: SetSubjectStatusInput,
+): Pick<SetSubjectStatusInput, 'startedAt' | 'failedFinals'> {
+  if (input.status === 'in_progress') {
+    return { startedAt: input.startedAt ?? null, failedFinals: input.failedFinals ?? 0 }
+  }
+  return {
+    ...(input.startedAt === undefined ? {} : { startedAt: input.startedAt }),
+    ...(input.failedFinals === undefined ? {} : { failedFinals: input.failedFinals }),
+  }
+}
+
+/**
  * The next stored row for a subject.
  *
  * `grade: undefined` keeps the grade already there; `grade: null` clears it.
- * Notes and `startedAt` are never touched by a status change.
+ * Notes are never touched by a status change; see `cursadaChange` for the rest.
  */
 export function nextSubjectState(
   previous: UserSubjectState | undefined,
   input: SetSubjectStatusInput & { status: StoredSubjectStatus },
   now: Date,
 ): UserSubjectState {
+  const { startedAt = previous?.startedAt ?? null, failedFinals = previous?.failedFinals } =
+    cursadaChange(input)
   return {
     curriculumSubjectId: input.curriculumSubjectId,
     status: input.status,
     grade: input.grade === undefined ? (previous?.grade ?? null) : input.grade,
-    startedAt: previous?.startedAt ?? null,
+    startedAt,
+    // Written only once there is one, so untouched files stay as they were.
+    ...(failedFinals ? { failedFinals } : {}),
     completedAt: completedAtFor(input.status, now),
     notes: previous?.notes ?? null,
   }

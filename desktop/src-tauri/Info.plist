@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>es</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Campus guarda tu carrera y tus apuntes en la carpeta que elijas.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Campus abre la carpeta que elijas para guardar tu carrera y tus apuntes.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Campus abre la carpeta que elijas para guardar tu carrera y tus apuntes.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Campus usa el micrófono solo mientras dictás, para pasar tu voz a texto.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Campus reconoce tu voz en esta Mac para escribir lo que dictás.</string>
+</dict>
+</plist>

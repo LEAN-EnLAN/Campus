@@ -1,10 +1,10 @@
 import type { Oklch } from './palette'
 
 /**
- * WCAG contrast, computed from OKLCH tokens.
+ * WCAG contrast, computed from OKLCH.
  *
- * The palette is written in OKLCH, so "is this readable?" cannot be answered by
- * squinting at a hex. This converts a token to sRGB, takes its relative
+ * Calendar colours are computed in OKLCH, so "is this readable?" cannot be answered
+ * by squinting at a hex. This converts one to sRGB, takes its relative
  * luminance and returns the WCAG 2.x ratio — which is what the thresholds in
  * 1.4.3 (text, 4.5:1) and 1.4.11 (non-text, 3:1) are defined in.
  */
@@ -44,11 +44,4 @@ export function contrastRatio(a: Oklch, b: Oklch): number {
   const lb = luminance(b)
   const [hi, lo] = la >= lb ? [la, lb] : [lb, la]
   return (hi + 0.05) / (lo + 0.05)
-}
-
-/** Parse `oklch(42% 0.07 202)` — the only form the stylesheet uses. */
-export function parseOklch(css: string): Oklch | null {
-  const match = /oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)/.exec(css)
-  if (!match) return null
-  return { l: Number(match[1]), c: Number(match[2]), h: Number(match[3]) }
 }

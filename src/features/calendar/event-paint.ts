@@ -65,14 +65,14 @@ const SHADE: Record<
   Record<EventEmphasis, { l: number; c: number; ink: number }>
 > = {
   light: {
-    strong: { l: 53, c: 0.085, ink: 99 },
-    medium: { l: 80, c: 0.055, ink: 35 },
-    quiet: { l: 92, c: 0.028, ink: 40 },
+    strong: { l: 50, c: 0.085, ink: 99 },
+    medium: { l: 92, c: 0.03, ink: 33 },
+    quiet: { l: 96, c: 0.01, ink: 38 },
   },
   dark: {
-    strong: { l: 50, c: 0.085, ink: 97 },
-    medium: { l: 38, c: 0.055, ink: 88 },
-    quiet: { l: 26, c: 0.03, ink: 80 },
+    strong: { l: 80, c: 0.085, ink: 20 },
+    medium: { l: 34, c: 0.045, ink: 91 },
+    quiet: { l: 27, c: 0.015, ink: 82 },
   },
 }
 
@@ -118,6 +118,19 @@ export function eventPaint(
     inkC,
     bg: toCss({ l: shade.l, c, h: hue }),
     ink: toCss({ l: shade.ink, c: inkC, h: hue }),
-    line: toCss({ l: theme === 'light' ? shade.l - 12 : shade.l + 14, c, h: hue }),
+    // The mark carries the hue at full strength whatever the fill does; on the
+    // darkest fill it turns light instead of disappearing.
+    line: toCss({
+      l:
+        emphasisOf(kind) === 'strong'
+          ? theme === 'light'
+            ? 88
+            : 45
+          : theme === 'light'
+            ? 58
+            : 74,
+      c: HARMONY.maxChroma,
+      h: hue,
+    }),
   }
 }

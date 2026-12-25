@@ -127,7 +127,7 @@ export function DeadlineRow({
                   <Link
                     to="/courses/$courseId"
                     params={{ courseId: subjectId }}
-                    className="hover:text-ink truncate underline-offset-4 hover:underline"
+                    className="tap hover:text-ink truncate underline-offset-4 hover:underline"
                   >
                     {subjectName}
                   </Link>

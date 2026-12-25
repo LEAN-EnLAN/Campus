@@ -31,7 +31,16 @@ const opt = (name, fallback) => {
   return i >= 0 ? argv[i + 1] : fallback
 }
 const RUST_BIN = resolve(
-  opt('--rust', join(REPO, 'desktop', 'target', 'debug', 'campus-serve.exe')),
+  opt(
+    '--rust',
+    join(
+      REPO,
+      'desktop',
+      'target',
+      'debug',
+      process.platform === 'win32' ? 'campus-serve.exe' : 'campus-serve',
+    ),
+  ),
 )
 const REPORT = opt('--report', null)
 
@@ -142,8 +151,20 @@ const H = { 'x-campus-capability': TOKEN, 'content-type': 'application/json' }
 const op = (body) => ['POST', (c) => `/__campus/vault/${c.id}/op`, H, body]
 const STEPS = [
   ['preflight', 'OPTIONS', '/__campus/vault/open', { origin: 'ORIGIN' }, null],
-  ['foreign origin', 'POST', '/__campus/vault/open', { ...H, origin: 'https://evil.example' }, {}],
-  ['listed origin echoes', 'POST', '/__campus/vault/exists', { ...H, origin: 'ORIGIN' }, { path: 'x' }],
+  [
+    'foreign origin',
+    'POST',
+    '/__campus/vault/open',
+    { ...H, origin: 'https://evil.example' },
+    {},
+  ],
+  [
+    'listed origin echoes',
+    'POST',
+    '/__campus/vault/exists',
+    { ...H, origin: 'ORIGIN' },
+    { path: 'x' },
+  ],
   ['no capability', 'POST', '/__campus/vault/open', { origin: 'ORIGIN' }, { path: 'x' }],
   ['wrong capability', 'POST', '/__campus/vault/open', { 'x-campus-capability': 'nope' }, {}],
   ['GET refused', 'GET', '/__campus/vault/open', H, null],
@@ -152,16 +173,64 @@ const STEPS = [
   ['open: path required', 'POST', '/__campus/vault/open', H, {}],
   ['open: relative', 'POST', '/__campus/vault/open', H, { path: 'Campus' }],
   ['open: outside', 'POST', '/__campus/vault/open', H, (c) => ({ path: c.outside })],
-  ['open: outside missing', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.outside, 'nope') })],
-  ['open: dot-dot out', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.home, '..', 'outside') })],
+  [
+    'open: outside missing',
+    'POST',
+    '/__campus/vault/open',
+    H,
+    (c) => ({ path: join(c.outside, 'nope') }),
+  ],
+  [
+    'open: dot-dot out',
+    'POST',
+    '/__campus/vault/open',
+    H,
+    (c) => ({ path: join(c.home, '..', 'outside') }),
+  ],
   ['open: missing', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.home, 'nope') })],
-  ['open: file', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.home, 'notes.txt') })],
-  ['open: link out', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.home, 'out-link') })],
-  ['open: create bad type', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.home, 'N'), create: 'yes' })],
-  ['open: create two levels', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.home, 'a', 'b'), create: true })],
-  ['open: create one level', 'POST', '/__campus/vault/open', H, (c) => ({ path: join(c.home, 'Nuevo'), create: true })],
+  [
+    'open: file',
+    'POST',
+    '/__campus/vault/open',
+    H,
+    (c) => ({ path: join(c.home, 'notes.txt') }),
+  ],
+  [
+    'open: link out',
+    'POST',
+    '/__campus/vault/open',
+    H,
+    (c) => ({ path: join(c.home, 'out-link') }),
+  ],
+  [
+    'open: create bad type',
+    'POST',
+    '/__campus/vault/open',
+    H,
+    (c) => ({ path: join(c.home, 'N'), create: 'yes' }),
+  ],
+  [
+    'open: create two levels',
+    'POST',
+    '/__campus/vault/open',
+    H,
+    (c) => ({ path: join(c.home, 'a', 'b'), create: true }),
+  ],
+  [
+    'open: create one level',
+    'POST',
+    '/__campus/vault/open',
+    H,
+    (c) => ({ path: join(c.home, 'Nuevo'), create: true }),
+  ],
   ['exists: vault', 'POST', '/__campus/vault/exists', H, (c) => ({ path: c.vault })],
-  ['exists: missing', 'POST', '/__campus/vault/exists', H, (c) => ({ path: join(c.home, 'nope') })],
+  [
+    'exists: missing',
+    'POST',
+    '/__campus/vault/exists',
+    H,
+    (c) => ({ path: join(c.home, 'nope') }),
+  ],
   ['exists: outside', 'POST', '/__campus/vault/exists', H, (c) => ({ path: c.outside })],
   ['exists: non-string', 'POST', '/__campus/vault/exists', H, { path: 3 }],
   ['dirs: default root', 'POST', '/__campus/vault/dirs', H, {}],
@@ -178,11 +247,21 @@ const STEPS = [
   ['listDir missing', ...op({ op: 'listDir', path: 'nope' })],
   ['listDir file', ...op({ op: 'listDir', path: 'b.md' })],
   ['readNote', ...op({ op: 'readNote', path: 'Materias/Análisis I/clase 1.md' })],
-  ['readNote academic', ...op({ op: 'readNote', path: '.campus/academic/items.json' }), 'mtime'],
-  ['readNote missing (fresh vault)', ...op({ op: 'readNote', path: '.campus/academic/context.json' })],
+  [
+    'readNote academic',
+    ...op({ op: 'readNote', path: '.campus/academic/items.json' }),
+    'mtime',
+  ],
+  [
+    'readNote missing (fresh vault)',
+    ...op({ op: 'readNote', path: '.campus/academic/context.json' }),
+  ],
   ['readNote dir', ...op({ op: 'readNote', path: 'Materias' })],
   ['readNote traversal', ...op({ op: 'readNote', path: '../../outside/secret.txt' })],
-  ['readNote backslash traversal', ...op({ op: 'readNote', path: '..\\..\\outside\\secret.txt' })],
+  [
+    'readNote backslash traversal',
+    ...op({ op: 'readNote', path: '..\\..\\outside\\secret.txt' }),
+  ],
   ['readNote absolute', ...op({ op: 'readNote', path: 'C:\\Windows\\win.ini' })],
   ['readNote reserved', ...op({ op: 'readNote', path: 'CON.md' })],
   ['readNote forbidden char', ...op({ op: 'readNote', path: 'a?b.md' })],
@@ -191,15 +270,49 @@ const STEPS = [
   ['readNote too long', ...op({ op: 'readNote', path: 'a'.repeat(201) })],
   ['readNote empty', ...op({ op: 'readNote', path: '' })],
   ['readNote through junction', ...op({ op: 'readNote', path: 'escape/secret.txt' })],
-  ['writeNote: contents type', ...op({ op: 'writeNote', path: 'n.md', contents: 1, expectedMtimeMs: null })],
+  [
+    'writeNote: contents type',
+    ...op({ op: 'writeNote', path: 'n.md', contents: 1, expectedMtimeMs: null }),
+  ],
   ['writeNote: mtime missing', ...op({ op: 'writeNote', path: 'n.md', contents: 'x' })],
-  ['writeNote: mtime string', ...op({ op: 'writeNote', path: 'n.md', contents: 'x', expectedMtimeMs: '1' })],
-  ['writeNote: new', ...op({ op: 'writeNote', path: 'Nueva/nota.md', contents: '# Nueva', expectedMtimeMs: null })],
-  ['writeNote: already exists', ...op({ op: 'writeNote', path: 'b.md', contents: 'x', expectedMtimeMs: null })],
-  ['writeNote: stale', ...op({ op: 'writeNote', path: 'b.md', contents: 'x', expectedMtimeMs: 1 })],
-  ['writeNote: missing', ...op({ op: 'writeNote', path: 'gone.md', contents: 'x', expectedMtimeMs: 1 })],
-  ['writeNote: with loaded mtime', ...op((c) => ({ op: 'writeNote', path: '.campus/academic/items.json', contents: '{"schemaVersion":1,"items":[]}\n', expectedMtimeMs: c.mtime }))],
-  ['writeNote: through junction', ...op({ op: 'writeNote', path: 'escape/x.md', contents: 'x', expectedMtimeMs: null })],
+  [
+    'writeNote: mtime string',
+    ...op({ op: 'writeNote', path: 'n.md', contents: 'x', expectedMtimeMs: '1' }),
+  ],
+  [
+    'writeNote: new',
+    ...op({
+      op: 'writeNote',
+      path: 'Nueva/nota.md',
+      contents: '# Nueva',
+      expectedMtimeMs: null,
+    }),
+  ],
+  [
+    'writeNote: already exists',
+    ...op({ op: 'writeNote', path: 'b.md', contents: 'x', expectedMtimeMs: null }),
+  ],
+  [
+    'writeNote: stale',
+    ...op({ op: 'writeNote', path: 'b.md', contents: 'x', expectedMtimeMs: 1 }),
+  ],
+  [
+    'writeNote: missing',
+    ...op({ op: 'writeNote', path: 'gone.md', contents: 'x', expectedMtimeMs: 1 }),
+  ],
+  [
+    'writeNote: with loaded mtime',
+    ...op((c) => ({
+      op: 'writeNote',
+      path: '.campus/academic/items.json',
+      contents: '{"schemaVersion":1,"items":[]}\n',
+      expectedMtimeMs: c.mtime,
+    })),
+  ],
+  [
+    'writeNote: through junction',
+    ...op({ op: 'writeNote', path: 'escape/x.md', contents: 'x', expectedMtimeMs: null }),
+  ],
   ['readNote: written', ...op({ op: 'readNote', path: 'Nueva/nota.md' })],
   ['mkdir', ...op({ op: 'mkdir', path: 'Carpeta/Sub' })],
   ['mkdir through junction', ...op({ op: 'mkdir', path: 'escape/sub' })],
@@ -227,7 +340,8 @@ async function run(port, ctx) {
       Object.entries(headersRaw).map(([k, v]) => [k, v === 'ORIGIN' ? origin : v]),
     )
     const body0 = typeof bodyRaw === 'function' ? bodyRaw(ctx) : bodyRaw
-    const body = body0 === null ? undefined : typeof body0 === 'string' ? body0 : JSON.stringify(body0)
+    const body =
+      body0 === null ? undefined : typeof body0 === 'string' ? body0 : JSON.stringify(body0)
     const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers, body })
     const text = await res.text()
     let json = null
@@ -242,9 +356,15 @@ async function run(port, ctx) {
       label,
       status: res.status,
       headers: Object.fromEntries(
-        ['content-type', 'access-control-allow-origin', 'access-control-allow-methods',
-          'access-control-allow-headers', 'access-control-max-age', 'cache-control', 'vary']
-          .map((h) => [h, res.headers.get(h)?.replace(String(port), '<PORT>') ?? null]),
+        [
+          'content-type',
+          'access-control-allow-origin',
+          'access-control-allow-methods',
+          'access-control-allow-headers',
+          'access-control-max-age',
+          'cache-control',
+          'vary',
+        ].map((h) => [h, res.headers.get(h)?.replace(String(port), '<PORT>') ?? null]),
       ),
       json,
     })
@@ -259,13 +379,22 @@ function normalise(value, ctx) {
       let s = v
       for (const r of roots) s = s.split(r).join('<BASE>')
       if (key === 'id') return '<ID>'
-      if (key === 'trashedTo') return s.replace(/^\.campus\/trash\/[0-9a-z]+-[0-9a-z]{4}-/, '.campus/trash/<STAMP>-')
-      if (key === 'name' && /^[0-9a-z]+-[0-9a-z]{4}-/.test(s)) return s.replace(/^[0-9a-z]+-[0-9a-z]{4}-/, '<STAMP>-')
+      if (key === 'trashedTo')
+        return s.replace(/^\.campus\/trash\/[0-9a-z]+-[0-9a-z]{4}-/, '.campus/trash/<STAMP>-')
+      if (key === 'name' && /^[0-9a-z]+-[0-9a-z]{4}-/.test(s))
+        return s.replace(/^[0-9a-z]+-[0-9a-z]{4}-/, '<STAMP>-')
       return s
     }
     if (typeof v === 'number' && key === 'mtimeMs') return '<MTIME>'
     if (Array.isArray(v)) return v.map((x) => walk(x, key))
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]))
+    if (v && typeof v === 'object')
+      return Object.fromEntries(
+        Object.entries(v).map(([k, x]) => [
+          k,
+          // A directory's size is the file system's business (0 on NTFS, 96 on APFS).
+          k === 'size' && v.kind === 'dir' ? '<DIR>' : walk(x, k),
+        ]),
+      )
     return v
   }
   return walk(value, null)

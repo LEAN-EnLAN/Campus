@@ -7,7 +7,6 @@ import { AcademicYearDisclosure } from '@/components/academic-year-disclosure'
 import { PageHeader, SectionHeading } from '@/components/page-header'
 import { StatusControl } from '@/components/status-control'
 import { Button } from '@/components/ui/button'
-import { Illustration } from '@/components/ui/illustration'
 import { listOrderConflicts, orderConflictMessage } from '@/domain/consistency'
 import { approveYear, revertChanges, type StatusChange } from '@/domain/progress-entry'
 import type { SubjectView } from '@/domain/types'
@@ -48,7 +47,7 @@ export function ProgressEntryScreen() {
 
   if (plan.isLoading) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="blue-screen flex flex-col gap-3">
         <PageHeader title="Contanos hasta dónde llegaste" />
         <LoadingRows rows={8} />
       </div>
@@ -56,7 +55,7 @@ export function ProgressEntryScreen() {
   }
   if (plan.error) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="blue-screen flex flex-col gap-3">
         <PageHeader title="Contanos hasta dónde llegaste" />
         <ErrorState error={plan.error} illustration="gentle-error" />
       </div>
@@ -64,12 +63,11 @@ export function ProgressEntryScreen() {
   }
   if (!plan.hasContext) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="blue-screen flex flex-col gap-3">
         <PageHeader title="Contanos hasta dónde llegaste" />
         <EmptyState
           illustration="plan-unselected"
           title="Todavía no elegiste tu carrera"
-          description="Elegí universidad, facultad, carrera y plan para cargar tu avance."
           action={
             <Link
               to="/onboarding"
@@ -84,16 +82,11 @@ export function ProgressEntryScreen() {
   }
   if (plan.views.length === 0) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="blue-screen flex flex-col gap-3">
         <PageHeader title="Contanos hasta dónde llegaste" />
         <EmptyState
           illustration="plan-empty"
           title="Todavía no hay materias para marcar"
-          description={
-            plan.isUnmapped
-              ? 'Primero cargá tus materias a mano en tu plan, y después volvé a marcar en qué estás.'
-              : 'Cuando tengamos las materias de tu plan, las vas a poder marcar acá.'
-          }
           action={
             <Link
               to="/plan"
@@ -139,14 +132,12 @@ export function ProgressEntryScreen() {
   const conflicts = listOrderConflicts(plan.views).filter((c) => !isDismissed(c.key))
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="blue-screen flex flex-col gap-3">
       {/* The last onboarding step: its spot sits beside the title, not above the years. */}
-      <div className="flex items-start gap-4">
+      <div>
         <PageHeader
           className="min-w-0 flex-1"
-          eyebrow={plan.isUnmapped ? plan.context?.unmappedLabel : plan.programName}
           title="Contanos hasta dónde llegaste"
-          description="Marcá lo que ya tenés. Después lo podés cambiar materia por materia."
           actions={
             <Button
               variant="secondary"
@@ -157,25 +148,11 @@ export function ProgressEntryScreen() {
             </Button>
           }
         />
-        <Illustration
-          name="onboarding-progress"
-          decorative
-          eager
-          size="xs"
-          className="w-24 shrink-0 sm:w-28"
-        />
       </div>
 
       {plan.isUnmapped ? (
-        <p className="border-rule bg-paper-elevated text-ink-muted rounded-lg border border-dashed px-4 py-3 text-sm">
-          {manualSubjectsBanner}
-        </p>
+        <p className="pane text-ink-muted px-4 py-3 text-sm">{manualSubjectsBanner}</p>
       ) : null}
-
-      <p className="text-ink-muted -mt-4 text-xs">
-        <strong className="text-ink font-medium">Regularizada</strong> es cursada aprobada, con
-        el final todavía por rendir.
-      </p>
 
       {plan.byYear.map((group) => {
         const approvable = approveYear(plan.views, group.yearLevel).length
@@ -299,10 +276,6 @@ export function ProgressEntryScreen() {
             <p className="text-ink text-sm">
               {conflicts.length} {conflicts.length === 1 ? 'materia' : 'materias'} con
               correlativas pendientes
-            </p>
-            <p className="text-ink-muted text-sm">
-              Las dejamos como las marcaste y cuentan en tu avance. Si alguna es una
-              equivalencia o una excepción, ignorá el aviso.
             </p>
             <ul className="flex flex-col gap-2">
               {conflicts.map((conflict) => {

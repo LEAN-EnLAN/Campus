@@ -6,6 +6,7 @@ import type {
   Institution,
   PrerequisiteEdge,
   PrerequisiteKind,
+  RequiredLevel,
   Program,
   Term,
 } from '@/domain/types'
@@ -63,7 +64,7 @@ interface RawSubject {
   credits: number | null
   elective: boolean
   displayOrder: number
-  prerequisites: { subjectId: string; kind: string }[]
+  prerequisites: { subjectId: string; kind: string; requires?: string }[]
 }
 
 export interface RawCurriculum {
@@ -194,6 +195,7 @@ export function toPrerequisiteEdges(raw: RawCurriculum): PrerequisiteEdge[] {
         curriculumSubjectId: subject.id,
         requiredCurriculumSubjectId: p.subjectId,
         kind: p.kind as PrerequisiteKind,
+        ...(p.requires ? { requires: p.requires as RequiredLevel } : {}),
       })
     }
   }

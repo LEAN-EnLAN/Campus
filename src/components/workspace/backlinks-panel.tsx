@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 
 import { useKnowledge } from '@/lib/knowledge/provider'
@@ -25,36 +26,23 @@ export function BacklinksPanel({
   const backlinks = index.backlinks(path)
 
   return (
-    <div className="border-rule border-t">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="text-ink-muted hover:text-ink md:pl-rule-inset flex w-full items-center gap-2 px-4 py-1.5 text-xs"
-      >
-        <span aria-hidden>{open ? '▾' : '▸'}</span>
-        <span>
-          Menciones <span className="text-ink-faint">({backlinks.length})</span>
-        </span>
+    <div className="note-mentions">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <ChevronRight aria-hidden="true" />
+        <span>Menciones ({backlinks.length})</span>
       </button>
       {open && (
-        <ul className="md:pl-rule-inset max-h-40 overflow-y-auto px-4 pb-2">
+        <ul>
           {backlinks.length === 0 && (
-            <li className="text-ink-faint py-1 text-xs">
-              Ninguna otra nota enlaza a esta todavía.
+            <li>
+              <p>Ninguna otra nota enlaza a esta todavía.</p>
             </li>
           )}
           {backlinks.map((b) => (
             <li key={`${b.sourcePath}`}>
-              <button
-                type="button"
-                onClick={() => onOpen(b.sourcePath)}
-                className="hover:bg-paper-sunken w-full rounded-md px-2 py-1 text-left"
-              >
-                <span className="text-ink block truncate text-xs font-medium">
-                  {b.sourceTitle}
-                </span>
-                <span className="text-ink-muted block truncate text-xs">{b.snippet}</span>
+              <button type="button" onClick={() => onOpen(b.sourcePath)}>
+                <strong>{b.sourceTitle}</strong>
+                <small>{b.snippet}</small>
               </button>
             </li>
           ))}

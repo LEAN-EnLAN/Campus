@@ -59,6 +59,7 @@ export function resolveRuntimeCapabilities(
   return {
     // The one place the build flag is read; everything else is told.
     vaultAvailable: isVaultAvailable(env),
+    cloudAvailable: supabaseConfigured,
 
     store: browserDeviceStore(),
 
@@ -95,6 +96,7 @@ export function resolveRuntimeCapabilities(
         backend: new LocalBackend(access, await catalog()),
         // The SAME instance the backend uses: one session, one capability.
         access,
+        vaultId: session.id,
       }
     },
 

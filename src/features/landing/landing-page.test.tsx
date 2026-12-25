@@ -21,16 +21,11 @@ describe('LandingPage', () => {
 
   it('uses only Campus illustrations, each described, never a photo or render', () => {
     const { container } = render(<LandingPage />)
-    const images = Array.from(container.querySelectorAll('img'))
-    expect(images.length).toBeGreaterThan(0)
-    for (const img of images) {
-      expect(img.getAttribute('src')).toMatch(/^\/campus-blue-assets\/[a-z-]+\.webp$/)
-      expect(img.getAttribute('srcset')).toContain('@2x.webp 2x')
-      expect(img.getAttribute('alt')?.length).toBeGreaterThan(8)
-      expect(img).toHaveAttribute('width')
-      expect(img).toHaveAttribute('height')
-      expect(img).toHaveAttribute('loading', 'lazy')
-    }
+    expect(container.querySelectorAll('img')).toHaveLength(0)
+    const drawings = screen.getAllByRole('img').filter((el) => el.matches('.art-tile'))
+    expect(drawings.length).toBeGreaterThan(0)
+    for (const drawing of drawings)
+      expect(drawing.getAttribute('aria-label')?.length).toBeGreaterThan(8)
   })
 
   it('shows the four statuses as the deck does', () => {

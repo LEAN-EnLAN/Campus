@@ -13,7 +13,8 @@ export interface SegmentedOption<T extends string> {
  * A small set of mutually exclusive choices shown side by side (Claro / Oscuro /
  * Sistema). Toggle buttons with `aria-pressed` inside a named group: every
  * option is reachable with Tab and announced as "pressed" or not, which reads
- * better than a radio group for two to four short words.
+ * better than a radio group for two to four short words. The thumb slides from one
+ * to the next (`.seg` in `styles/controls.css`).
  */
 export function SegmentedControl<T extends string>({
   label,
@@ -30,14 +31,7 @@ export function SegmentedControl<T extends string>({
   className?: string
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn(
-        'bg-paper-sunken border-rule-soft inline-flex w-full gap-1 rounded-xl border p-1',
-        className,
-      )}
-    >
+    <div role="group" aria-label={label} className={cn('seg', className)}>
       {options.map((option) => {
         const selected = option.value === value
         return (
@@ -46,15 +40,6 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
-            className={cn(
-              'inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium',
-              'ease-out-expo transition-[background-color,color,box-shadow] duration-150',
-              'focus-visible:outline-focus focus-visible:outline-2 focus-visible:outline-offset-2',
-              '[&_svg]:size-4 [&_svg]:shrink-0',
-              selected
-                ? 'bg-paper-elevated text-ink shadow-raised'
-                : 'text-ink-muted hover:text-ink',
-            )}
           >
             {option.icon ? <span aria-hidden="true">{option.icon}</span> : null}
             {option.label}

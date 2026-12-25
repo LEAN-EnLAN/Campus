@@ -1,19 +1,33 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ExternalLink, FileText, Link2, Plus, Search, Trash2 } from 'lucide-react'
+import { ExternalLink, FileText, Link2, Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
 import { PageHeader, SectionHeading } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
+import { SearchField } from '@/components/ui/field'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useAcademicPlan } from '@/features/academic/queries'
 import { AddResourceDialog } from '@/features/courses/add-resource-dialog'
 import { MaterialFileLink } from '@/features/courses/material-file-link'
 import { useCanUploadMaterialFiles } from '@/features/courses/use-material-files'
 import { useCreateResource, useDeleteResource, useResources } from '@/features/items/queries'
+import type { Resource } from '@/domain/types'
 
 export const Route = createFileRoute('/_app/library')({
   component: LibraryScreen,
 })
+
+type Kind = 'all' | Resource['kind']
+
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'all', label: 'Todo' },
+  { value: 'link', label: 'Links' },
+  { value: 'note', label: 'Notas' },
+  { value: 'file', label: 'Archivos' },
+]
+
+const ICONS = { link: Link2, note: FileText, file: Paperclip }
 
 /**
  * CAP-RESOURCE-001 — links, notes and (where the backend keeps files) uploads.
@@ -30,10 +44,12 @@ function LibraryScreen() {
   // Kept between openings: consecutive material usually goes to the same subject.
   const [subjectId, setSubjectId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [filterKind, setFilterKind] = useState<'all' | 'link' | 'note'>('all')
+  const [filterKind, setFilterKind] = useState<Kind>('all')
   const [filterSubject, setFilterSubject] = useState('all')
 
   const resources = resourcesQuery.data ?? []
+  // Nothing saved: one sentence and one button, not filters over an empty list.
+  const empty = !resourcesQuery.isLoading && !resourcesQuery.error && resources.length === 0
   const filtered = useMemo(
     () =>
       resources.filter(
@@ -68,38 +84,18 @@ function LibraryScreen() {
   }
 
   return (
-    <div className="blue-screen blue-secondary">
+    <div className="blue-screen">
       <PageHeader
         title="Material"
-        description="Tus links y notas, organizados por materia."
         actions={
-          <Button variant="primary" onClick={openDialog}>
-            <Plus aria-hidden="true" className="size-4" />
-            Agregar material
-          </Button>
+          empty ? undefined : (
+            <Button variant="primary" onClick={openDialog}>
+              <Plus aria-hidden="true" className="size-4" />
+              Agregar material
+            </Button>
+          )
         }
       />
-      <div className="blue-secondary-summary" aria-label="Resumen de material">
-        <div>
-          <span>Guardados</span>
-          <strong>{resources.length}</strong>
-        </div>
-        <div>
-          <span>Links</span>
-          <strong>{resources.filter((resource) => resource.kind === 'link').length}</strong>
-        </div>
-        <div>
-          <span>Notas</span>
-          <strong>{resources.filter((resource) => resource.kind === 'note').length}</strong>
-        </div>
-        {canUploadFiles || resources.some((resource) => resource.kind === 'file') ? (
-          <div>
-            <span>Archivos</span>
-            <strong>{resources.filter((resource) => resource.kind === 'file').length}</strong>
-          </div>
-        ) : null}
-      </div>
-
       <AddResourceDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
@@ -112,42 +108,30 @@ function LibraryScreen() {
         subjectChoice={{ subjects: plan.views, value: subjectId, onChange: setSubjectId }}
       />
 
-      <section className="blue-secondary-panel" aria-label="Material guardado">
-        <div className="blue-secondary-panel-title">
-          <h2>
-            Biblioteca <span className="blue-count">{resources.length}</span>
-          </h2>
-          <span>Links y notas</span>
-        </div>
-        <div className="blue-secondary-toolbar">
-          <label className="blue-secondary-search">
-            <Search aria-hidden="true" className="size-4" />
-            <span className="sr-only">Buscar material</span>
-            <input
-              type="search"
+      <section className="grid min-w-0 gap-5" aria-label="Material guardado">
+        {resources.length > 0 ? (
+          <div className="flex flex-wrap items-stretch gap-3">
+            <SearchField
+              label="Buscar material"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Buscar material…"
             />
-          </label>
-          <label className="blue-secondary-filter">
-            <span>Tipo</span>
-            <select
+            <SegmentedControl
+              label="Tipo"
+              options={KINDS.filter(
+                ({ value }) => value !== 'file' || resources.some((r) => r.kind === 'file'),
+              )}
               value={filterKind}
-              onChange={(event) => setFilterKind(event.target.value as 'all' | 'link' | 'note')}
-            >
-              <option value="all">Todos</option>
-              <option value="link">Links</option>
-              <option value="note">Notas</option>
-            </select>
-          </label>
-          <label className="blue-secondary-filter">
-            <span>Materia</span>
+              onChange={setFilterKind}
+            />
             <select
+              aria-label="Materia"
+              className="sm:w-52"
               value={filterSubject}
               onChange={(event) => setFilterSubject(event.target.value)}
             >
-              <option value="all">Todas</option>
+              <option value="all">Todas las materias</option>
               <option value="">Sin materia</option>
               {plan.views.map((subject) => (
                 <option key={subject.id} value={subject.id}>
@@ -155,8 +139,8 @@ function LibraryScreen() {
                 </option>
               ))}
             </select>
-          </label>
-        </div>
+          </div>
+        ) : null}
 
         {deleteResource.error ? (
           <p role="alert" aria-live="polite" className="text-danger text-sm font-medium">
@@ -173,23 +157,20 @@ function LibraryScreen() {
 
         {resourcesQuery.isLoading ? (
           <LoadingRows rows={4} />
-        ) : resources.length === 0 ? (
+        ) : empty ? (
           <EmptyState
             illustration="material-empty"
             title="Todavía no guardaste nada"
-            description="Guardá el link al drive de la cátedra o esa nota que siempre buscás antes del parcial."
             action={
               <Button variant="primary" onClick={openDialog}>
                 Agregar material
               </Button>
             }
           />
-        ) : filtered.length === 0 ? (
+        ) : resourcesQuery.error ? null : filtered.length === 0 ? (
           <EmptyState
             illustration="search-empty"
             title="No hay resultados"
-            description="Probá otra búsqueda o cambiá los filtros."
-            quiet
             action={
               <Button
                 onClick={() => {
@@ -204,16 +185,13 @@ function LibraryScreen() {
           />
         ) : (
           grouped.map((group) => (
-            <section
-              key={group.id || 'none'}
-              className="blue-secondary-group flex flex-col gap-1"
-            >
+            <section key={group.id || 'none'} className="flex min-w-0 flex-col gap-2">
               <SectionHeading aside={`${group.list.length}`}>
                 {group.id ? (
                   <Link
                     to="/courses/$courseId"
                     params={{ courseId: group.id }}
-                    className="underline-offset-4 hover:underline"
+                    className="tap underline-offset-4 hover:underline"
                   >
                     {group.name}
                   </Link>
@@ -222,19 +200,13 @@ function LibraryScreen() {
                 )}
               </SectionHeading>
 
-              <ul className="blue-secondary-resource-list">
+              <ul className="pane pane-rows [--rows-inset:2.75rem]">
                 {group.list.map((resource) => (
                   <li
                     key={resource.id}
-                    className="blue-secondary-resource border-rule-soft flex items-start gap-3 border-b py-3"
+                    className="group hover:bg-fill focus-within:bg-fill flex min-h-12 min-w-0 items-center gap-3 rounded-(--row-radius) py-1.5 pr-1.5 pl-3.5 transition-colors"
                   >
-                    <span className="blue-secondary-resource-icon">
-                      {resource.kind === 'link' ? (
-                        <Link2 aria-hidden="true" />
-                      ) : (
-                        <FileText aria-hidden="true" />
-                      )}
-                    </span>
+                    <KindIcon kind={resource.kind} />
                     <span className="min-w-0 flex-1">
                       {resource.kind === 'file' ? (
                         <MaterialFileLink resource={resource} />
@@ -243,7 +215,7 @@ function LibraryScreen() {
                           href={resource.url}
                           target="_blank"
                           rel="noreferrer noopener"
-                          className="text-ink flex items-center gap-1.5 text-sm underline-offset-4 hover:underline"
+                          className="tap text-ink flex items-center gap-1.5 text-sm underline-offset-4 hover:underline"
                         >
                           <span className="truncate">{resource.title}</span>
                           <ExternalLink
@@ -265,7 +237,8 @@ function LibraryScreen() {
 
                     <Button
                       variant="ghost"
-                      size="icon-touch"
+                      size="icon"
+                      className="reveal"
                       aria-label={`Borrar ${resource.title}`}
                       disabled={deleteResource.isPending}
                       onClick={() => deleteResource.mutate(resource.id)}
@@ -281,4 +254,9 @@ function LibraryScreen() {
       </section>
     </div>
   )
+}
+
+function KindIcon({ kind }: { kind: Resource['kind'] }) {
+  const Icon = ICONS[kind]
+  return <Icon aria-hidden="true" className="text-accent-ink size-4 shrink-0" />
 }

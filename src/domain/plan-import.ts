@@ -35,7 +35,12 @@ export type ParseImportResult =
 
 /** Lowercase, no accents, collapsed whitespace — for comparing what people type. */
 export function foldText(text: string): string {
-  return text.normalize('NFD').replace(/[\u0300-\u036F]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036F]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 // --- Values -----------------------------------------------------------------

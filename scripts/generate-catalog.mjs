@@ -58,6 +58,21 @@ function readPrerequisiteProvenance(plan, file) {
   return { known: declared.known, note: declared.known ? null : declared.note }
 }
 
+/**
+ * The level a correlativa asks for. DECLARED by the research, never defaulted: the
+ * column a plan prints it in ("Cursadas" / "Aprobadas") is the whole rule, and
+ * guessing it told students they could take subjects the ordenanza forbids.
+ */
+function readRequiredLevel(prerequisite, subjectName, file) {
+  if (prerequisite.requires !== 'regularized' && prerequisite.requires !== 'passed') {
+    throw new Error(
+      `${file}: "${subjectName}" → "${prerequisite.subject_name}" must declare ` +
+        '`requires` as "regularized" (cursada) or "passed" (aprobada).',
+    )
+  }
+  return prerequisite.requires
+}
+
 /** Lowercase, strip diacritics, collapse whitespace. Mirrors src/domain/search.ts. */
 function normalize(text) {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -183,7 +198,11 @@ for (const file of files) {
           )
           process.exit(1)
         }
-        return { subjectId: required, kind: p.kind }
+        return {
+          subjectId: required,
+          kind: p.kind,
+          requires: readRequiredLevel(p, subject.name, file),
+        }
       }),
     }
   })

@@ -57,7 +57,7 @@ describe('ImportSubjectsDialog', () => {
 
     await user.click(screen.getByRole('button', { name: 'Importar materias' }))
     const dialog = await screen.findByRole('dialog', { name: 'Importar materias' })
-    expect(dialog).toHaveAccessibleDescription(/no las compara con ningún plan oficial/)
+    expect(dialog).toHaveAccessibleDescription(/nombre, año, cuatrimestre, estado/)
 
     const list = within(dialog).getByRole('textbox', { name: 'Tu lista' })
     await user.click(list)

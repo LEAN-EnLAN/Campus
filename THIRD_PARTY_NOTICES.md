@@ -52,19 +52,16 @@ notice.
 notices are reproduced inside `node_modules/lucide-react/LICENSE`; the attribution above is the
 shipped acknowledgement.
 
-**Fonts.** `index.html` loads **Inter** and **Newsreader** from Google Fonts over the network.
-Both are licensed under the SIL Open Font License 1.1. No font binary is committed to this
-repository or bundled into the build, so the OFL's redistribution clauses are not currently
-triggered. If Campus ever self-hosts these fonts (a likely step for offline/PWA support), the
-`OFL.txt` for each family must be committed alongside the font files and listed here.
+**Fonts.** Campus bundles **Inter Tight** (`public/fonts/inter-tight`, variable, latin subset)
+and **Prompt** (`public/fonts/prompt`), both under the SIL Open Font License 1.1; each `OFL.txt`
+travels beside its files. Coolvetica (Typodermic) is **not** bundled: its free licence covers
+desktop use, not embedding in an app or a site.
 
 ## 2. Copied or ported source code
 
-**Nothing has been copied or ported into this repository. This section is intentionally empty.**
-
-That is a factual statement, not a placeholder disclaimer. Every third-party artefact in
-Campus today arrives through `package.json` and lives in `node_modules`. `src/` contains no
-file that originated in another project's source tree.
+**These files derive from other projects** (added 2026-12-24). The table below records them and
+the full licence texts follow.
+Every other third-party artefact in Campus arrives through `package.json` or `Cargo.toml`.
 
 The one place worth being precise about is the UI layer. `src/components/ui/` and
 `src/lib/utils.ts` follow **shadcn/ui** conventions — the `cva` + `cn(clsx, twMerge)` idiom, the
@@ -85,9 +82,91 @@ When code is genuinely copied or ported, add a row and do all three of these:
    came from, and the licence.
 3. Record it below.
 
-| Campus file  | Upstream project | Upstream file | Commit / tag | Licence | Notes |
-| ------------ | ---------------- | ------------- | ------------ | ------- | ----- |
-| _(none yet)_ |                  |               |              |         |       |
+| Campus file                                          | Upstream project                                                                                                                         | Upstream file                                 | Commit / tag                               | Licence | Notes                                                                                                                                                                                          |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `desktop/native/dictation/SpeechEngine.swift`        | [T3 Code](https://github.com/pingdotgg/t3code), itself adapted from [`@react-native-ai/apple`](https://github.com/callstackincubator/ai) | `native/apple-speech/AppleSpeechEngine.swift` | `6994b011d2b8fb8ef7d2004925aa4c2d231269c1` | MIT     | Locale check, model installation and analyzer set-up. Changed: live microphone buffers, partial results, no alternatives.                                                                      |
+| `src/features/study/composer.tsx`                    | [T3 Code](https://github.com/pingdotgg/t3code)                                                                                           | chat composer (`apps/web/src`)                | `6994b011d2b8fb8ef7d2004925aa4c2d231269c1` | MIT     | Shape and behaviour of the box: text on top, controls below, send that turns into stop. Rewritten on Campus's state.                                                                           |
+| `src/styles/shell.css`, `src/styles/tokens.css`      | [T3 Code](https://github.com/pingdotgg/t3code)                                                                                           | surface and button styles (`apps/web/src`)    | `6994b011d2b8fb8ef7d2004925aa4c2d231269c1` | MIT     | CSS fallback of the glass and the lit top edge of solid buttons.                                                                                                                               |
+| `src/components/glass/shaders.ts`                    | [LiquidGlass](https://github.com/ybouane/liquidglass) by ybouane                                                                         | fragment shader (`src`)                       | `59af227103795f06421a96e2c7d3dceb081decd2` | MIT     | The model: rounded-rect distance field, bevel refraction, per-channel bend, rim light. Changed: refracts Campus's own scene instead of a capture of the page; the ball and its liquid are new. |
+| `src/components/glass/shaders.ts` (edge of the pane) | [Glass Icon Reveal](https://github.com/zanwei/glass-icon-reveal) by zanwei, through the 21st.dev component the student provided          | fragment shader                               | as provided on 2026-12-24                  | MIT     | Snell refraction over a quarter-round rim, spectrum sampling, corner reach, double bevel. Rewritten for WebGL 1 and for Campus's own scene; none of the logo, field or timeline code is used.  |
+
+The rest of `desktop/native/dictation/` (recorder, Groq request, Keychain, command line) was
+written for Campus. No name, logo or artwork of either project is used.
+
+#### T3 Code
+
+```text
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+#### LiquidGlass
+
+Its `package.json` and README declare the MIT licence; the repository ships no separate licence
+file at that commit. Copyright its author, ybouane. The MIT terms are the ones reproduced above
+for T3 Code.
+
+#### Glass Icon Reveal
+
+The component states that its shader is ported from zanwei/glass-icon-reveal under the MIT licence.
+The MIT terms are the ones reproduced above for T3 Code; copyright its author, zanwei.
+
+#### Ideas, not code
+
+Siri Wave, Glassmorphism Folder Cards and Cloud Shader (Aceternity), all on 21st.dev, gave the idea
+for the voice wave, the note folders and the clouds. Their source was not read or copied.
+
+#### Weather data
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. Current conditions for the
+centre of Rosario, turned into cloud cover, wind and rain for the backdrop. The free API is for
+non-commercial use only: a Campus with subscriptions or adverts needs their paid plan.
+
+#### @react-native-ai/apple
+
+```text
+MIT License
+
+Copyright (c) 2024-2025 Szymon Rybczak
+Copyright (c) 2025-present Callstack
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ### Known trap for future reuse
 

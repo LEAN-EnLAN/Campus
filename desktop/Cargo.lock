@@ -273,6 +273,7 @@ version = "0.2.0"
 dependencies = [
  "campus-core",
  "junction",
+ "libc",
  "serde_json",
  "tempfile",
  "tiny_http",

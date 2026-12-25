@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useBlocker, useNavigate } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
 import { useCallback, useRef } from 'react'
 
+import { buttonVariants } from '@/components/ui/button'
 import { Illustration } from '@/components/ui/illustration'
 import { WorkspaceShell } from '@/components/workspace/workspace-shell'
 import { useFiles } from '@/lib/files/context'
+import { cn } from '@/lib/utils'
 import { useRuntimeVaultKey } from '@/lib/runtime/vault-key'
 
 export const Route = createFileRoute('/_app/vault')({
@@ -48,24 +49,19 @@ function VaultScreen() {
 
   if (!files || !vaultKey) {
     return (
-      <div className="bg-paper grid h-full place-items-center overflow-y-auto px-5 py-8">
+      <div className="grid h-full place-items-center overflow-y-auto px-5 py-8">
         <div className="blue-panel w-full max-w-xl p-6 text-center sm:p-9">
-          <Illustration
-            name="vault-cloud-unavailable"
-            decorative
-            eager
-            className="mx-auto mb-2 h-48"
-          />
-          <h1 className="text-ink font-serif text-2xl font-semibold">
-            Tus notas todavía no están disponibles en Cloud
+          <Illustration name="vault-cloud-unavailable" decorative className="mx-auto mb-4" />
+          <h1 className="text-ink tracking-title text-2xl font-semibold">
+            Las notas viven en tu computadora
           </h1>
-          <p className="text-ink-muted mt-2 text-sm">
-            Tus notas son archivos de una carpeta tuya, y Campus Cloud no las tiene. Para
-            usarlas, abrí Campus en tu computadora y elegí una carpeta.
-          </p>
-          <Link to="/settings" search={{ seccion: 'espacio' }} className="blue-button mt-5">
+          <p className="text-ink-muted mt-2 text-sm">Abrí Campus ahí y elegí una carpeta.</p>
+          <Link
+            to="/settings"
+            search={{ seccion: 'cuenta' }}
+            className={cn(buttonVariants({ variant: 'primary' }), 'mt-5')}
+          >
             Cambiar de espacio de trabajo
-            <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
       </div>

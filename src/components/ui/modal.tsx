@@ -57,6 +57,10 @@ export function Modal({
     if (!open) return
     restoreFocusTo.current = document.activeElement as HTMLElement | null
     const timer = window.setTimeout(() => {
+      // Someone already in a field keeps it: moving the focus now would send the
+      // rest of what they are typing into another one.
+      const active = document.activeElement
+      if (active !== panelRef.current && panelRef.current?.contains(active)) return
       const target =
         initialFocus?.current ?? (panelRef.current ? tabbables(panelRef.current)[0] : undefined)
       target?.focus()
@@ -113,7 +117,7 @@ export function Modal({
         aria-hidden="true"
         onClick={onClose}
         className={cn(
-          'bg-ink/30 absolute inset-0 backdrop-blur-[6px]',
+          'absolute inset-0 bg-(--scrim) backdrop-blur-[3px]',
           'motion-safe:animate-backdrop-in',
           'transition-opacity duration-(--duration-exit) group-data-[state=closing]/modal:opacity-0',
         )}
@@ -236,7 +240,7 @@ export function ModalHeader({
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="text-ink-muted hover:bg-paper-sunken hover:text-ink -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
+          className="text-ink-muted hover:bg-fill-strong hover:text-ink -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
         >
           <X aria-hidden="true" className="size-4" />
         </button>

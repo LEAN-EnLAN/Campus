@@ -1,7 +1,7 @@
 import { dayOffset } from './agenda'
-import { pendingFinals } from './pending-finals'
+import { opensToTakeLabel, pendingFinals } from './pending-finals'
 import { joinNames } from './requirements'
-import type { AcademicItem, AcademicItemKind, SubjectView } from './types'
+import type { AcademicItem, AcademicItemKind, MissingRequirement, SubjectView } from './types'
 
 /**
  * Radar — what matters right now, as a handful of cards.
@@ -327,17 +327,20 @@ function finalToBook(
   subjects: readonly SubjectView[],
   dated: readonly Dated[],
   prerequisitesKnown: boolean,
+  now: Date,
 ): RadarInsight | null {
-  const first = pendingFinals(subjects).find((p) => !hasBookedFinal(p.subject.id, dated))
+  const first = pendingFinals(subjects, now).find((p) => !hasBookedFinal(p.subject.id, dated))
   if (!first) return null
   const opens = prerequisitesKnown ? first.opens.length : 0
+  const cursadas = prerequisitesKnown ? first.opensToTake.length : 0
   return {
     id: `final-to-book:${first.subject.id}`,
     kind: 'final-to-book',
-    priority: PRIORITY['final-to-book'] + Math.min(opens, 50),
+    priority: PRIORITY['final-to-book'] + Math.min(cursadas * 10 + opens, 50),
     title: `Rendí ${first.subject.name}`,
-    reason:
-      opens > 0
+    reason: cursadas
+      ? opensToTakeLabel(cursadas)
+      : opens > 0
         ? `Habilita el final de ${countLabel(opens, 'materia', 'materias')}`
         : 'La regularizaste y no tiene final agendado',
     target: { kind: 'pending-finals' },
@@ -354,25 +357,28 @@ function unlockSoon(
 ): RadarInsight | null {
   if (!prerequisitesKnown) return null
   const byId = new Map(subjects.map((s) => [s.id, s]))
-  const opens = new Map<string, SubjectView[]>()
+  const opens = new Map<
+    string,
+    { requiredId: string; needs: MissingRequirement['needs']; list: SubjectView[] }
+  >()
   for (const subject of subjects) {
     if (subject.status !== 'blocked' || subject.manual) continue
-    const missing = new Set(
-      subject.missingRequirements
-        .filter((r) => r.kind === 'to_take')
-        .map((r) => r.curriculumSubjectId),
-    )
+    const toTake = subject.missingRequirements.filter((r) => r.kind === 'to_take')
+    const missing = new Set(toTake.map((r) => r.curriculumSubjectId))
     if (missing.size !== 1) continue
     const [requiredId] = [...missing] as [string]
-    const list = opens.get(requiredId)
-    if (list) list.push(subject)
-    else opens.set(requiredId, [subject])
+    // One card, one instruction: what opens by regularizing and what opens only by
+    // passing the final are different things to do about the same subject.
+    const needs = toTake.some((r) => r.needs === 'aprobar') ? 'aprobar' : 'cursar'
+    const entry = opens.get(`${needs}:${requiredId}`)
+    if (entry) entry.list.push(subject)
+    else opens.set(`${needs}:${requiredId}`, { requiredId, needs, list: [subject] })
   }
-  const best = [...opens.entries()]
-    .map(([id, list]) => ({ required: byId.get(id), list }))
-    .filter(
-      (e): e is { required: SubjectView; list: SubjectView[] } => e.required !== undefined,
-    )
+  const best = [...opens.values()]
+    .flatMap(({ requiredId, needs, list }) => {
+      const required = byId.get(requiredId)
+      return required ? [{ required, needs, list }] : []
+    })
     .sort(
       (a, b) =>
         b.list.length - a.list.length ||
@@ -394,8 +400,8 @@ function unlockSoon(
         : `${best.required.name} te abre ${countLabel(n, 'materia', 'materias')}`,
     reason:
       n === 1
-        ? `Solo te falta regularizar ${best.required.name}`
-        : `Regularizala y podés cursar ${joinNames(names)}`,
+        ? `Solo te falta ${best.needs === 'aprobar' ? 'aprobar' : 'regularizar'} ${best.required.name}`
+        : `${best.needs === 'aprobar' ? 'Aprobala' : 'Regularizala'} y podés cursar ${joinNames(names)}`,
     target: { kind: 'subject', subjectId: best.required.id },
     actionLabel: 'Ir a la materia',
   }
@@ -422,7 +428,7 @@ export function buildRadar(input: RadarInput): RadarInsight[] {
     due,
     heavyWeek(dated, now),
     getAhead(dated, skip, name),
-    finalToBook(subjects, dated, prerequisitesKnown),
+    finalToBook(subjects, dated, prerequisitesKnown, now),
     unlockSoon(subjects, prerequisitesKnown),
   ].filter((insight): insight is RadarInsight => insight !== null)
 

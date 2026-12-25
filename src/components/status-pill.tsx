@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
 
 import { StatusGlyph, statusLabel } from '@/components/academic-status'
-import { statusTone } from '@/components/academic-status-vocabulary'
 import type { SubjectStatus } from '@/domain/types'
 import { cn } from '@/lib/utils'
 
-/** A read-only status in the deck's pill colours (see `statusTone`). */
+/** A read-only status: a quiet pill, the colour stays in the mark. */
 export function StatusPill({
   status,
   children,
@@ -17,8 +16,8 @@ export function StatusPill({
   className?: string
 }) {
   return (
-    <span className={cn('status-pill', className)} data-tone={statusTone(status)}>
-      <StatusGlyph status={status} className="text-current [&_svg]:size-3.5" />
+    <span className={cn('status-pill', className)}>
+      <StatusGlyph status={status} className="[&_svg]:size-3.5" />
       {children ?? statusLabel(status)}
     </span>
   )

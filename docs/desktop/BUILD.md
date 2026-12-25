@@ -21,6 +21,9 @@ WebView2 ── campus://localhost/… (origin http://campus.localhost) ──�
 ```
 
 - No TCP listener in the desktop app; nothing else on the machine can reach the API.
+- **No title bar on macOS**: the window is an overlay, and the page asks to drag or zoom it through
+  `POST campus://localhost/__window/{drag,zoom,state}` (`window_gesture` in `src-tauri/src/main.rs`): move it, zoom it, or
+  say whether it is full screen (then the rail needs no room for the lights), and nothing else. It is not a capability.
 - **Zero Tauri capabilities** (`app.security.capabilities: []`, `withGlobalTauri: false`):
   the page has no IPC. Its only path to the disk is the Vault API, confined to the
   allowed roots — the user's home, or `CAMPUS_VAULT_ALLOWED_ROOTS` (same rules as the dev server).
@@ -123,4 +126,21 @@ node desktop/scripts/contract.mjs                               → 75/75 identi
   working on Node against the same vault folder.
 - Window size/position are not persisted yet (the campus-desktop skill lists it; next
   step is `tauri-plugin-window-state` driven from Rust, which needs no page capability).
-- Linux/macOS: not built or verified. Windows only.
+- Linux: not built or verified.
+
+## macOS (Apple silicon)
+
+```sh
+node desktop/scripts/desktop.mjs build            # Campus.app and a .dmg, in desktop/target/release/bundle
+cd desktop && cargo build -p campus-desktop       # debug binary, needed by the journey below
+node desktop/scripts/first-launch-macos.mjs       # the app itself, in WKWebView, on a throwaway folder
+```
+
+- Same shell and same core; the page loads from `campus://localhost`.
+- Signed ad hoc: it runs on the Mac that built it. Anyone else gets Gatekeeper's warning until
+  there is a Developer ID and notarisation.
+- The journey runs with the screen locked too. It covers first run, a plan from one sentence, the
+  WebGL glass (it reads the pixels), reload on a deep route, reopening, and every screen.
+- `asset_resolver().get()` answers `index.html` for files that do not exist. Routes served that
+  way had no HTML type and a reload never finished; `EmbeddedAssets` only answers real files.
+- Phone access and Drive copies: [ACCESO-REMOTO.md](ACCESO-REMOTO.md).

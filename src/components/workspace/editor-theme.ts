@@ -83,12 +83,12 @@ export const campusEditorTheme = EditorView.theme({
   '.cm-panels': {
     backgroundColor: 'var(--color-paper-elevated)',
     color: 'var(--color-ink)',
-    borderTop: '1px solid var(--color-rule)',
+    borderTop: 'var(--hairline) solid var(--color-rule)',
   },
   '.cm-searchMatch': { backgroundColor: 'var(--color-selection, rgba(255,220,0,0.3))' },
   '.cm-tooltip': {
     backgroundColor: 'var(--color-paper-elevated)',
-    border: '1px solid var(--color-rule)',
+    border: 'var(--hairline) solid var(--color-rule)',
     color: 'var(--color-ink)',
   },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {

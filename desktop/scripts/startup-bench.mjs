@@ -46,7 +46,10 @@ for (let i = 1; i <= RUNS; i += 1) {
     stdio: 'ignore',
   })
   const deadline = Date.now() + 20_000
-  while (Date.now() < deadline && !(existsSync(trace) && readFileSync(trace, 'utf8').includes('page_load_finished')))
+  while (
+    Date.now() < deadline &&
+    !(existsSync(trace) && readFileSync(trace, 'utf8').includes('page_load_finished'))
+  )
     await sleep(50)
   await sleep(500)
   // WM_CLOSE first (graceful), then force if needed.
@@ -57,11 +60,21 @@ for (let i = 1; i <= RUNS; i += 1) {
 
   const lines = existsSync(trace) ? readFileSync(trace, 'utf8').trim().split(/\r?\n/) : []
   const get = (e) => Number(lines.find((l) => l.startsWith(e))?.split(' ')[1] ?? NaN)
-  const row = { run: i, profile: i === 1 ? 'new' : 'warm', window_ms: get('window_created'), page_ms: get('page_load_finished') }
+  const row = {
+    run: i,
+    profile: i === 1 ? 'new' : 'warm',
+    window_ms: get('window_created'),
+    page_ms: get('page_load_finished'),
+  }
   rows.push(row)
   console.log(JSON.stringify(row))
 }
-const warm = rows.filter((r) => r.profile === 'warm' && Number.isFinite(r.page_ms)).map((r) => r.page_ms).sort((a, b) => a - b)
+const warm = rows
+  .filter((r) => r.profile === 'warm' && Number.isFinite(r.page_ms))
+  .map((r) => r.page_ms)
+  .sort((a, b) => a - b)
 const median = warm.length ? warm[Math.floor(warm.length / 2)] : NaN
 console.log(`\nfirst launch (new profile): ${rows[0]?.page_ms} ms to page load`)
-console.log(`warm launches: median ${median} ms, min ${warm[0]} ms, max ${warm.at(-1)} ms (n=${warm.length})`)
+console.log(
+  `warm launches: median ${median} ms, min ${warm[0]} ms, max ${warm.at(-1)} ms (n=${warm.length})`,
+)

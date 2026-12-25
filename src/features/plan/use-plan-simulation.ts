@@ -39,6 +39,20 @@ export function usePlanSimulation(plan: Pick<AcademicPlan, 'views' | 'availabili
     })
   }
 
+  /**
+   * A tap on the tree: one step further than now (regularizada, aprobada), and after
+   * the last one back to what is real.
+   */
+  function advance(subject: SubjectView) {
+    const real = entryValueOf(realById.get(subject.id)?.status ?? 'pending')
+    if (real === 'passed' || real === 'equivalent') return
+    const now = entryValueOf(subject.status)
+    imagine(
+      subject.id,
+      now === 'passed' ? real : now === 'regularized' ? 'passed' : 'regularized',
+    )
+  }
+
   const changes: SimulatedChange[] = []
   for (const [id, to] of hypotheses) {
     const subject = byId.get(id)
@@ -46,11 +60,11 @@ export function usePlanSimulation(plan: Pick<AcademicPlan, 'views' | 'availabili
   }
 
   return {
-    views,
+    byId,
     byYear: groupByYear(views),
     diff: simulationDiff(plan.views, views),
     changes,
-    imagine,
+    advance,
     reset: () => setHypotheses(new Map()),
   }
 }

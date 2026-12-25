@@ -37,6 +37,8 @@ import {
 import { readClipboardText, readClipboardTextIfGranted } from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
 
+const PASTE_KEYS = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘V' : 'Ctrl+V'
+
 export interface AddResourceDialogProps {
   open: boolean
   onClose: () => void
@@ -318,14 +320,9 @@ function AddResourceForm({
       className="flex flex-col gap-4 p-4 sm:p-6"
     >
       <div className="flex flex-col gap-1">
-        <h2 id={titleId} className="text-ink font-serif text-lg">
+        <h2 id={titleId} className="text-ink tracking-title text-lg font-semibold">
           Agregar material
         </h2>
-        <p className="text-ink-muted text-sm">
-          {canUploadFiles
-            ? 'Un link, una nota o un archivo para tener a mano.'
-            : 'Un link o una nota para tener a mano.'}
-        </p>
       </div>
 
       <div
@@ -334,7 +331,7 @@ function AddResourceForm({
           'flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 text-center',
           'motion-safe:transition-colors motion-safe:duration-150',
           draft ? 'py-3' : 'py-5 sm:py-7',
-          dragging ? 'border-accent bg-accent-soft' : 'border-rule bg-paper-sunken',
+          dragging ? 'border-accent bg-accent-soft' : 'border-rule bg-fill',
         )}
       >
         {/* The picture only while the zone is the whole invitation; once a draft is
@@ -354,13 +351,7 @@ function AddResourceForm({
               ? 'Arrastrá un archivo, un link o un texto acá'
               : 'Arrastrá un link o un texto acá'}
         </p>
-        {canUploadFiles ? (
-          <p className="text-ink-muted text-xs">PDF, imágenes o documentos de hasta 20 MB.</p>
-        ) : null}
-        <p className="text-ink-muted text-xs">
-          También podés pegarlo con Ctrl+V (⌘V en Mac). Un link queda como link; cualquier otro
-          texto, como nota.
-        </p>
+        <p className="text-ink-muted text-xs">O pegalo con {PASTE_KEYS}</p>
         {showClipboardChip ? (
           <button
             type="button"
@@ -440,7 +431,7 @@ function AddResourceForm({
       {fileNotice ? (
         <p
           role="status"
-          className="border-rule bg-paper-sunken text-ink flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
+          className="border-rule bg-fill text-ink flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
         >
           <Info aria-hidden="true" className="text-accent-ink mt-0.5 size-4 shrink-0" />
           {FILE_NOTICE}
@@ -462,7 +453,7 @@ function AddResourceForm({
 
       {file ? (
         <div className="flex flex-col gap-4">
-          <div className="border-rule bg-paper-sunken flex items-center gap-3 rounded-md border px-3 py-2.5">
+          <div className="border-rule bg-fill flex items-center gap-3 rounded-md border px-3 py-2.5">
             <FileUp aria-hidden="true" className="text-ink-faint size-4 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="text-ink block truncate text-sm">{file.name}</span>

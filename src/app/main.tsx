@@ -4,7 +4,9 @@ import { createRoot } from 'react-dom/client'
 import '@/styles/globals.css'
 
 import { demoRequested } from '@/lib/demo/session'
+import { isVaultAvailable } from '@/lib/runtime/build-flags'
 
+import { installWindowChrome } from './window-chrome'
 import { missingSupabaseConfig } from './config-check'
 import { ConfigError } from './config-error'
 
@@ -13,13 +15,15 @@ import { ConfigError } from './config-error'
  * run at all. A missing config renders a readable screen; otherwise the app
  * loads as before.
  *
- * The one exception is the demo: it needs no cloud, so `/demo` runs on a build
- * without the values too. Everything else on such a build still gets the
- * config error — the demo is not a way around it.
+ * Two things need no cloud, so a build without the values still runs them: the
+ * demo, and Campus on your own computer. Only a hosted build — where the cloud is
+ * the one way in — gets the config error.
  */
+installWindowChrome()
+
 const missing = missingSupabaseConfig(import.meta.env)
 
-if (missing.length > 0 && !demoRequested()) {
+if (missing.length > 0 && !isVaultAvailable(import.meta.env) && !demoRequested()) {
   const rootElement = document.getElementById('root')
   if (!rootElement) throw new Error('No se encontró el elemento #root')
   createRoot(rootElement).render(

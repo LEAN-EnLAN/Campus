@@ -1,12 +1,12 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Check, Cloud, FolderOpen, GraduationCap } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { CampusLogo } from '@/components/brand/campus-logo'
 import { ErrorState } from '@/components/empty-state'
+import { Backdrop, GlassFill } from '@/components/glass/glass'
 import { Button } from '@/components/ui/button'
 import { Illustration } from '@/components/ui/illustration'
-import type { IllustrationName } from '@/components/ui/illustrations'
 import { TextField } from '@/components/ui/field'
 import {
   useAcademicContext,
@@ -21,7 +21,6 @@ import { useDocumentTitle } from '@/lib/hooks/use-document-title'
 import { useRequiresAccount } from '@/lib/runtime/identity'
 import { useWorkspace } from '@/lib/runtime/workspace'
 import { useAuth } from '@/features/auth/auth-context'
-import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/onboarding')({
   // `?from=settings` — set by Ajustes, so only that visit offers "Volver a ajustes".
@@ -30,13 +29,6 @@ export const Route = createFileRoute('/onboarding')({
 })
 
 const STEPS = ['Universidad', 'Facultad', 'Carrera', 'Plan'] as const
-/** One spot per step, beside its heading: it never pushes the choices down. */
-const STEP_ART: readonly IllustrationName[] = [
-  'onboarding-university',
-  'onboarding-faculty',
-  'onboarding-program',
-  'onboarding-plan',
-]
 
 /**
  * CAP-ONBOARD-001 / CAP-ONBOARD-002 — 60–120 seconds, four choices, no avatar,
@@ -136,10 +128,9 @@ function OnboardingScreen() {
   ]
   const canVisit = [true, Boolean(institutionId), Boolean(unitId), Boolean(programId)]
   const exit = onboardingExit({ from, hasContext: Boolean(existing.data) || confirmed })
-  const workspaceName = workspace.folder ? 'En esta computadora' : 'Campus Cloud'
-  const workspaceDetail = workspace.folder
-    ? workspace.folder.name
-    : 'Tu espacio vinculado a tu cuenta'
+  const workspacePlace = workspace.folder
+    ? `Se guarda en esta computadora, en ${workspace.folder.name}.`
+    : 'Se guarda en tu cuenta de Campus Cloud.'
 
   async function confirm() {
     try {
@@ -162,6 +153,7 @@ function OnboardingScreen() {
 
   return (
     <main className="blue-onboarding">
+      <Backdrop full />
       <div className="blue-onboarding-container">
         <header className="blue-onboarding-top">
           <CampusLogo wordmark className="blue-onboarding-brand" />
@@ -171,56 +163,40 @@ function OnboardingScreen() {
               <Link
                 to="/settings"
                 search={{ seccion: 'carrera' }}
-                className="blue-onboarding-text-link"
+                className="quiet-link inline-flex items-center gap-1.5"
               >
                 <ArrowLeft size={16} aria-hidden="true" /> {exit.label}
               </Link>
             ) : (
-              <Link to={exit.to} className="blue-onboarding-text-link">
+              <Link to={exit.to} className="quiet-link inline-flex items-center gap-1.5">
                 <ArrowLeft size={16} aria-hidden="true" /> {exit.label}
               </Link>
             )
-          ) : (
-            <span className="blue-onboarding-top-note">Tu espacio de estudio</span>
-          )}
+          ) : null}
         </header>
 
         {confirmed ? (
-          <section className="blue-onboarding-complete" role="status">
-            <Illustration name="onboarding-ready" decorative eager size="lg" />
-            <span className="blue-onboarding-eyebrow">Configuración guardada</span>
+          <section className="blue-onboarding-complete glass" role="status">
+            <GlassFill />
+            <Illustration name="onboarding-ready" decorative size="lg" />
             <h1 ref={stepHeading} tabIndex={-1}>
               Tu plan ya está en Campus.
             </h1>
-            <p>
-              {manual
-                ? 'Podés agregar tus materias manualmente desde el plan. No se cargaron materias que no están en el catálogo.'
-                : 'Ahora elegí cuáles materias ya aprobaste, regularizaste o te faltan cursar. Así tu progreso reflejará tu situación real.'}
-            </p>
             <Button
               variant="primary"
               size="lg"
               onClick={() => void navigate({ to: manual ? '/plan' : '/plan/progress' })}
             >
-              {manual ? 'Ir a mi plan' : 'Marcar estado de materias'}{' '}
-              <ArrowRight size={18} aria-hidden="true" />
+              {manual ? 'Ir a mi plan' : 'Marcar estado de materias'}
             </Button>
           </section>
         ) : (
           <div className="blue-onboarding-layout">
             <section className="blue-onboarding-primary" aria-labelledby="onboarding-title">
               <header className="blue-onboarding-intro">
-                <p className="blue-onboarding-eyebrow">
-                  <GraduationCap size={17} aria-hidden="true" /> Configuración académica
-                </p>
                 <h1 id="onboarding-title">
                   {manual ? 'Empezá con tu propia carrera.' : 'Organicemos tu recorrido.'}
                 </h1>
-                <p>
-                  {manual
-                    ? 'Si tu carrera no está en nuestro catálogo, podés crear un plan manual.'
-                    : 'Elegí tu universidad, facultad, carrera y plan de estudios. Vamos paso a paso.'}
-                </p>
                 {!manual && coverage ? (
                   <p className="blue-onboarding-coverage">{coverage}</p>
                 ) : null}
@@ -239,14 +215,10 @@ function OnboardingScreen() {
                           data-complete={stepDone[index]}
                           onClick={() => setActiveStep(index)}
                         >
-                          <span className="blue-onboarding-step-number">
-                            {stepDone[index] ? (
-                              <Check size={16} aria-hidden="true" />
-                            ) : (
-                              index + 1
-                            )}
-                          </span>
-                          <span className="text-ink">{label}</span>
+                          <span>{label}</span>
+                          <small>
+                            {selected[index] ?? `Paso ${index + 1} de ${STEPS.length}`}
+                          </small>
                         </button>
                       </li>
                     ))}
@@ -255,7 +227,7 @@ function OnboardingScreen() {
               ) : null}
 
               <form
-                className="blue-onboarding-form-panel"
+                className="blue-onboarding-form-panel glass"
                 aria-busy={save.isPending}
                 onSubmit={(event) => {
                   event.preventDefault()
@@ -268,11 +240,9 @@ function OnboardingScreen() {
                     void confirm()
                 }}
               >
+                <GlassFill />
                 {!manual ? (
                   <div className="blue-onboarding-section-heading">
-                    <span>
-                      Paso {activeStep + 1} de {STEPS.length}
-                    </span>
                     <h2 ref={stepHeading} tabIndex={-1}>
                       {STEPS[activeStep]}
                     </h2>
@@ -286,30 +256,12 @@ function OnboardingScreen() {
                         ][activeStep]
                       }
                     </p>
-                    <Illustration
-                      name={STEP_ART[activeStep] ?? 'onboarding-university'}
-                      decorative
-                      eager
-                      size="sm"
-                      className="blue-onboarding-step-art"
-                    />
                   </div>
                 ) : (
                   <div className="blue-onboarding-section-heading">
-                    <span>Carga manual</span>
                     <h2 ref={stepHeading} tabIndex={-1}>
                       Tu carrera
                     </h2>
-                    <p>
-                      Guardaremos el nombre que indiques para empezar a organizar tus materias.
-                    </p>
-                    <Illustration
-                      name="onboarding-manual"
-                      decorative
-                      eager
-                      size="sm"
-                      className="blue-onboarding-step-art"
-                    />
                   </div>
                 )}
 
@@ -418,12 +370,6 @@ function OnboardingScreen() {
                         onChange={setCurriculumId}
                       />
                     )}
-                    {curriculumId ? (
-                      <p className="blue-onboarding-confirm-hint">
-                        <Check size={16} aria-hidden="true" />
-                        Plan seleccionado. Revisá tus datos y guardá la configuración.
-                      </p>
-                    ) : null}
                   </>
                 )}
 
@@ -433,11 +379,6 @@ function OnboardingScreen() {
                     placeholder="Psicología — UBA"
                     value={manualLabel}
                     onChange={(e) => setManualLabel(e.target.value)}
-                    hint={
-                      workspace.folder
-                        ? 'Este nombre se guarda en tu carpeta. Podés agregar tus materias manualmente.'
-                        : 'Este nombre se guarda en tu cuenta. Podés agregar tus materias manualmente.'
-                    }
                     required
                   />
                 ) : null}
@@ -472,7 +413,7 @@ function OnboardingScreen() {
                         setActiveStep((step) => Math.min(STEPS.length - 1, step + 1))
                       }
                     >
-                      Siguiente <ArrowRight size={17} aria-hidden="true" />
+                      Siguiente
                     </Button>
                   ) : null}
                   {(manual || activeStep === 3) && (
@@ -485,13 +426,12 @@ function OnboardingScreen() {
                       }
                     >
                       {save.isPending ? 'Guardando…' : 'Guardar y continuar'}
-                      {!save.isPending && <ArrowRight size={17} aria-hidden="true" />}
                     </Button>
                   )}
                 </div>
                 <button
                   type="button"
-                  className="blue-onboarding-manual-toggle"
+                  className="quiet-link mt-3"
                   onClick={() => setManual((previous) => !previous)}
                 >
                   {manual ? 'Volver a elegir del catálogo' : 'No encuentro mi carrera'}
@@ -499,65 +439,11 @@ function OnboardingScreen() {
               </form>
             </section>
 
-            <aside className="blue-onboarding-aside" aria-label="Espacio y resumen">
-              <div className="blue-onboarding-aside-heading">
-                <span className="blue-onboarding-eyebrow">Dónde se guarda</span>
-                <h2>Tu espacio de trabajo</h2>
-                <p>Ya elegiste cómo usar Campus. Podés cambiarlo desde acá.</p>
-              </div>
-              <div className="blue-onboarding-workspaces">
-                <div
-                  className="blue-onboarding-workspace-card"
-                  data-active={Boolean(workspace.folder)}
-                >
-                  <Illustration name="workspace-local" decorative size="sm" />
-                  <span>
-                    <FolderOpen size={16} aria-hidden="true" /> En esta computadora
-                  </span>
-                  <small>
-                    {workspace.folder ? 'Espacio actual' : 'Disponible desde la app local'}
-                  </small>
-                </div>
-                <div className="blue-onboarding-workspace-card" data-active={!workspace.folder}>
-                  <Illustration name="workspace-cloud" decorative size="sm" />
-                  <span>
-                    <Cloud size={16} aria-hidden="true" /> Campus Cloud
-                  </span>
-                  <small>{!workspace.folder ? 'Espacio actual' : 'Requiere una cuenta'}</small>
-                </div>
-              </div>
-              <p className="blue-onboarding-workspace-current">
-                <Check size={15} aria-hidden="true" />
-                {workspaceName}: {workspaceDetail}
-              </p>
-              <button
-                className="blue-onboarding-text-link"
-                type="button"
-                onClick={workspace.change}
-              >
-                Cambiar espacio de trabajo <ArrowRight size={16} aria-hidden="true" />
+            <aside className="blue-onboarding-aside" aria-label="Espacio de trabajo">
+              {workspacePlace}{' '}
+              <button type="button" onClick={workspace.change}>
+                Cambiar espacio de trabajo
               </button>
-
-              <div className="blue-onboarding-summary">
-                <h3>Tu selección</h3>
-                {manual ? (
-                  <p>{manualLabel.trim() || 'Escribí tu carrera para continuar.'}</p>
-                ) : (
-                  <ol>
-                    {STEPS.map((label, index) => (
-                      <li key={label}>
-                        <span>{label}</span>
-                        <strong>{selected[index] || 'Por elegir'}</strong>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-              <p className="blue-onboarding-next">
-                {manual
-                  ? 'Después vas a poder agregar materias propias a tu plan.'
-                  : 'Al finalizar vas a marcar cuáles materias aprobaste, regularizaste o te falta cursar.'}
-              </p>
             </aside>
           </div>
         )}
@@ -607,10 +493,8 @@ function Choice({
   loading?: boolean
 }) {
   return (
-    <fieldset aria-busy={loading} className="blue-onboarding-options flex flex-col gap-2">
-      <legend className="text-2xs text-ink-muted mb-1.5 font-semibold tracking-[0.12em] uppercase">
-        {legend}
-      </legend>
+    <fieldset aria-busy={loading} className="blue-onboarding-options">
+      <legend className="sr-only">{legend}</legend>
 
       {loading ? (
         <p role="status" className="text-ink-muted py-3 text-sm">
@@ -618,19 +502,12 @@ function Choice({
         </p>
       ) : options.length === 0 ? (
         <p className="text-ink-muted py-2 text-sm">
-          Todavía no tenemos opciones acá. Podés seguir con “No encuentro mi carrera”.
+          No hay opciones. Seguí con “No encuentro mi carrera”.
         </p>
       ) : (
         options.map((option) => (
           <div key={option.id}>
-            <label
-              className={cn(
-                'focus-within:outline-accent flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3 py-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2',
-                value === option.id
-                  ? 'border-accent bg-accent-soft'
-                  : 'border-rule hover:border-ink-faint hover:bg-paper-elevated',
-              )}
-            >
+            <label>
               <input
                 type="radio"
                 name={legend}
@@ -643,7 +520,6 @@ function Choice({
                 onClick={() => {
                   if (value === option.id) onChange(option.id)
                 }}
-                className="size-4 shrink-0 accent-[var(--color-accent)]"
               />
               <span className="min-w-0 flex-1">
                 <span className="text-ink block text-sm">{option.label}</span>
@@ -654,9 +530,7 @@ function Choice({
             </label>
             {option.detail ? (
               <details className="text-ink-muted px-3 pt-1 text-xs">
-                <summary className="min-h-8 cursor-pointer py-1.5 underline-offset-4 hover:underline">
-                  Ver detalle
-                </summary>
+                <summary className="py-1.5">Ver detalle</summary>
                 <p className="pb-1">{option.detail}</p>
               </details>
             ) : null}

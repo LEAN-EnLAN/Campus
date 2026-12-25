@@ -139,19 +139,23 @@
       "prerequisites": [
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -169,19 +173,23 @@
       "prerequisites": [
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "fisica-i-3",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "fisica-i-3",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -212,11 +220,13 @@
       "prerequisites": [
         {
           "subjectId": "ingles-i-4",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "ingles-i-4",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -234,19 +244,23 @@
       "prerequisites": [
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -264,19 +278,23 @@
       "prerequisites": [
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -294,11 +312,13 @@
       "prerequisites": [
         {
           "subjectId": "arquitectura-de-computadoras-7",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "arquitectura-de-computadoras-7",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -316,19 +336,23 @@
       "prerequisites": [
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "sistemas-y-procesos-de-negocio-8",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "sistemas-y-procesos-de-negocio-8",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -346,19 +370,23 @@
       "prerequisites": [
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -376,19 +404,23 @@
       "prerequisites": [
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -406,35 +438,43 @@
       "prerequisites": [
         {
           "subjectId": "sintaxis-y-semantica-de-los-lenguajes-13",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "sintaxis-y-semantica-de-los-lenguajes-13",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -452,35 +492,43 @@
       "prerequisites": [
         {
           "subjectId": "paradigmas-de-programacion-14",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "paradigmas-de-programacion-14",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -498,19 +546,23 @@
       "prerequisites": [
         {
           "subjectId": "fisica-i-3",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "fisica-i-3",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "arquitectura-de-computadoras-7",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "arquitectura-de-computadoras-7",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -528,27 +580,33 @@
       "prerequisites": [
         {
           "subjectId": "analisis-matematico-ii-9",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-matematico-ii-9",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -566,43 +624,53 @@
       "prerequisites": [
         {
           "subjectId": "paradigmas-de-programacion-14",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "paradigmas-de-programacion-14",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "ingles-i-4",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "ingles-i-4",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "sistemas-y-procesos-de-negocio-8",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "sistemas-y-procesos-de-negocio-8",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -633,11 +701,13 @@
       "prerequisites": [
         {
           "subjectId": "ingenieria-y-sociedad-11",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "ingenieria-y-sociedad-11",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -655,43 +725,53 @@
       "prerequisites": [
         {
           "subjectId": "bases-de-datos-19",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "bases-de-datos-19",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "desarrollo-de-software-20",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "desarrollo-de-software-20",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "sintaxis-y-semantica-de-los-lenguajes-13",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "sintaxis-y-semantica-de-los-lenguajes-13",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "paradigmas-de-programacion-14",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "paradigmas-de-programacion-14",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -709,19 +789,23 @@
       "prerequisites": [
         {
           "subjectId": "sistemas-operativos-15",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "sistemas-operativos-15",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "comunicacion-de-datos-21",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "comunicacion-de-datos-21",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -739,19 +823,23 @@
       "prerequisites": [
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-numerico-22",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-numerico-22",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         }
       ]
     },
@@ -769,19 +857,23 @@
       "prerequisites": [
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-matematico-ii-9",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-matematico-ii-9",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -799,27 +891,33 @@
       "prerequisites": [
         {
           "subjectId": "fisica-ii-10",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "fisica-ii-10",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-numerico-22",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-numerico-22",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-matematico-ii-9",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-matematico-ii-9",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -837,27 +935,33 @@
       "prerequisites": [
         {
           "subjectId": "economia-18",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "economia-18",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -888,27 +992,33 @@
       "prerequisites": [
         {
           "subjectId": "simulacion-29",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "simulacion-29",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-numerico-22",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-numerico-22",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -926,27 +1036,33 @@
       "prerequisites": [
         {
           "subjectId": "simulacion-29",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "simulacion-29",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "bases-de-datos-19",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "bases-de-datos-19",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -964,27 +1080,33 @@
       "prerequisites": [
         {
           "subjectId": "economia-18",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "economia-18",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "investigacion-operativa-28",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "investigacion-operativa-28",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -1002,27 +1124,33 @@
       "prerequisites": [
         {
           "subjectId": "legislacion-25",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "legislacion-25",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "administracion-de-sistemas-de-informacion-31",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "administracion-de-sistemas-de-informacion-31",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "economia-18",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "economia-18",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -1040,35 +1168,43 @@
       "prerequisites": [
         {
           "subjectId": "redes-de-datos-27",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "redes-de-datos-27",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "administracion-de-sistemas-de-informacion-31",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "administracion-de-sistemas-de-informacion-31",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "regularized"
         },
         {
           "subjectId": "desarrollo-de-software-20",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "desarrollo-de-software-20",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "comunicacion-de-datos-21",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "comunicacion-de-datos-21",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -1086,179 +1222,223 @@
       "prerequisites": [
         {
           "subjectId": "ingenieria-y-calidad-de-software-26",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "redes-de-datos-27",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "administracion-de-sistemas-de-informacion-31",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "ingles-ii-12",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "desarrollo-de-software-20",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-matematico-i-1",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "algebra-y-geometria-analitica-2",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "fisica-i-3",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "ingles-i-4",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "logica-y-estructuras-discretas-5",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "algoritmos-y-estructuras-de-datos-6",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "arquitectura-de-computadoras-7",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "sistemas-y-procesos-de-negocio-8",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-matematico-ii-9",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "fisica-ii-10",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "ingenieria-y-sociedad-11",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "ingles-ii-12",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "sintaxis-y-semantica-de-los-lenguajes-13",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "paradigmas-de-programacion-14",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "sistemas-operativos-15",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-de-sistemas-de-informacion-16",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "probabilidad-y-estadistica-17",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "economia-18",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "bases-de-datos-19",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "desarrollo-de-software-20",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "comunicacion-de-datos-21",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "analisis-numerico-22",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "legislacion-25",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "ingenieria-y-calidad-de-software-26",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "redes-de-datos-27",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "investigacion-operativa-28",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "simulacion-29",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "tecnologias-para-la-automatizacion-30",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "administracion-de-sistemas-de-informacion-31",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "inteligencia-artificial-33",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "ciencia-de-datos-34",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "sistemas-de-gestion-35",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "gestion-gerencial-36",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "seguridad-en-los-sistemas-de-informacion-37",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "electivas-3-nivel-24",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "electivas-4-nivel-32",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         },
         {
           "subjectId": "electivas-5-nivel-39",
-          "kind": "to_pass"
+          "kind": "to_pass",
+          "requires": "passed"
         }
       ]
     },
@@ -1289,27 +1469,33 @@
       "prerequisites": [
         {
           "subjectId": "ingenieria-y-calidad-de-software-26",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "redes-de-datos-27",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "administracion-de-sistemas-de-informacion-31",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "regularized"
         },
         {
           "subjectId": "ingles-ii-12",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "desarrollo-de-software-20",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         },
         {
           "subjectId": "diseno-de-sistemas-de-informacion-23",
-          "kind": "to_take"
+          "kind": "to_take",
+          "requires": "passed"
         }
       ]
     }

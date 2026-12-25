@@ -76,6 +76,7 @@ export interface PrerequisiteRow {
   curriculum_subject_id: string
   required_curriculum_subject_id: string
   kind: PrerequisiteEdge['kind']
+  requires: string
 }
 
 export interface UserSubjectStateRow {
@@ -83,6 +84,7 @@ export interface UserSubjectStateRow {
   status: UserSubjectState['status']
   grade: number | string | null
   started_at: string | null
+  failed_finals: number
   completed_at: string | null
   notes: string | null
 }
@@ -205,6 +207,7 @@ export function toPrerequisiteEdge(row: PrerequisiteRow): PrerequisiteEdge {
     curriculumSubjectId: row.curriculum_subject_id,
     requiredCurriculumSubjectId: row.required_curriculum_subject_id,
     kind: row.kind,
+    requires: row.requires === 'passed' ? 'passed' : 'regularized',
   }
 }
 
@@ -214,6 +217,7 @@ export function toUserSubjectState(row: UserSubjectStateRow): UserSubjectState {
     status: row.status,
     grade: toNumber(row.grade),
     startedAt: row.started_at,
+    failedFinals: row.failed_finals,
     completedAt: row.completed_at,
     notes: row.notes,
   }

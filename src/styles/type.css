@@ -1,0 +1,15 @@
+/* One family, the system's. The brand face is for the wordmark and nothing else.
+   See --font-brand in tokens.css for why Coolvetica itself is not shipped. */
+@font-face {
+  font-family: 'Campus Display';
+  src: url('/fonts/inter-tight/inter-tight-latin-wght-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+.display {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-display);
+  line-height: 1.15;
+  letter-spacing: var(--tracking-title);
+}

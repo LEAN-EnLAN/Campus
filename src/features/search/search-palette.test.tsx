@@ -12,7 +12,10 @@ import { FakeDisk } from '../../../tests/support/fake-disk'
 import { SearchPalette } from './search-palette'
 
 const navigate = vi.fn()
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
+  useRouterState: () => '/today',
+}))
 
 /**
  * Global search finds notes (EST-06): by title and by body, accent-insensitive
@@ -255,5 +258,78 @@ describe('academic results: grouped, highlighted, deep-linked', () => {
     await user.type(box, 'suelta')
     await user.click(screen.getByRole('option', { name: /Guía suelta/ }))
     expect(navigate).toHaveBeenCalledWith({ to: '/library' })
+  })
+  it('with nothing typed offers what is next and every other section', async () => {
+    const user = userEvent.setup()
+    render(
+      <FilesProvider access={null}>
+        <SearchPalette
+          open
+          onOpenChange={() => {}}
+          subjects={subjects}
+          items={[{ ...items[0]!, dueAt: new Date(Date.now() + 864e5).toISOString() }]}
+          resources={[]}
+          prerequisitesKnown
+        />
+      </FilesProvider>,
+    )
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent(/Informe de péndulo.*Mañana/)
+    // On Hoy already: it is not offered.
+    expect(screen.queryByRole('option', { name: 'Hoy' })).toBeNull()
+    await user.click(screen.getByRole('option', { name: 'Finales' }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/finales' })
+  })
+
+  it('gets to a section by name, and to one setting by what it does', async () => {
+    const user = userEvent.setup()
+    mountAcademic()
+    const box = screen.getByRole('combobox')
+    await user.type(box, 'carr{Enter}')
+    expect(navigate).toHaveBeenLastCalledWith({ to: '/plan' })
+    await user.clear(box)
+    await user.type(box, 'modo oscuro{Enter}')
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: '/settings',
+      search: { seccion: 'apariencia' },
+    })
+  })
+
+  it('turns what was typed into a date or a question, first when it is one', async () => {
+    const user = userEvent.setup()
+    const onCapture = vi.fn()
+    const onAsk = vi.fn()
+    render(
+      <FilesProvider access={null}>
+        <SearchPalette
+          open
+          onOpenChange={() => {}}
+          subjects={subjects}
+          items={[]}
+          resources={[]}
+          prerequisitesKnown
+          onCapture={onCapture}
+          onAsk={onAsk}
+        />
+      </FilesProvider>,
+    )
+    const box = screen.getByRole('combobox')
+    await user.type(box, 'parcial de física mañana')
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent(
+      /Agregar “Parcial de física”.*Física I · Mañana/,
+    )
+    await user.keyboard('{Enter}')
+    expect(onCapture).toHaveBeenCalledWith('parcial de física mañana')
+
+    await user.clear(box)
+    await user.type(box, '¿qué hago con física?{Enter}')
+    expect(onAsk).toHaveBeenCalledWith('¿qué hago con física?')
+
+    // A plain search still opens what it found.
+    await user.clear(box)
+    await user.type(box, 'fisica{Enter}')
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: '/courses/$courseId',
+      params: { courseId: 'fis' },
+    })
   })
 })

@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +7,6 @@ import { AcademicShell } from '@/components/academic-shell'
 import { renderRoute } from '../../../tests/unit/helpers/render-route'
 import { AssistantPanel } from './assistant-panel'
 import { AssistantSettingsSection } from './assistant-settings'
-import { BriefingCard } from './briefing-card'
 import type * as ContextModule from './context'
 import { ASSISTANT_STORAGE_KEY, saveAssistantSettings } from './storage'
 
@@ -23,45 +21,45 @@ beforeEach(() => window.localStorage.clear())
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Ajustes → Asistente', () => {
-  it('explains where the key lives and that requests go straight to Anthropic', () => {
+  it('keeps where the key lives and what is sent one closed line away', () => {
     render(<AssistantSettingsSection />)
-    expect(screen.getByRole('heading', { name: 'Asistente' })).toBeInTheDocument()
-    expect(screen.getByText(/solo en este dispositivo/)).toBeInTheDocument()
-    expect(screen.getByText(/directo de tu dispositivo a Anthropic/)).toBeInTheDocument()
-    expect(screen.getByText(/Le pagás a Anthropic/)).toBeInTheDocument()
+    const small = screen.getByText('Qué se envía').closest('details')!
+    expect(small.open).toBe(false)
+    expect(small).toHaveTextContent('directo a Anthropic')
+    expect(small).toHaveTextContent('La clave queda solo en este dispositivo')
     expect(screen.getByRole('combobox', { name: 'Modelo' })).toHaveValue('claude-sonnet-5-5')
   })
 
   it('asks for a key before saving', async () => {
     const user = userEvent.setup()
     render(<AssistantSettingsSection />)
-    await user.click(screen.getByRole('button', { name: 'Guardar clave' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Pegá tu clave de Anthropic.')
   })
 
   it('saves the key on this device, shows only its last digits, and deletes it', async () => {
     const user = userEvent.setup()
     render(<AssistantSettingsSection />)
-    await user.type(screen.getByLabelText('Clave de API de Anthropic'), KEY)
+    await user.type(screen.getByLabelText('Clave de Anthropic'), KEY)
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Modelo' }),
       'claude-haiku-5-5',
     )
-    await user.click(screen.getByRole('button', { name: 'Guardar clave' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(JSON.parse(window.localStorage.getItem(ASSISTANT_STORAGE_KEY)!)).toEqual({
       apiKey: KEY,
       model: 'claude-haiku-5-5',
     })
-    expect(screen.getByText(/termina en …9876/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/9876$/)).toHaveValue('')
     expect(document.body.textContent).not.toContain(KEY)
 
     await user.click(screen.getByRole('button', { name: 'Borrar clave' }))
     expect(window.localStorage.getItem(ASSISTANT_STORAGE_KEY)).toBeNull()
-    expect(screen.getByText('Todavía no cargaste una clave.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Borrar clave' })).toBeNull()
   })
 
-  it('"Probar clave" reports an invalid key in Spanish', async () => {
+  it('"Probar" reports an invalid key in Spanish', async () => {
     const fetchMock = vi.fn(
       async () =>
         new Response(JSON.stringify({ error: { type: 'authentication_error' } }), {
@@ -71,8 +69,8 @@ describe('Ajustes → Asistente', () => {
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     render(<AssistantSettingsSection />)
-    await user.type(screen.getByLabelText('Clave de API de Anthropic'), KEY)
-    await user.click(screen.getByRole('button', { name: 'Probar clave' }))
+    await user.type(screen.getByLabelText('Clave de Anthropic'), KEY)
+    await user.click(screen.getByRole('button', { name: 'Probar' }))
 
     expect(await screen.findByText(/La clave no es válida/)).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -85,8 +83,8 @@ describe('Ajustes → Asistente', () => {
 describe('AssistantPanel', () => {
   it('without a key, points to Ajustes instead of a chat', async () => {
     renderRoute(() => <AssistantPanel open onOpenChange={vi.fn()} onProposeItem={vi.fn()} />)
-    expect(await screen.findByRole('dialog', { name: 'Asistente' })).toBeInTheDocument()
-    const link = screen.getByRole('link', { name: /Configurar el asistente/ })
+    expect(await screen.findByRole('dialog', { name: 'Agente' })).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Poner la clave' })
     expect(link).toHaveAttribute('href', '/settings?seccion=asistente')
     expect(screen.queryByRole('textbox', { name: 'Tu pregunta' })).not.toBeInTheDocument()
   })
@@ -104,7 +102,7 @@ describe('AssistantPanel', () => {
     renderRoute(() => (
       <AssistantPanel open onOpenChange={onOpenChange} onProposeItem={vi.fn()} />
     ))
-    await screen.findByRole('dialog', { name: 'Asistente' })
+    await screen.findByRole('dialog', { name: 'Agente' })
     await user.keyboard('{Escape}')
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
@@ -114,18 +112,6 @@ describe('AssistantPanel', () => {
       <AssistantPanel open={false} onOpenChange={vi.fn()} onProposeItem={vi.fn()} />
     ))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-})
-
-describe('BriefingCard', () => {
-  it('renders nothing without a key', () => {
-    const client = new QueryClient()
-    const { container } = render(
-      <QueryClientProvider client={client}>
-        <BriefingCard />
-      </QueryClientProvider>,
-    )
-    expect(container.querySelector('section')).toBeNull()
   })
 })
 

@@ -310,6 +310,7 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["prerequisite_kind"]
           required_curriculum_subject_id: string
+          requires: string
         }
         Insert: {
           created_at?: string
@@ -317,6 +318,7 @@ export type Database = {
           id?: string
           kind: Database["public"]["Enums"]["prerequisite_kind"]
           required_curriculum_subject_id: string
+          requires: string
         }
         Update: {
           created_at?: string
@@ -324,6 +326,7 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["prerequisite_kind"]
           required_curriculum_subject_id?: string
+          requires?: string
         }
         Relationships: [
           {
@@ -621,6 +624,7 @@ export type Database = {
           completed_at: string | null
           created_at: string
           curriculum_subject_id: string
+          failed_finals: number
           grade: number | null
           id: string
           notes: string | null
@@ -633,6 +637,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           curriculum_subject_id: string
+          failed_finals?: number
           grade?: number | null
           id?: string
           notes?: string | null
@@ -645,6 +650,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           curriculum_subject_id?: string
+          failed_finals?: number
           grade?: number | null
           id?: string
           notes?: string | null

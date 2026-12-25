@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { StatusGlyph, statusLabel } from '@/components/academic-status'
-import { statusChipClass } from '@/components/academic-status-vocabulary'
 import { ENTRY_OPTIONS, entryValueOf, type EntryOption } from '@/domain/progress-entry'
 import type { StoredSubjectStatus, SubjectStatus } from '@/domain/types'
 import { cn } from '@/lib/utils'
@@ -154,8 +153,6 @@ export function StatusControl({
   const displayStatus = status === 'available' || status === 'blocked' ? status : current
   const displayLabel = displayStatus === null ? 'Sin marcar' : statusLabel(displayStatus)
 
-  const shown = displayStatus ?? 'pending'
-
   return (
     // Only the trigger takes layout space, so a row can centre it against its own
     // content. Save feedback lives INSIDE the trigger (the chevron turns into a
@@ -171,34 +168,16 @@ export function StatusControl({
           aria-haspopup="true"
           disabled={saving}
           onClick={toggle}
-          className={cn(
-            // A tinted chip in the status's own tone: the column of chips is what
-            // makes a long list scannable. 32px visible, 44px to the touch (the
-            // ::after extends the hit area without changing the row's height).
-            'relative inline-flex h-8 items-center gap-1.5 rounded-md border border-transparent px-2.5 text-xs font-medium whitespace-nowrap',
-            'after:absolute after:inset-x-0 after:-inset-y-1.5',
-            'transition-shadow duration-150 hover:ring-1 hover:ring-current/30',
-            statusChipClass(shown),
-            variant === 'full' ? 'min-w-36 justify-between' : 'min-w-28 justify-between',
-            saving && 'cursor-wait',
-          )}
+          className={cn('status-trigger', variant === 'compact' ? 'min-w-28' : 'min-w-32')}
         >
           {saving ? (
             <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />
-          ) : variant === 'full' ? (
-            <StatusGlyph status={shown} className="text-current" />
           ) : null}
           <span className="flex-1 text-left">{displayLabel}</span>
           {saved ? (
             <Check aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2.5} />
           ) : (
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                'size-3.5 shrink-0 opacity-70 transition-transform',
-                open && 'rotate-180',
-              )}
-            />
+            <ChevronDown aria-hidden="true" className="status-chevron shrink-0" />
           )}
         </button>
       </div>

@@ -113,7 +113,14 @@ export async function renderScreen(screen: ReactNode, backend: CampusBackend) {
       </QueryClientProvider>
     ),
   })
-  const paths = ['/plan', '/plan/progress', '/courses', '/courses/$courseId', '/onboarding']
+  const paths = [
+    '/plan',
+    '/plan/progress',
+    '/courses',
+    '/courses/$courseId',
+    '/onboarding',
+    '/finales',
+  ]
   const children = paths.map((path) =>
     createRoute({ getParentRoute: () => root, path, component: () => null }),
   )

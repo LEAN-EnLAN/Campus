@@ -122,11 +122,7 @@ export function SubjectBoardView({ subjects }: { subjects?: readonly SubjectView
       />
 
       {board.offBoard.length > 0 ? (
-        <p className="text-ink-muted text-xs">
-          {board.offBoard.length}{' '}
-          {board.offBoard.length === 1 ? 'materia no entra' : 'materias no entran'} en el
-          tablero (bloqueadas, sin marcar o desaprobadas). Mirálas en la vista Lista.
-        </p>
+        <p className="text-ink-muted text-xs">{board.offBoard.length} más en la lista</p>
       ) : null}
     </div>
   )

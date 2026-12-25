@@ -16,6 +16,7 @@ import type {
   Term,
   UserSubjectState,
 } from '@/domain/types'
+import type { StudyData } from '@/domain/study-data'
 import type { EventName } from '@/lib/telemetry/track'
 
 /**
@@ -90,6 +91,16 @@ export interface CampusBackend {
       /** A short-lived URL (60 min) to open or download a `file` resource. */
       openUrl(resource: Resource): Promise<string>
     }
+  }
+
+  /**
+   * The study plan: goals, sittings and how the student studies. One document,
+   * replaced whole by a pure function of the previous one. Local only for now:
+   * Cloud has no table for it, so it leaves this out and the screens say so.
+   */
+  study?: {
+    get(): Promise<StudyData>
+    update(change: (current: StudyData) => StudyData): Promise<StudyData>
   }
 
   /*
@@ -182,6 +193,10 @@ export interface SetSubjectStatusInput {
   /** `null` clears the stored status, returning the subject to derived state. */
   status: StoredSubjectStatus | null
   grade?: number | null
+  /** The ciclo lectivo of the cursada, as a date in it. Absent keeps what is stored. */
+  startedAt?: string | null
+  /** Aplazos so far. Absent keeps what is stored. */
+  failedFinals?: number
   /** The subject is one the student typed in, not a catalog row. */
   manual?: boolean
 }

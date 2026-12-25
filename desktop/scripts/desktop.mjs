@@ -7,7 +7,7 @@
  *   dev           build the React app once, then run the Tauri shell (debug)
  *   build         build the React app, then `tauri build` (release exe + NSIS installer)
  *   serve         run `campus-serve` on http://127.0.0.1:4815 over dist/ (browser twin)
- *   check         cargo fmt --check, clippy -D warnings, tests
+ *   check         cargo fmt --check, clippy -D warnings, tests (and the Swift helper's, on macOS)
  *   contract      Node-vs-Rust Vault API diff (desktop/scripts/contract.mjs)
  *   first-launch  runtime journey on the release exe (desktop/scripts/first-launch.mjs)
  *   bench         startup time over repeated launches (desktop/scripts/startup-bench.mjs)
@@ -73,7 +73,8 @@ function toolchainEnv() {
   env.CXX_x86_64_pc_windows_msvc = 'clang-cl'
   env.AR_x86_64_pc_windows_msvc = 'llvm-lib'
   env.RC = 'llvm-rc'
-  const llvm = process.env.CAMPUS_LLVM_BIN ?? join(homedir(), 'scoop', 'apps', 'llvm', 'current', 'bin')
+  const llvm =
+    process.env.CAMPUS_LLVM_BIN ?? join(homedir(), 'scoop', 'apps', 'llvm', 'current', 'bin')
   env[pathKey] = [llvm, env[pathKey]].join(delimiter)
   return env
 }
@@ -107,7 +108,8 @@ const buildFrontend = () => {
   // generated, owned by the web app, and must never be committed from here —
   // so it is restored, but only when it was clean before (never discard edits).
   const tree = 'src/routeTree.gen.ts'
-  const isDirty = () => spawnSync('git', ['diff', '--quiet', '--', tree], { cwd: REPO }).status === 1
+  const isDirty = () =>
+    spawnSync('git', ['diff', '--quiet', '--', tree], { cwd: REPO }).status === 1
   const wasDirty = isDirty()
   pnpm(['build'], viteEnv())
   if (!wasDirty && isDirty()) {
@@ -131,8 +133,26 @@ switch (command) {
     break
   }
   case 'serve': {
+    // The dictation helper is found next to the server's own executable.
+    if (process.platform === 'darwin')
+      run('/bin/sh', [
+        join(DESKTOP, 'native', 'dictation', 'build.sh'),
+        join(DESKTOP, 'target', 'release', 'campus-dictation'),
+      ])
     cargo(
-      ['run', '--release', '-p', 'campus-server', '--features', 'http', '--bin', 'campus-serve', '--', '--dist', join(REPO, 'dist')],
+      [
+        'run',
+        '--release',
+        '-p',
+        'campus-server',
+        '--features',
+        'http',
+        '--bin',
+        'campus-serve',
+        '--',
+        '--dist',
+        join(REPO, 'dist'),
+      ],
       toolchainEnv(),
     )
     break
@@ -140,8 +160,13 @@ switch (command) {
   case 'check': {
     const env = toolchainEnv()
     cargo(['fmt', '--all', '--check'], env)
-    cargo(['clippy', '--workspace', '--all-features', '--all-targets', '--', '-D', 'warnings'], env)
+    cargo(
+      ['clippy', '--workspace', '--all-features', '--all-targets', '--', '-D', 'warnings'],
+      env,
+    )
     cargo(['test', '--workspace', '--all-features'], env)
+    if (process.platform === 'darwin')
+      run('node', [join(DESKTOP, 'native', 'dictation', 'tests', 'test.mjs')])
     break
   }
   case 'contract': {
@@ -150,7 +175,9 @@ switch (command) {
     break
   }
   case 'first-launch': {
-    const args = rest.includes('--exe') ? rest : ['--exe', join(DESKTOP, 'target', 'release', 'Campus.exe'), ...rest]
+    const args = rest.includes('--exe')
+      ? rest
+      : ['--exe', join(DESKTOP, 'target', 'release', 'Campus.exe'), ...rest]
     run('node', [join(HERE, 'first-launch.mjs'), ...args])
     break
   }

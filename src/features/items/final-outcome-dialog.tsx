@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Modal, ModalFooter, ModalHeader } from '@/components/ui/modal'
+import { afterFailedFinal, type StudyRules } from '@/domain/study-rules'
 
 export type FinalOutcome = 'passed' | 'failed' | 'absent'
 
@@ -46,6 +47,8 @@ export function FinalOutcomeDialog({
   open,
   title,
   subjectName,
+  rules = null,
+  failedFinals = 0,
   onConfirm,
   onClose,
 }: {
@@ -53,6 +56,10 @@ export function FinalOutcomeDialog({
   title: string
   /** The subject the Final belongs to, if any. */
   subjectName: string | null
+  /** The reglamento, when we read it: it decides what a failed final means. */
+  rules?: StudyRules | null
+  /** Aplazos before this one. */
+  failedFinals?: number
   onConfirm: (result: FinalOutcomeResult) => void
   onClose: () => void
 }) {
@@ -68,10 +75,14 @@ export function FinalOutcomeDialog({
   if (!open) return null
 
   const offersState = subjectName !== null && (outcome === 'passed' || outcome === 'failed')
+  // Under a reglamento we know, a failed final is an aplazo: the cursada stands
+  // until the last one. Without one, all we can offer is the student's own word.
+  const aplazo = outcome === 'failed' && rules ? afterFailedFinal(failedFinals, rules) : null
+  const asksGrade = offersState && update && aplazo === null
   const grade = parseGrade(gradeText)
   const outcomeError = submitted && outcome === null ? 'Elegí cómo te fue.' : null
   const gradeError =
-    submitted && offersState && update && grade === 'invalid' ? 'La nota va de 1 a 10.' : null
+    submitted && asksGrade && grade === 'invalid' ? 'La nota va de 1 a 10.' : null
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -80,7 +91,7 @@ export function FinalOutcomeDialog({
       firstOutcome.current?.focus()
       return
     }
-    if (offersState && update && grade === 'invalid') {
+    if (asksGrade && grade === 'invalid') {
       gradeInput.current?.focus()
       return
     }
@@ -88,7 +99,7 @@ export function FinalOutcomeDialog({
     onConfirm({
       outcome,
       updateSubject,
-      grade: updateSubject && grade !== 'invalid' ? grade : null,
+      grade: asksGrade && grade !== 'invalid' ? grade : null,
     })
   }
 
@@ -121,7 +132,6 @@ export function FinalOutcomeDialog({
                 value={value}
                 checked={outcome === value}
                 onChange={() => setOutcome(value)}
-                className="size-4 accent-[var(--color-accent)]"
               />
               {label}
             </label>
@@ -145,11 +155,20 @@ export function FinalOutcomeDialog({
                 type="checkbox"
                 checked={update}
                 onChange={(e) => setUpdate(e.target.checked)}
-                className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
+                className="mt-0.5"
               />
-              {`Marcar ${subjectName} como ${STATE_LABEL[outcome as 'passed' | 'failed']}`}
+              {aplazo
+                ? `Anotar el aplazo ${aplazo.failedFinals} de ${rules!.maxFailedFinals} en ${subjectName}`
+                : `Marcar ${subjectName} como ${STATE_LABEL[outcome as 'passed' | 'failed']}`}
             </label>
-            {update ? (
+            {aplazo ? (
+              <p role="status" className="text-ink-muted text-sm">
+                {aplazo.mustRetake
+                  ? `Con ${rules!.maxFailedFinals} aplazos hay que recursar (${rules!.name}), salvo que sea tu última materia. Confirmalo en tu departamento.`
+                  : `No perdés la cursada: sigue regularizada y podés volver a rendir (${rules!.name}).`}
+              </p>
+            ) : null}
+            {asksGrade ? (
               <TextField
                 ref={gradeInput}
                 label="Nota (opcional)"

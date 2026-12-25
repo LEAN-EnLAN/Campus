@@ -1,0 +1,190 @@
+/* Agregar (components/quick-capture): one line, and the pills it fills in. */
+.capture {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem 1.25rem;
+}
+.capture h2 {
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-label);
+}
+.capture-line {
+  width: 100%;
+  min-width: 0;
+  height: 2.25rem;
+  margin-top: -0.5rem;
+  background: none;
+  color: var(--c-ink);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-title);
+  letter-spacing: -0.015em;
+  caret-color: var(--c-accent);
+}
+/* The caret says it: this is the only line there is. */
+.capture-line:focus-visible {
+  outline: none;
+}
+.capture-line::placeholder {
+  color: var(--c-ink-3);
+  font-weight: var(--font-weight-label);
+}
+.capture-problem {
+  margin-top: -0.4rem;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-label);
+}
+.capture-pills,
+.capture-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.capture .capture-pill {
+  height: 2.25rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--c-fill-2);
+  color: var(--c-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-label);
+  font-variant-numeric: tabular-nums;
+}
+/* Nothing in it yet: an outline waiting. */
+.capture .capture-pill:is([data-empty], :placeholder-shown) {
+  background: none;
+  box-shadow: inset 0 0 0 var(--hairline) var(--color-field);
+  color: var(--c-ink-2);
+  font-weight: var(--font-weight-body);
+}
+.capture input.capture-pill::placeholder {
+  color: var(--c-ink-2);
+}
+.capture input.capture-pill[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--color-danger);
+}
+.capture .capture-pill:is(:focus, :focus-within) {
+  box-shadow: 0 0 0 2px var(--color-focus);
+  outline: none;
+}
+.capture-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.capture-select > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capture-select svg {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  opacity: 0.6;
+}
+.capture-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.capture-ask span {
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+}
+.capture-ask button {
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-label);
+}
+
+.capture-days {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(2.25rem, 1fr));
+  margin: 0 -0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.capture-days button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.2rem;
+  height: 3.6rem;
+  border-radius: var(--radius-lg);
+  color: var(--c-ink);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-label);
+  font-variant-numeric: tabular-nums;
+}
+.capture-days small {
+  color: var(--c-ink-2);
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+}
+.capture-days button:hover {
+  background: var(--c-fill-2);
+}
+.capture-days button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.capture-days button[data-today] span {
+  color: var(--color-accent-ink);
+}
+.capture-days i {
+  position: absolute;
+  bottom: 0.3rem;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--c-accent);
+}
+.capture-days button[aria-pressed='true'] {
+  background: var(--c-ink);
+}
+.capture-days button[aria-pressed='true'] :is(span, small) {
+  color: var(--c-canvas);
+}
+
+.capture-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.capture-said {
+  flex: 1 1 14rem;
+  min-width: 0;
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.capture-said strong {
+  color: var(--c-ink);
+  font-weight: var(--font-weight-label);
+}
+.capture-said p + p {
+  margin-top: 0.35rem;
+}
+@media (pointer: coarse) {
+  .capture .capture-pill,
+  .capture-ask button {
+    height: 2.75rem;
+  }
+}

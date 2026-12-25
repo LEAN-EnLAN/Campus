@@ -13,6 +13,7 @@ export function ProgressLine({
   total,
   label = 'materias',
   name,
+  note,
   className,
 }: {
   value: number
@@ -20,6 +21,8 @@ export function ProgressLine({
   label?: string
   /** Accessible name for the bar. Defaults to "Progreso: <label>". */
   name?: string
+  /** A second, quieter number beside the percentage. */
+  note?: string
   className?: string
 }) {
   const ratio = total === 0 ? 0 : value / total
@@ -34,7 +37,8 @@ export function ProgressLine({
           <span className="text-ink-muted">{label}</span>
         </span>
         <span className="text-ink-muted text-xs" data-numeric>
-          {percent}%
+          {note ? <span>{note} · </span> : null}
+          <span>{percent}%</span>
         </span>
       </div>
 

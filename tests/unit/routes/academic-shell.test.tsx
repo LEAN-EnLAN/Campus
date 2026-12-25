@@ -22,13 +22,13 @@ describe('mobile navigation', () => {
     mount('/today')
     const bar = await tabBar()
 
-    for (const name of ['Hoy', 'Plan', 'Materias', 'Calendario']) {
+    for (const name of ['Hoy', 'Finales', 'Carrera', 'Materias']) {
       expect(within(bar).getByRole('link', { name })).toBeInTheDocument()
     }
     expect(within(bar).getByRole('button', { name: 'Más' })).toBeInTheDocument()
   })
 
-  it('reaches Notas, Material and Ajustes in two taps', async () => {
+  it('reaches Notas, Calendario, Material and Ajustes in two taps', async () => {
     const user = userEvent.setup()
     mount('/today')
     const bar = await tabBar()
@@ -36,7 +36,7 @@ describe('mobile navigation', () => {
     await user.click(within(bar).getByRole('button', { name: 'Más' }))
 
     const more = await screen.findByRole('navigation', { name: 'Más secciones' })
-    for (const name of ['Notas', 'Material', 'Ajustes']) {
+    for (const name of ['Notas', 'Calendario', 'Material', 'Ajustes']) {
       expect(within(more).getByRole('link', { name })).toBeInTheDocument()
     }
   })
@@ -64,12 +64,12 @@ describe('floating add button', () => {
   const fab = () => screen.queryByRole('button', { name: 'Agregar entrega' })
 
   it('is shown where the page has no add control of its own', async () => {
-    mount('/today')
+    mount('/calendar')
     await tabBar()
     expect(fab()).toBeInTheDocument()
   })
 
-  it.each(['/courses/algebra-12', '/library', '/vault', '/settings'])(
+  it.each(['/today', '/courses/algebra-12', '/library', '/vault', '/settings'])(
     'is not rendered on %s',
     async (path) => {
       mount(path)

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { ArtIcon } from '@/components/art/icon'
+
 import { useKnowledge } from '@/lib/knowledge/provider'
 
 /**
@@ -46,64 +48,56 @@ export function QuickSwitcher({
   }
 
   return (
-    <div
-      className="bg-ink/30 pt-dialog-top fixed inset-0 z-40 flex items-start justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Abrir nota"
-        className="bg-paper-elevated border-rule w-full max-w-lg rounded-lg border shadow-sm"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value)
-            setCursor(0)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') onClose()
-            else if (e.key === 'ArrowDown') {
-              e.preventDefault()
-              setCursor((c) => Math.min(c + 1, results.length - 1))
-            } else if (e.key === 'ArrowUp') {
-              e.preventDefault()
-              setCursor((c) => Math.max(c - 1, 0))
-            } else if (e.key === 'Enter' && results[cursor]) {
-              e.preventDefault()
-              pick(results[cursor].path)
-            }
-          }}
-          placeholder="Abrir nota…"
-          aria-label="Buscar nota por título"
-          className="text-ink placeholder:text-ink-faint w-full border-none bg-transparent px-4 py-3 text-sm outline-none"
-        />
-        <ul
-          role="listbox"
-          aria-label="Resultados"
-          className="border-rule max-h-72 overflow-y-auto border-t py-1"
-        >
+    <div className="palette-place">
+      <div aria-hidden="true" className="palette-scrim" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label="Abrir nota" className="palette">
+        <div className="palette-field">
+          <ArtIcon name="buscar" />
+          <input
+            data-bare
+            ref={inputRef}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setCursor(0)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') onClose()
+              else if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setCursor((c) => Math.min(c + 1, results.length - 1))
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setCursor((c) => Math.max(c - 1, 0))
+              } else if (e.key === 'Enter' && results[cursor]) {
+                e.preventDefault()
+                pick(results[cursor].path)
+              }
+            }}
+            placeholder="Abrir nota…"
+            aria-label="Buscar nota por título"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+        <ul role="listbox" aria-label="Resultados" className="palette-list">
           {results.length === 0 && (
-            <li className="text-ink-muted px-4 py-3 text-sm">
+            <li className="palette-heading">
               {query ? 'Ninguna nota coincide.' : 'Todavía no hay notas en tu carpeta.'}
             </li>
           )}
           {results.map((r, i) => (
-            <li key={r.path} role="option" aria-selected={i === cursor}>
-              <button
-                type="button"
-                onClick={() => pick(r.path)}
-                onMouseEnter={() => setCursor(i)}
-                className={`flex w-full items-baseline justify-between gap-3 px-4 py-1.5 text-left text-sm ${
-                  i === cursor ? 'bg-paper-sunken text-ink' : 'text-ink-muted'
-                }`}
-              >
-                <span className="truncate">{r.title}</span>
-                <span className="text-ink-faint shrink-0 text-xs">{r.path}</span>
-              </button>
+            <li
+              key={r.path}
+              role="option"
+              aria-selected={i === cursor}
+              className="palette-row"
+              onPointerMove={() => setCursor(i)}
+              onClick={() => pick(r.path)}
+            >
+              <ArtIcon name="notas" active={i === cursor} />
+              <span className="palette-title">{r.title}</span>
+              <span className="palette-detail">{r.path}</span>
             </li>
           ))}
         </ul>

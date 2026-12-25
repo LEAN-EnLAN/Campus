@@ -17,7 +17,7 @@ export function MetricsConsentCheckbox({
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
+        className="mt-0.5"
       />
       {METRICS_CONSENT_LABEL}
     </label>

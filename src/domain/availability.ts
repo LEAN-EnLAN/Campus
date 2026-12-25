@@ -1,8 +1,9 @@
+import { cursadaYearOf, freeFinalUntilYear, type StudyRules } from './study-rules'
 import type {
   CurriculumSubject,
   MissingRequirement,
   PrerequisiteEdge,
-  PrerequisiteKind,
+  RequiredLevel,
   RequirementItem,
   StoredSubjectStatus,
   SubjectStatus,
@@ -25,33 +26,20 @@ import type {
  * is still populated), we do not overwrite it.
  */
 
-/** Statuses that satisfy a `to_take` (para cursar) correlativa. */
-const SATISFIES_TO_TAKE: ReadonlySet<SubjectStatus> = new Set<SubjectStatus>([
+const PASSED: ReadonlySet<SubjectStatus> = new Set<SubjectStatus>(['passed', 'equivalent'])
+const REGULARIZED: ReadonlySet<SubjectStatus> = new Set<SubjectStatus>([
   'regularized',
-  'passed',
-  'equivalent',
+  ...PASSED,
 ])
 
-/** Statuses that satisfy a `to_pass` (para rendir) correlativa. */
-const SATISFIES_TO_PASS: ReadonlySet<SubjectStatus> = new Set<SubjectStatus>([
-  'passed',
-  'equivalent',
-])
-
-function satisfies(kind: PrerequisiteKind, status: SubjectStatus): boolean {
-  switch (kind) {
-    case 'to_take':
-      return SATISFIES_TO_TAKE.has(status)
-    case 'to_pass':
-      return SATISFIES_TO_PASS.has(status)
-    case 'recommended':
-      // Advisory only — never blocks.
-      return true
-  }
+function levelOf(edge: PrerequisiteEdge): RequiredLevel {
+  return edge.requires ?? (edge.kind === 'to_pass' ? 'passed' : 'regularized')
 }
 
-function needsLabel(kind: PrerequisiteKind): MissingRequirement['needs'] {
-  return kind === 'to_pass' ? 'aprobar' : 'cursar'
+function satisfies(edge: PrerequisiteEdge, status: SubjectStatus): boolean {
+  // Advisory only — never blocks.
+  if (edge.kind === 'recommended') return true
+  return (levelOf(edge) === 'passed' ? PASSED : REGULARIZED).has(status)
 }
 
 export interface AvailabilityInput {
@@ -66,6 +54,8 @@ export interface AvailabilityInput {
    * student — the one claim the plan banner itself refuses to make.
    */
   prerequisitesKnown?: boolean
+  /** The reglamento de estudios, when it is one we read. Absent: no claim about finals. */
+  rules?: StudyRules | null
 }
 
 const TERM_SUFFIX: Record<CurriculumSubject['term'], string> = {
@@ -122,6 +112,7 @@ export function computeSubjectViews({
   prerequisites,
   states,
   prerequisitesKnown = true,
+  rules = null,
 }: AvailabilityInput): SubjectView[] {
   const stateById = new Map<string, UserSubjectState>()
   for (const state of states) stateById.set(state.curriculumSubjectId, state)
@@ -168,7 +159,7 @@ export function computeSubjectViews({
     for (const edge of requirementsOf.get(subject.id) ?? []) {
       const requiredStatus: SubjectStatus =
         storedStatusOf(edge.requiredCurriculumSubjectId) ?? 'pending'
-      const met = satisfies(edge.kind, requiredStatus)
+      const met = satisfies(edge, requiredStatus)
 
       const required = subjectById.get(edge.requiredCurriculumSubjectId)
       // Guarded above, but keep the narrowing explicit rather than asserting.
@@ -178,7 +169,7 @@ export function computeSubjectViews({
         curriculumSubjectId: required.id,
         name: nameOf.get(required.id) ?? required.name,
         kind: edge.kind,
-        needs: needsLabel(edge.kind),
+        needs: levelOf(edge) === 'passed' ? 'aprobar' : 'cursar',
       }
       // Advisory edges never block and are never listed as something to do.
       if (edge.kind !== 'recommended') requirements.push({ ...requirement, met })
@@ -198,12 +189,18 @@ export function computeSubjectViews({
     const status: SubjectStatus =
       stored ?? (blockedToTake ? 'blocked' : claimsNothing ? 'pending' : 'available')
 
+    const cursadaYear = stored === 'regularized' ? cursadaYearOf(state?.startedAt) : null
+
     return {
       ...subject,
       name: nameOf.get(subject.id) ?? subject.name,
       status,
       grade: state?.grade ?? null,
       notes: state?.notes ?? null,
+      cursadaYear,
+      failedFinals: state?.failedFinals ?? 0,
+      freeFinalUntil:
+        rules && cursadaYear !== null ? freeFinalUntilYear(cursadaYear, rules) : null,
       missingRequirements: missing,
       requirements,
       unlocks: [...(unlocksOf.get(subject.id) ?? [])],

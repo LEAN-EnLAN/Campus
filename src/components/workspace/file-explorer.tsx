@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { FileText, Folder, FolderOpen, Pencil, Trash2 } from 'lucide-react'
+import { useEffect, useState, type CSSProperties } from 'react'
+
+import { Button } from '@/components/ui/button'
 
 import { useVaultDir, useVaultMutations } from '@/features/vault/queries'
 import type { VaultEntry } from '@/lib/files/context'
@@ -16,6 +19,11 @@ import { vaultErrorMessage } from '@/lib/files/errors'
  */
 
 const join = (parent: string, name: string) => (parent === '' ? name : `${parent}/${name}`)
+
+/** Asked from outside the tree (its toolbar, the empty state). Each request is a new object. */
+export interface CreateRequest {
+  kind: 'note' | 'folder'
+}
 
 export interface ExplorerEvents {
   onOpen: (path: string) => void
@@ -35,18 +43,15 @@ const noteFileName = (name: string) => (/\.md$/i.test(name) ? name : `${name}.md
 
 export function FileExplorer({
   activePath,
-  createRequest = 0,
+  createRequest = null,
   ...events
 }: {
   activePath: string | null
-  /** Bump to open the "new note" name field (the empty-state action does). */
-  createRequest?: number
+  /** A new one opens the name field for a note or a folder. */
+  createRequest?: CreateRequest | null
 } & ExplorerEvents) {
   return (
-    <nav
-      aria-label="Archivos de tu carpeta"
-      className="flex h-full flex-col overflow-y-auto p-2"
-    >
+    <nav aria-label="Archivos de tu carpeta" className="notes-tree">
       <Directory
         path=""
         depth={0}
@@ -64,14 +69,14 @@ function Directory({
   depth,
   activePath,
   events,
-  createRequest = 0,
+  createRequest = null,
   alwaysOpen = false,
 }: {
   path: string
   depth: number
   activePath: string | null
   events: ExplorerEvents
-  createRequest?: number
+  createRequest?: CreateRequest | null
   alwaysOpen?: boolean
 }) {
   const { onOpen } = events
@@ -82,7 +87,7 @@ function Directory({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (path === '' && createRequest > 0) setCreating('note')
+    if (path === '' && createRequest) setCreating(createRequest.kind)
   }, [path, createRequest])
 
   const submitCreate = async () => {
@@ -112,7 +117,7 @@ function Directory({
   }
   if (dir.isError) {
     return (
-      <p role="alert" className="text-danger px-2 py-1 text-xs">
+      <p role="alert" className="notes-problem">
         No pudimos leer esta carpeta.
       </p>
     )
@@ -121,29 +126,10 @@ function Directory({
   const entries = dir.data ?? []
 
   return (
-    <div className="flex flex-col gap-px">
-      {path === '' && (
-        <div className="mb-1 flex gap-1 px-1">
-          <button
-            type="button"
-            onClick={() => setCreating(creating === 'note' ? null : 'note')}
-            className="border-rule text-ink-muted hover:text-ink rounded-md border px-2 py-0.5 text-xs"
-          >
-            + Nota
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreating(creating === 'folder' ? null : 'folder')}
-            className="border-rule text-ink-muted hover:text-ink rounded-md border px-2 py-0.5 text-xs"
-          >
-            + Carpeta
-          </button>
-        </div>
-      )}
-
+    <div className="grid gap-px">
       {creating && (
         <form
-          className="px-1 py-0.5"
+          className="notes-form"
           onSubmit={(e) => {
             e.preventDefault()
             void submitCreate()
@@ -163,10 +149,9 @@ function Directory({
             aria-label={
               creating === 'note' ? 'Nombre de la nota nueva' : 'Nombre de la carpeta nueva'
             }
-            className="border-rule w-full rounded-md border px-2 py-1 text-xs"
           />
           {error && (
-            <p role="alert" className="text-danger mt-0.5 text-xs">
+            <p role="alert" className="notes-problem">
               {error}
             </p>
           )}
@@ -213,7 +198,7 @@ function Entry({
   const [error, setError] = useState<string | null>(null)
 
   const isActive = activePath === path
-  const indent = { paddingLeft: `${depth * 0.75 + 0.25}rem` }
+  const indent = { '--depth': depth } as CSSProperties
 
   const submitRename = async () => {
     const name = draft.trim()
@@ -249,7 +234,7 @@ function Entry({
     return (
       <form
         style={indent}
-        className="py-0.5 pr-1"
+        className="notes-form"
         onSubmit={(e) => {
           e.preventDefault()
           void submitRename()
@@ -264,10 +249,9 @@ function Entry({
           }}
           onKeyDown={(e) => e.key === 'Escape' && setRenaming(false)}
           aria-label={`Renombrar ${entry.name}`}
-          className="border-rule w-full rounded-md border px-2 py-0.5 text-xs"
         />
         {error && (
-          <p role="alert" className="text-danger text-xs">
+          <p role="alert" className="notes-problem">
             {error}
           </p>
         )}
@@ -277,26 +261,24 @@ function Entry({
 
   return (
     <div>
-      <div
-        style={indent}
-        className={`group flex items-center gap-1 rounded-md pr-1 ${
-          isActive ? 'bg-paper-sunken text-ink font-medium' : 'text-ink-muted hover:text-ink'
-        }`}
-      >
+      <div style={indent} className="notes-entry" data-active={isActive || undefined}>
         <button
           type="button"
           onClick={() => (entry.kind === 'dir' ? setOpen(!open) : onOpen(path))}
           onDoubleClick={() => setRenaming(true)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left text-sm"
           aria-current={isActive ? 'true' : undefined}
           aria-expanded={entry.kind === 'dir' ? open : undefined}
         >
-          <span aria-hidden className="text-ink-faint w-3 shrink-0 text-center text-xs">
-            {entry.kind === 'dir' ? (open ? '▾' : '▸') : '·'}
-          </span>
+          {entry.kind !== 'dir' ? (
+            <FileText aria-hidden="true" />
+          ) : open ? (
+            <FolderOpen aria-hidden="true" />
+          ) : (
+            <Folder aria-hidden="true" />
+          )}
           <span className="truncate">{entry.name.replace(/\.md$/i, '')}</span>
         </button>
-        <span className="hidden shrink-0 gap-0.5 group-focus-within:flex group-hover:flex">
+        <span className="notes-entry-actions">
           <button
             type="button"
             onClick={() => {
@@ -304,17 +286,18 @@ function Entry({
               setRenaming(true)
             }}
             aria-label={`Renombrar ${entry.name}`}
-            className="text-ink-faint hover:text-ink px-1 text-xs"
+            className="notes-tool"
           >
-            ✎
+            <Pencil aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setConfirming(true)}
             aria-label={`Eliminar ${entry.name}`}
-            className="text-ink-faint hover:text-danger px-1 text-xs"
+            className="notes-tool"
+            data-danger
           >
-            ✕
+            <Trash2 aria-hidden="true" />
           </button>
         </span>
       </div>
@@ -324,32 +307,24 @@ function Entry({
           style={indent}
           role="alertdialog"
           aria-label={`Confirmar eliminación de ${entry.name}`}
-          className="py-1"
+          className="notes-ask"
         >
-          <p className="text-ink text-xs">
+          <p>
             ¿Eliminar <strong>{entry.name}</strong>? Va a la papelera de tu carpeta (
             <code className="text-2xs">.campus/trash/</code>), recuperable a mano.
           </p>
-          <div className="mt-1 flex gap-1">
-            <button
-              type="button"
-              onClick={() => void submitTrash()}
-              className="border-danger/40 text-danger rounded-md border px-2 py-0.5 text-xs"
-            >
+          <div>
+            <Button variant="danger" size="sm" onClick={() => void submitTrash()}>
               Eliminar
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="border-rule rounded-md border px-2 py-0.5 text-xs"
-            >
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
               Cancelar
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {error && !renaming && (
-        <p role="alert" style={indent} className="text-danger text-xs">
+        <p role="alert" style={indent} className="notes-problem">
           {error}
         </p>
       )}

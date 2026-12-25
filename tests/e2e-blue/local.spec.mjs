@@ -317,7 +317,7 @@ for (const size of VIEWPORTS) {
       // A real local resource mutation, not a synthetic fixture or hidden app API.
       await page.goto('/library')
       await page.getByRole('button', { name: 'Agregar material' }).first().click()
-      await page.getByLabel('Tipo', { exact: true }).selectOption('note')
+      await page.getByRole('button', { name: 'Escribir una nota' }).click()
       await page.getByRole('textbox', { name: /Título/ }).fill('Nota QA reproducible')
       await page.getByRole('textbox', { name: /Nota/ }).fill('Fixture sin datos personales.')
       await page.getByRole('button', { name: 'Guardar', exact: true }).click()

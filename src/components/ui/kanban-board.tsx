@@ -516,19 +516,12 @@ export function KanbanBoard<T extends KanbanCard>({
                 // 56px, which clips the last one with no sign that it is there.
                 // Growing avoids that; `shrink-0` keeps the track scrollable
                 // once there are more columns than room.
-                'bg-paper-sunken border-rule-soft flex shrink-0 grow basis-64 flex-col rounded-lg border',
+                'bg-fill-strong border-rule-soft flex shrink-0 grow basis-64 flex-col rounded-lg border',
                 'max-w-80',
                 isTarget && droppable && 'border-rule',
               )}
             >
               <header className="flex items-center gap-2 px-3 pt-3 pb-2">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    droppable ? 'bg-accent' : 'bg-rule',
-                  )}
-                />
                 <h3 className="text-ink truncate text-sm font-medium">{column.name}</h3>
                 {column.count !== undefined ? (
                   <span className="text-ink-muted text-xs" data-numeric>

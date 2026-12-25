@@ -224,7 +224,7 @@ describe('onboarding: the free-text path is honest about where it goes', () => {
     mount()
     await user.click(await screen.findByRole('button', { name: 'No encuentro mi carrera' }))
 
-    expect(screen.getByText(/se guarda en tu carpeta/i)).toBeInTheDocument()
+    expect(screen.getByText(/^Se guarda en esta computadora/)).toBeInTheDocument()
     expect(screen.queryByText(/Vamos a anotar que nos falta/)).toBeNull()
   })
 
@@ -378,8 +378,8 @@ describe('onboarding: real decisions and workspace', () => {
     mount({ folder: { name: 'Mi carpeta', path: '/campus' }, change })
 
     expect(
-      await screen.findByRole('complementary', { name: 'Espacio y resumen' }),
-    ).toHaveTextContent('En esta computadora: Mi carpeta')
+      await screen.findByRole('complementary', { name: 'Espacio de trabajo' }),
+    ).toHaveTextContent('Se guarda en esta computadora, en Mi carpeta.')
     await user.click(await screen.findByRole('button', { name: 'Cambiar espacio de trabajo' }))
     expect(change).toHaveBeenCalledOnce()
     expect(state.save).not.toHaveBeenCalled()

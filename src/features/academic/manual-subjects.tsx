@@ -17,7 +17,7 @@ import { useAddManualSubject, useRemoveManualSubject } from './queries'
  */
 
 export const manualSubjectsBanner =
-  'Tu carrera todavía no está en Campus. Cargá tus materias a mano y seguí tu avance. No calculamos correlatividades ni qué podés cursar.'
+  'Tu carrera todavía no está en Campus. No calculamos correlatividades.'
 
 const TERMS: { value: Term; label: string }[] = [
   { value: 'anual', label: 'Anual' },

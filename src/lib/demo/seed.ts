@@ -1,3 +1,6 @@
+import type { StudyData } from '@/domain/study-data'
+import { addDays, studyDayOf } from '@/domain/study-plan'
+import { cursadaDate } from '@/domain/study-rules'
 import type { AcademicItemKind, StoredSubjectStatus } from '@/domain/types'
 import type { CampusBackend, CreateResourceInput } from '@/lib/backends/types'
 
@@ -135,6 +138,85 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
   },
 ]
 
+/**
+ * What this student set out to study and how the last nights went. Two plans, so
+ * the order shows, and a few skipped nights, so the cushion does.
+ */
+export function demoStudy(now: Date): StudyData {
+  const today = studyDayOf(now)
+  const created = now.toISOString()
+  // [days ago, exercises, minutes, how it felt]
+  const nights = [
+    [8, 33, 58, 'right'],
+    [7, 34, 55, 'more'],
+    [5, 33, 52, 'more'],
+    [4, 33, 49, 'right'],
+    [2, 34, 56, 'more'],
+    [1, 33, 50, 'right'],
+  ] as const
+  return {
+    preferences: {
+      part: 'night',
+      simple: false,
+      ready: true,
+      travel: 30,
+      week: [1, 2, 3, 4, 5].flatMap((day) => [
+        { id: `work-${day}`, kind: 'work' as const, day: day as 1, from: '09:00', to: '17:00' },
+        ...(day === 2 || day === 4
+          ? [
+              {
+                id: `class-${day}`,
+                kind: 'class' as const,
+                day: day as 2,
+                from: '19:00',
+                to: '22:30',
+              },
+            ]
+          : []),
+      ]),
+    },
+    goals: [
+      {
+        id: 'demo-analisis',
+        title: 'Análisis Matemático II',
+        subjectId: 'analisis-matematico-ii-9',
+        unit: 'ejercicios',
+        total: 500,
+        studyDays: 15,
+        startsOn: addDays(today, -8),
+        dueOn: addDays(today, 12),
+        createdAt: created,
+      },
+      {
+        id: 'demo-fisica',
+        title: 'Final de Física I',
+        subjectId: 'fisica-i-3',
+        unit: 'temas',
+        total: 24,
+        studyDays: 10,
+        startsOn: today,
+        dueOn: addDays(today, 13),
+        createdAt: created,
+      },
+    ],
+    sessions: nights.map(([ago, amount, minutes, feeling]) => ({
+      id: `demo-${ago}`,
+      goalId: 'demo-analisis',
+      day: addDays(today, -ago),
+      startedAt: `${addDays(today, -ago)}T23:00:00.000Z`,
+      minutes,
+      amount,
+      feeling,
+    })),
+  }
+}
+
+/** When this student took the subjects whose final is still pending. */
+export const DEMO_CURSADAS: Readonly<Record<string, { yearsAgo: number; failed: number }>> = {
+  'fisica-i-3': { yearsAgo: 2, failed: 1 },
+  'sintaxis-y-semantica-de-los-lenguajes-13': { yearsAgo: 1, failed: 0 },
+}
+
 export function demoResources(planSourceUrl: string | null): CreateResourceInput[] {
   const resources: CreateResourceInput[] = [
     {
@@ -218,8 +300,21 @@ export async function seedDemo(backend: CampusBackend, now: Date = new Date()): 
   })
 
   await backend.academic.setSubjectStatuses(
-    DEMO_PROGRESS.map(([curriculumSubjectId, status]) => ({ curriculumSubjectId, status })),
+    DEMO_PROGRESS.map(([curriculumSubjectId, status]) => {
+      const cursada = DEMO_CURSADAS[curriculumSubjectId]
+      return {
+        curriculumSubjectId,
+        status,
+        ...(cursada
+          ? {
+              startedAt: cursadaDate(now.getFullYear() - cursada.yearsAgo),
+              failedFinals: cursada.failed,
+            }
+          : {}),
+      }
+    }),
   )
+  await backend.study?.update(() => demoStudy(now))
 
   for (const item of DEMO_ITEMS) {
     const created = await backend.items.create({

@@ -1,13 +1,4 @@
-import {
-  BookMarked,
-  CalendarDays,
-  GraduationCap,
-  Library,
-  NotebookPen,
-  Settings,
-  Sun,
-  type LucideIcon,
-} from 'lucide-react'
+import type { ArtIconName } from './art/icon'
 
 /**
  * What the app's navigation IS, as data.
@@ -21,20 +12,32 @@ import {
 export interface NavItem {
   to: string
   label: string
-  icon: LucideIcon
+  icon: ArtIconName
+  /** What studying is about: large in the rail. The rest is chrome. */
+  main?: boolean
   /** Gets its own tab on a phone. Everything else lives behind "Más". */
   primary?: boolean
 }
 
 export const NAV: NavItem[] = [
-  { to: '/today', label: 'Hoy', icon: Sun, primary: true },
-  { to: '/plan', label: 'Plan', icon: GraduationCap, primary: true },
-  { to: '/courses', label: 'Materias', icon: BookMarked, primary: true },
-  { to: '/calendar', label: 'Calendario', icon: CalendarDays, primary: true },
-  { to: '/vault', label: 'Notas', icon: NotebookPen },
-  { to: '/library', label: 'Material', icon: Library },
-  { to: '/settings', label: 'Ajustes', icon: Settings },
+  { to: '/today', label: 'Hoy', icon: 'hoy', main: true, primary: true },
+  { to: '/finales', label: 'Finales', icon: 'finales', main: true, primary: true },
+  { to: '/plan', label: 'Carrera', icon: 'carrera', main: true, primary: true },
+  { to: '/courses', label: 'Materias', icon: 'materias', main: true, primary: true },
+  { to: '/vault', label: 'Notas', icon: 'notas', main: true },
+  { to: '/calendar', label: 'Calendario', icon: 'calendario' },
+  { to: '/library', label: 'Material', icon: 'material' },
+  { to: '/settings', label: 'Ajustes', icon: 'ajustes' },
 ]
+
+/**
+ * ⌘1 to ⌘8 go to the sections, in order. Only in Campus's own window: in a browser
+ * those keys belong to its tabs, and a hint that does something else is worse than none.
+ */
+export const APP_KEYS =
+  typeof navigator !== 'undefined' &&
+  /AppleWebKit/.test(navigator.userAgent) &&
+  !/(Safari|Chrome|jsdom)\//.test(navigator.userAgent)
 
 /** The tabs a phone shows directly. */
 export const TAB_ITEMS = NAV.filter((item) => item.primary)
@@ -57,11 +60,19 @@ export function isInMore(pathname: string): boolean {
 /**
  * Routes where the floating "+" must not appear.
  *
- * A course already has its own "Agregar entrega"; the material page IS an add
+ * Hoy has the composer and Finales its own button; a course already has its own "Agregar entrega"; the material page IS an add
  * form; the vault is an editor the button would sit on top of; settings has
  * nothing to add. Everywhere else the button is the thumb's way to capture.
  */
-const NO_FLOATING_ADD = [/^\/courses\/[^/]+/, /^\/library/, /^\/vault/, /^\/settings/]
+const NO_FLOATING_ADD = [
+  /^\/$/,
+  /^\/today/,
+  /^\/finales/,
+  /^\/courses\/[^/]+/,
+  /^\/library/,
+  /^\/vault/,
+  /^\/settings/,
+]
 
 export function showsFloatingAdd(pathname: string): boolean {
   return !NO_FLOATING_ADD.some((pattern) => pattern.test(pathname))

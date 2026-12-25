@@ -29,6 +29,7 @@ export function applyHypotheses(
       status,
       grade: real?.grade ?? null,
       startedAt: real?.startedAt ?? null,
+      failedFinals: real?.failedFinals ?? 0,
       completedAt: real?.completedAt ?? null,
       notes: real?.notes ?? null,
     })

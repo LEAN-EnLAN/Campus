@@ -4,6 +4,8 @@
 //!   WebView ── campus://localhost/… ──► Campus::respond
 //!                                         ├─ /__campus/vault/*  → campus_server::api → campus_core
 //!                                         ├─ /__campus/agent/*  → campus_server::agent → the student's own CLIs, dictation
+//!                                         ├─ /__campus/sources/* → campus_server::sources → what the folder says
+//!                                         ├─ /__campus/voice/*  → campus_server::voice → scripts, said out loud here
 //!                                         └─ everything else    → embedded dist/ (+ token in index.html)
 //! ```
 //!
@@ -12,6 +14,9 @@
 //! the page's only door to the disk is the Vault API, confined to the allowed
 //! roots (the user's home unless `CAMPUS_VAULT_ALLOWED_ROOTS` says otherwise).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[cfg(target_os = "macos")]
+mod mac;
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -114,6 +119,8 @@ fn trace(event: &str, started: Instant) {
 /// `CAMPUS_QA_SCRIPT=<file.js>` runs in the page after every load, and whatever
 /// it POSTs to `/__qa/report` is appended to `CAMPUS_QA_REPORT=<file>`.
 /// `CAMPUS_QA_STORE=<32 hex digits>` keeps that run's localStorage apart.
+/// `POST /__qa/bar` presses the side bar's button named in its body, or with none
+/// draws the bar into `CAMPUS_QA_BAR=<file.png>`.
 #[cfg(debug_assertions)]
 mod qa {
     use std::io::Write;
@@ -174,13 +181,20 @@ fn open_externally(url: &tauri::Url) {
 
 /// The window has no title bar on a Mac, so the page asks for the two things a
 /// title bar did (`src/app/window-chrome.ts`). Tauri's own way is a capability,
-/// and this page has none: here it can move and zoom its window, nothing else.
+/// and this page has none: here it can move and zoom its window and say what its side
+/// bar holds, nothing else.
 #[cfg(target_os = "macos")]
 fn window_gesture(app: &AppHandle, request: &tauri::http::Request<Vec<u8>>) -> Option<Vec<u8>> {
     use tauri::Manager;
 
     let what = request.uri().path().strip_prefix("/__window/")?;
-    if request.method() == tauri::http::Method::POST
+    // As in `api::admit`: a page that says it is another one gets nothing.
+    let foreign = request
+        .headers()
+        .get("origin")
+        .is_some_and(|origin| !ORIGINS.iter().any(|own| origin == own));
+    if !foreign
+        && request.method() == tauri::http::Method::POST
         && let Some(window) = app.get_webview_window("main")
     {
         if what == "state" {
@@ -190,6 +204,12 @@ fn window_gesture(app: &AppHandle, request: &tauri::http::Request<Vec<u8>>) -> O
             } else {
                 b"window".to_vec()
             });
+        }
+        if what == "rail" {
+            if let Ok(state) = serde_json::from_slice(request.body()) {
+                mac::rail::show(app, state);
+            }
+            return Some(Vec::new());
         }
         let _ = match what {
             "drag" => window.start_dragging(),
@@ -204,7 +224,7 @@ fn window_gesture(app: &AppHandle, request: &tauri::http::Request<Vec<u8>>) -> O
 /// No agent run and no open microphone may outlive the window.
 fn stop_children() {
     if let Some(campus) = CAMPUS.get() {
-        campus.agent.shutdown();
+        campus.shutdown();
     }
 }
 
@@ -231,7 +251,7 @@ fn main() {
         eprintln!("[campus] CAMPUS_VAULT_ALLOWED_ROOTS: ignored \"{entry}\"");
     }
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol(SCHEME, |ctx, request, responder| {
             #[cfg(target_os = "macos")]
             if let Some(said) = window_gesture(ctx.app_handle(), &request) {
@@ -239,7 +259,7 @@ fn main() {
                 return;
             }
             #[cfg(not(target_os = "macos"))]
-            let _ = ctx;
+            let _ = &ctx;
             let Some(campus) = CAMPUS.get().cloned() else {
                 responder.respond(
                     HttpResponse::builder()
@@ -255,6 +275,17 @@ fn main() {
                 responder.respond(HttpResponse::new(Vec::new()));
                 return;
             }
+            #[cfg(all(debug_assertions, target_os = "macos"))]
+            if request.uri().path() == "/__qa/bar" {
+                let id = String::from_utf8_lossy(request.body()).into_owned();
+                if !id.is_empty() {
+                    mac::rail::press(ctx.app_handle(), id);
+                } else if let Some(path) = std::env::var_os("CAMPUS_QA_BAR") {
+                    mac::rail::picture(ctx.app_handle(), path.into());
+                }
+                responder.respond(HttpResponse::new(Vec::new()));
+                return;
+            }
             // Disk work and long polls off the WebView thread.
             std::thread::spawn(move || {
                 let response = campus.respond(&to_request(&request));
@@ -262,6 +293,11 @@ fn main() {
             });
         })
         .setup(move |app| {
+            // The launch is over (see the end of `main`): now it may show a window.
+            #[cfg(target_os = "macos")]
+            if !qa_script_is_absent() {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
             let campus = Campus::new(
                 roots,
                 ApiOptions {
@@ -272,6 +308,14 @@ fn main() {
             );
             let _ = CAMPUS.set(Arc::new(campus));
 
+            #[cfg(target_os = "macos")]
+            {
+                app.set_menu(mac::menu::build(app.handle())?)?;
+                app.on_menu_event(|app, event| {
+                    mac::tell(app, mac::menu::asks(event.id().as_ref()))
+                });
+            }
+
             let url: tauri::Url = format!("{SCHEME}://localhost/").parse()?;
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url))
                 .title("Campus")
@@ -279,6 +323,8 @@ fn main() {
                 .min_inner_size(390.0, 600.0)
                 .center()
                 .visible(true)
+                // Files dropped on the window are the page's: it attaches them to a note.
+                .disable_drag_drop_handler()
                 .on_new_window(|url, _features| {
                     open_externally(&url);
                     NewWindowResponse::Deny
@@ -297,6 +343,20 @@ fn main() {
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
                 .hidden_title(qa_script_is_absent())
                 .traffic_light_position(tauri::LogicalPosition::new(22.0, 40.0));
+            // A test window stays behind everything and never takes the keyboard.
+            #[cfg(target_os = "macos")]
+            let builder = if qa_script_is_absent() {
+                builder
+            } else {
+                builder.focused(false).always_on_bottom(true)
+            };
+            // The page leaves the side bar to the window where the window has one.
+            #[cfg(target_os = "macos")]
+            let builder = if mac::rail::exists() {
+                builder.initialization_script("window.__CAMPUS_NATIVE_RAIL__ = true")
+            } else {
+                builder
+            };
             // A test window works on a throwaway folder: it says so, or it reads as a
             // Campus that lost everything.
             #[cfg(debug_assertions)]
@@ -325,10 +385,20 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while running Campus")
-        .run(|_app, event| {
-            if matches!(event, RunEvent::Exit) {
-                stop_children();
-            }
-        });
+        .expect("error while running Campus");
+    // tao activates every app it launches, `focused(false)` or not, and that takes the
+    // student to another Space. A prohibited app cannot be activated.
+    #[cfg(target_os = "macos")]
+    let app = {
+        let mut app = app;
+        if !qa_script_is_absent() {
+            app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
+        }
+        app
+    };
+    app.run(|_app, event| {
+        if matches!(event, RunEvent::Exit) {
+            stop_children();
+        }
+    });
 }

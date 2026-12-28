@@ -1,0 +1,492 @@
+/* When you study (features/study/day-sky): one sky, in the light of the hours picked,
+   and the week those hours have to fit in. The sky is drawn (DAYLIGHT, in
+   components/glass/shaders.ts) around the places this sheet gives to its parts. */
+.sky {
+  --gutter: 1.5rem;
+  --field: 15rem;
+  --lens: 2.75rem;
+  --horizon: 9.75rem;
+  --high: 3.875rem;
+  --low: 8.25rem;
+  /* What is studied under this light is in its colour. */
+  --ray: color-mix(
+    in oklab,
+    color-mix(
+      in oklab,
+      var(--ray-day) calc(var(--day) / (var(--day) + var(--dusk) + 0.0001) * 100%),
+      var(--ray-dusk)
+    ),
+    var(--ray-night) calc(var(--night) * 100%)
+  );
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radius-3xl);
+  background: var(--c-glass);
+  box-shadow: var(--glass-edge), var(--shadow-glass);
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* With the week under it, the days go on one side and what each has left on the other. */
+.sky[data-week] {
+  --gutter: 4rem;
+}
+.sky-field {
+  position: relative;
+  height: var(--field);
+}
+.sky-air {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Without a graphics card to draw it, a plain one. */
+.sky-field:not([data-drawn])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--plain-day);
+  mask-image: linear-gradient(black 55%, transparent);
+}
+.sky-field[data-part='dusk']:not([data-drawn])::before {
+  background: var(--plain-dusk);
+}
+.sky-field[data-part='night']:not([data-drawn])::before {
+  background: var(--plain-night);
+}
+
+/* The hours chosen, and what they come to. Between the two of them, always there. */
+.sky-says {
+  position: absolute;
+  top: var(--high);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  translate: -50% -50%;
+  color: var(--on-sky);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: var(--on-sky-shade);
+  white-space: nowrap;
+  pointer-events: none;
+
+  & strong {
+    font-family: var(--font-display);
+    font-size: var(--text-3xl);
+    font-weight: var(--font-weight-display);
+    letter-spacing: var(--tracking-large);
+    line-height: 1;
+    word-spacing: 0.08em;
+  }
+  & span {
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-title);
+  }
+}
+
+/* Everything that hangs from an hour is placed inside these two gutters. */
+.sky-axis {
+  position: absolute;
+  inset: 0 var(--gutter);
+}
+/* One is up while the other rests on the horizon; at dusk they cross. */
+[data-orb] {
+  --up: var(--day);
+  --size: 3rem;
+  /* The sun goes down into the haze; the moon waits a little over it. */
+  --down: calc(var(--low) + 1.75rem);
+  position: absolute;
+  top: calc(var(--down) - (var(--down) - var(--high)) * (var(--up) + var(--dusk) * 0.25));
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  translate: -50% -50%;
+
+  &[data-orb='night'] {
+    --up: var(--night);
+    --size: 2.75rem;
+    --down: var(--low);
+  }
+  /* A thumb needs more than the disc. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem;
+    border-radius: 50%;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--on-sky);
+    outline-offset: 4px;
+  }
+}
+.sky-field:not([data-drawn]) [data-orb] {
+  background: var(--plain-orb);
+}
+
+/* The pane, on the horizon: held by its middle or by an end. */
+.sky-hold {
+  position: absolute;
+  top: var(--horizon);
+  left: var(--from);
+  width: calc(var(--to) - var(--from));
+  height: var(--lens);
+  border-radius: var(--radius-md);
+  cursor: grab;
+  touch-action: pan-y;
+
+  &:focus-visible {
+    outline: 2px solid var(--c-ink);
+    outline-offset: 3px;
+  }
+}
+.sky-field:not([data-drawn]) .sky-hold {
+  background: var(--plain-lens);
+}
+.sky-grip {
+  position: absolute;
+  top: var(--horizon);
+  left: var(--from);
+  width: 1.75rem;
+  height: var(--lens);
+  /* Mostly outside: however short the pane, its middle is left to hold. */
+  --out: 1.25rem;
+  /* How far in its mark is. In an hour on a phone the two of them still make two. */
+  --in: max(
+    1.5px,
+    min(0.375rem, var(--span) * (100cqw - 2 * var(--gutter)) / 2 - 0.1875rem - 1.5px)
+  );
+  margin-left: calc(-1 * var(--out));
+  cursor: ew-resize;
+  touch-action: pan-y;
+
+  &[data-end='to'] {
+    left: var(--to);
+    margin-left: calc(var(--out) - 1.75rem);
+  }
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: calc(var(--out) + var(--in));
+    width: 0.1875rem;
+    height: 1rem;
+    border-radius: var(--radius-pill);
+    background: color-mix(in oklab, var(--on-day) calc(var(--day) * 100%), var(--on-sky));
+    translate: 0 -50%;
+    transition: height var(--spring-snap);
+  }
+  &[data-end='to']::after {
+    left: auto;
+    right: calc(var(--out) + var(--in));
+  }
+  &:hover::after,
+  .sky[data-held] &::after {
+    height: 1.5rem;
+  }
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 2px solid var(--c-ink);
+      outline-offset: 2px;
+    }
+  }
+}
+.sky[data-held] :is(.sky-hold, .sky-grip) {
+  cursor: grabbing;
+}
+.sky-hours {
+  position: absolute;
+  inset: auto var(--gutter) 0.25rem;
+  height: 1.125rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-label);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+  pointer-events: none;
+
+  & span {
+    position: absolute;
+    translate: -50% 0;
+  }
+}
+
+/* The week (features/settings/week-lanes): one lane per day. */
+.lanes {
+  --lane: 2.25rem;
+  position: relative;
+  margin: 0.25rem var(--gutter) 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+/* The pane's light comes down over the days. */
+.lanes-beam {
+  position: absolute;
+  inset-block: 2px;
+  left: var(--x);
+  width: var(--long);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--ray) 12%, transparent);
+  pointer-events: none;
+}
+.lane {
+  position: relative;
+  height: var(--lane);
+
+  & + &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--hairline);
+    background: var(--color-rule-soft);
+  }
+}
+.lane-name,
+.lane-left {
+  position: absolute;
+  top: 0;
+  width: var(--gutter);
+  line-height: var(--lane);
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+  text-align: center;
+  white-space: nowrap;
+}
+.lane-name {
+  right: 100%;
+  font-weight: var(--font-weight-title);
+}
+.lane-left {
+  left: 100%;
+  font-variant-numeric: tabular-nums;
+
+  [data-left] > & {
+    color: var(--c-ink);
+    font-weight: var(--font-weight-title);
+  }
+}
+.lane-free {
+  position: absolute;
+  inset-block: 2px;
+  left: var(--x);
+  width: var(--long);
+  border-radius: var(--radius-sm);
+  background: var(--ray-light), var(--ray);
+  pointer-events: none;
+}
+.lane-block {
+  --body: color-mix(in srgb, var(--c-ink) 7%, var(--color-paper-elevated));
+  position: absolute;
+  top: calc(var(--row) * var(--lane) + 2px);
+  left: var(--x);
+  width: var(--long);
+  height: calc(var(--rows) * var(--lane) - 4px);
+  container-type: size;
+  border-radius: var(--radius-sm);
+  background: var(--body);
+  color: var(--c-ink);
+  text-align: left;
+  cursor: grab;
+
+  &:hover {
+    --body: color-mix(in srgb, var(--c-ink) 11%, var(--color-paper-elevated));
+  }
+  & > span {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2rem;
+    padding-inline: 0.625rem;
+    overflow: hidden;
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  & svg {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  & b {
+    font-weight: var(--font-weight-title);
+  }
+  & em {
+    color: var(--c-ink-2);
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The way there: it comes out of nothing and arrives. */
+  & > i {
+    position: absolute;
+    inset-block: 0;
+    right: 100%;
+    width: var(--way);
+    background: linear-gradient(90deg, transparent, var(--body));
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  /* The two ends stretch it. */
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(10px, 25%);
+    cursor: ew-resize;
+  }
+  &::after {
+    inset: 0 0 0 auto;
+  }
+  &[data-ghost] {
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  &[data-open] {
+    box-shadow: 0 0 0 1.5px var(--c-ink);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--c-ink);
+    outline-offset: 2px;
+  }
+}
+@container (max-width: 7.25rem) {
+  .lane-block em {
+    display: none;
+  }
+}
+@container (max-width: 4.75rem) {
+  .lane-block b {
+    display: none;
+  }
+  .lane-block > span {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+.lanes[data-dragging] :is(.lane-block, .lane) {
+  cursor: grabbing;
+}
+
+.sky > .week-say {
+  margin: 1rem 1.125rem 1.125rem;
+}
+
+/* On a phone the hours go over the two of them, not between. */
+@container (max-width: 34rem) {
+  .sky[data-week] :is(.sky-axis, .sky-hours, .lanes) {
+    --gutter: 3.25rem;
+  }
+  .sky-grip {
+    --out: 1.5rem;
+  }
+  .lane-left {
+    font-size: var(--text-2xs);
+  }
+  .sky-says {
+    top: 2.75rem;
+  }
+  .sky-field {
+    --high: 6.75rem;
+    --low: 8.75rem;
+    --horizon: 10.75rem;
+    height: 16rem;
+  }
+}
+
+/* One commitment, open. */
+.lane-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+.lane-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+
+  & button {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    color: var(--c-ink-2);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-title);
+  }
+  & button:hover {
+    background: var(--color-fill);
+  }
+  & button[aria-pressed='true'] {
+    background: var(--c-ink);
+    color: var(--color-paper);
+  }
+}
+.lane-times {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+
+  & input {
+    width: 3.75rem;
+    min-height: var(--control);
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  & > button:first-of-type {
+    margin-left: auto;
+  }
+}
+
+/* Say it: the week as a sentence. */
+.week-say {
+  display: flex;
+  align-items: center;
+  height: var(--control-lg);
+  padding: 0 0.1875rem 0 0.875rem;
+  border-radius: var(--radius-md);
+  background: var(--control-bg);
+  box-shadow: var(--control-ring);
+  transition: box-shadow var(--duration-quick) var(--ease-out-quiet);
+}
+.week-say:focus-within {
+  background: var(--color-paper-elevated);
+  box-shadow: var(--focus-ring);
+}
+.week-say input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  font-size: var(--text-base);
+  outline: none;
+}
+.week-say input::placeholder {
+  color: var(--c-ink-2);
+}
+.week-say button {
+  display: grid;
+  place-items: center;
+  width: calc(var(--control-lg) - 0.375rem);
+  height: calc(var(--control-lg) - 0.375rem);
+  border-radius: calc(var(--radius-md) - 0.1875rem);
+  color: var(--c-ink-2);
+}
+.week-say button:hover {
+  background: var(--color-fill-strong);
+  color: var(--c-ink);
+}
+.week-note {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  padding-inline: 0.75rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

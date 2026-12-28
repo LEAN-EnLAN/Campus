@@ -52,7 +52,9 @@ const splitLines = (contents: string): Line[] => {
   const lines: Line[] = []
   let offset = 0
   for (const text of contents.split('\n')) {
-    lines.push({ text, offset })
+    // A note written on Windows keeps its line endings and its mark: neither is text.
+    const start = offset === 0 && text.startsWith('\ufeff') ? 1 : 0
+    lines.push({ text: text.slice(start).replace(/\r$/, ''), offset: offset + start })
     offset += text.length + 1
   }
   return lines

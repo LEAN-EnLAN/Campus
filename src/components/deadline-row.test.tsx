@@ -44,21 +44,15 @@ describe('DeadlineRow', () => {
     }
   })
 
-  // QA at 360px: checkbox + time + title + four buttons on one unwrapping line
-  // pushed /today to 414px wide. jsdom has no layout, so this pins the rules
-  // that let it wrap; the 360px browser sweep is what proves the result.
-  it('lets a narrow row wrap: the actions take their own line, long tokens break', () => {
+  // jsdom has no layout: this pins the rules, the browser proves the result.
+  it('is one button in a narrow row, and long tokens break', () => {
     const { container } = mount()
 
-    const row = container.firstElementChild as HTMLElement
-    expect(row).toHaveClass('@container')
-    expect(row.firstElementChild).toHaveClass('flex-wrap')
-
-    const actions = screen.getByRole('button', {
-      name: 'Editar Parcial SO editado 1794627566315',
-    }).parentElement
-    expect(actions).toHaveClass('@max-md:basis-full')
-
-    expect(screen.getByText('Parcial SO editado 1794627566315')).toHaveClass('wrap-anywhere')
+    expect(container.firstElementChild).toHaveClass('@container')
+    const icons = screen.getByRole('button', { name: `Editar ${item.title}` }).parentElement
+    expect(icons).toHaveClass('@max-md:hidden')
+    const more = screen.getByRole('button', { name: `Más acciones de ${item.title}` })
+    expect(more.parentElement).toHaveClass('@md:hidden')
+    expect(screen.getByText(item.title)).toHaveClass('wrap-anywhere')
   })
 })

@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router'
-import { Check } from 'lucide-react'
 
 import type { AcademicItem } from '@/domain/types'
 import { dueTimeLabel } from '@/features/items/due'
@@ -8,6 +7,8 @@ import { itemKindLabel } from '@/features/items/kind-label'
 import { cn } from '@/lib/utils'
 
 import { ItemRowActions } from './item-row-actions'
+import { DoneToggle } from './ui/done-toggle'
+import { ItemMoreMenu } from './ui/item-more-menu'
 
 // Re-exported: rows across the app import the label from here.
 export { itemKindLabel }
@@ -55,42 +56,32 @@ export function DeadlineRow({
   const time = dueTimeLabel(item)
   const done = item.status === 'done'
 
+  const noIcs = icsUnavailableReason(item)
+
   return (
-    // A container, so the row answers to its OWN width: in a narrow column the
-    // actions drop under the title instead of squeezing it to a sliver and
-    // pushing the whole page sideways (360px phones scrolled to 414px).
-    <div className={cn('group border-rule-soft @container border-b py-3', className)}>
-      <div className="flex flex-wrap items-start gap-x-3">
+    // A container, so the row answers to its OWN width: in a narrow column the four
+    // icons are one button, and with large text the words take a line of their own.
+    // The rule between rows belongs to the list; in a bare list the row draws it.
+    <div
+      className={cn(
+        'group border-rule @container py-3 in-[li+li]:border-t-(length:--hairline)',
+        className,
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {onToggle ? (
-          <button
-            type="button"
-            onClick={() => onToggle(!done)}
-            aria-pressed={done}
-            disabled={togglePending}
-            aria-busy={togglePending}
-            className={cn(
-              'relative mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150',
-              'disabled:cursor-progress disabled:opacity-50',
-              // The circle stays 20px because a 44px ring would wreck the row rhythm,
-              // but the HIT AREA is expanded to 44px with a pseudo-element. This is the
-              // most-tapped control in the app and it is used with a thumb.
-              'before:absolute before:-inset-3',
-              done
-                ? 'border-success bg-success text-on-tint'
-                : 'border-rule hover:border-ink-faint text-transparent',
-            )}
-          >
-            <Check aria-hidden="true" className="size-3" strokeWidth={3} />
-            <span className="sr-only">
-              {done ? `Marcar ${item.title} como pendiente` : `Marcar ${item.title} como hecho`}
-            </span>
-          </button>
+          <DoneToggle
+            title={item.title}
+            done={done}
+            pending={togglePending}
+            onToggle={onToggle}
+          />
         ) : null}
 
         <span
           data-numeric
           className={cn(
-            'mt-0.5 w-11 shrink-0 text-xs',
+            'min-w-11 shrink-0 text-xs',
             overdue ? 'text-danger font-medium' : 'text-ink-muted',
           )}
         >
@@ -102,7 +93,7 @@ export function DeadlineRow({
           )}
         </span>
 
-        <span className="min-w-0 flex-1">
+        <span className="min-w-[min(9rem,100%)] flex-1">
           <span
             className={cn(
               // A long token ("TP 1794627566315") breaks rather than setting a minimum width.
@@ -112,33 +103,33 @@ export function DeadlineRow({
           >
             {item.title}
           </span>
-          <span className="text-ink-muted mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+          <span className="text-ink-muted mt-0.5 block text-xs wrap-anywhere">
             {dayLabel ? (
               <>
                 <span className="text-ink font-medium">{dayLabel}</span>
-                <span aria-hidden="true">·</span>
+                {' · '}
               </>
             ) : null}
-            <span>{itemKindLabel(item.kind)}</span>
+            {itemKindLabel(item.kind)}
             {subjectName ? (
               <>
-                <span aria-hidden="true">·</span>
+                {' · '}
                 {subjectId ? (
                   <Link
                     to="/courses/$courseId"
                     params={{ courseId: subjectId }}
-                    className="tap hover:text-ink truncate underline-offset-4 hover:underline"
+                    className="tap hover:text-ink underline-offset-4 hover:underline"
                   >
                     {subjectName}
                   </Link>
                 ) : (
-                  <span className="truncate">{subjectName}</span>
+                  subjectName
                 )}
               </>
             ) : null}
             {overdue ? (
               <>
-                <span aria-hidden="true">·</span>
+                {' · '}
                 <span className="text-danger font-medium">Atrasada</span>
               </>
             ) : null}
@@ -149,10 +140,18 @@ export function DeadlineRow({
           title={item.title}
           onShare={onShare}
           onDownloadIcs={onDownloadIcs}
-          icsDisabledReason={icsUnavailableReason(item)}
+          icsDisabledReason={noIcs}
           onEdit={onEdit}
           onDelete={onDelete}
-          className="@max-md:mt-1 @max-md:mb-0 @max-md:basis-full @max-md:justify-end"
+          className="@max-md:hidden"
+        />
+        <ItemMoreMenu
+          title={item.title}
+          onShare={onShare}
+          onDownloadIcs={noIcs ? undefined : onDownloadIcs}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          className="reveal -my-2 -mr-2 @md:hidden"
         />
       </div>
     </div>

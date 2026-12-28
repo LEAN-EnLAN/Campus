@@ -6,6 +6,7 @@ import { AccountMenu, type AccountIdentity } from './account-menu'
 
 const local: AccountIdentity = { kind: 'local', folderName: 'Facultad' }
 const cloud: AccountIdentity = { kind: 'cloud', email: 'ana@example.com' }
+const named: AccountIdentity = { kind: 'cloud', email: 'x9@example.com', name: 'Camila' }
 
 describe('AccountMenu', () => {
   it('is a menu button, not a second link to Settings', async () => {
@@ -42,6 +43,14 @@ describe('AccountMenu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
     expect(onSignOut).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('calls them by their name, with the email inside', async () => {
+    render(<AccountMenu identity={named} onChangeWorkspace={() => {}} />)
+    const trigger = screen.getByRole('button', { name: 'Cuenta: Camila' })
+    expect(trigger).toHaveTextContent('C')
+    await userEvent.click(trigger)
+    expect(screen.getByRole('menu')).toHaveAccessibleName(/Camila.*x9@example\.com/)
   })
 
   it('offers "Contanos algo" only when there is a way to send it', async () => {

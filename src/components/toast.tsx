@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import {
   createContext,
   use,
@@ -8,8 +9,6 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-
-import { cn } from '@/lib/utils'
 
 /**
  * One quiet confirmation, with an optional way back.
@@ -29,6 +28,8 @@ export interface ToastOptions {
 
 interface ToastValue {
   show: (toast: ToastOptions) => void
+  /** Take it away: what it offered is on the screen now. */
+  dismiss: () => void
 }
 
 const ToastContext = createContext<ToastValue | null>(null)
@@ -44,15 +45,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToast(null)
   }, [])
 
-  const show = useCallback((next: ToastOptions) => {
+  /** Under the pointer or the focus it stays: "Deshacer" must not leave a slow hand. */
+  const hold = useCallback(() => window.clearTimeout(timer.current), [])
+  const count = useCallback(() => {
     window.clearTimeout(timer.current)
-    setToast(next)
     timer.current = window.setTimeout(() => setToast(null), VISIBLE_MS)
   }, [])
 
+  const show = useCallback(
+    (next: ToastOptions) => {
+      setToast(next)
+      count()
+    },
+    [count],
+  )
+
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const value = useMemo(() => ({ show }), [show])
+  const value = useMemo(() => ({ show, dismiss }), [show, dismiss])
 
   return (
     <ToastContext value={value}>
@@ -65,11 +75,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toast ? (
           <p
             data-tone={toast.tone ?? 'info'}
-            className={cn(
-              'bg-paper-elevated text-ink pointer-events-auto flex items-center gap-3 rounded-lg border px-4 py-2.5 text-sm shadow-lg',
-              toast.tone === 'error' ? 'border-danger border-l-4' : 'border-rule',
-            )}
+            onPointerEnter={hold}
+            onPointerLeave={count}
+            onFocus={hold}
+            onBlur={count}
+            className="bg-paper-elevated text-ink shadow-floating pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm"
           >
+            {toast.tone === 'error' ? (
+              <CircleAlert aria-hidden="true" className="text-danger size-4 shrink-0" />
+            ) : null}
             <span>{toast.message}</span>
             {toast.action ? (
               <span aria-hidden="true" className="text-ink-muted -mx-1.5">

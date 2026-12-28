@@ -15,6 +15,7 @@ import type { Term } from '@/domain/types'
 import type { SetSubjectStatusInput } from '@/lib/backends/types'
 
 import { useAddManualSubject, useManualSubjects, useSetSubjectStatuses } from './queries'
+import { startsNow } from './use-change-status'
 
 /**
  * "Importar materias": many manual subjects at once, from a pasted list or a
@@ -133,6 +134,7 @@ export function ImportSubjectsDialog({
           term: row.term,
         })
         added++
+        if (row.status === 'in_progress') startsNow({ id: subject.id, term: row.term })
         if (row.status) {
           statuses.push({ curriculumSubjectId: subject.id, status: row.status, manual: true })
         }

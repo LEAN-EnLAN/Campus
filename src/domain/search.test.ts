@@ -226,3 +226,52 @@ describe('groupResults', () => {
     expect(groups.reduce((n, g) => n + g.results.length, 0)).toBe(results.length)
   })
 })
+
+describe('a subject by the name students use', () => {
+  const plan = [
+    'Física I',
+    'Física II',
+    'Análisis Matemático I',
+    'Análisis Matemático II',
+    'Administración de Sistemas de Información',
+    'Sistemas Operativos',
+    'Inglés II',
+  ].map((name, i) => ({
+    ...INPUT.subjects[0]!,
+    id: name,
+    name,
+    normalizedName: normalize(name),
+    displayOrder: i,
+    code: null,
+  }))
+  const found = (query: string) =>
+    search({ subjects: plan, items: [], resources: [] }, query).map((r) => r.id)
+
+  it.each([
+    ['fisica 2', ['Física II']],
+    ['física II', ['Física II']],
+    ['fisica i', ['Física I', 'Física II']],
+    ['fisica 1', ['Física I']],
+    ['am2', ['Análisis Matemático II']],
+    ['AM II', ['Análisis Matemático II']],
+    ['am', ['Análisis Matemático I', 'Análisis Matemático II']],
+    ['análisis 2', ['Análisis Matemático II']],
+    ['analisis II', ['Análisis Matemático II']],
+    ['so', ['Sistemas Operativos']],
+    ['fisica 3', []],
+    ['22', []],
+  ])('%s', (query, names) => expect(found(query).slice(0, names.length || 9)).toEqual(names))
+
+  it('and the dates of that subject', () => {
+    const item = {
+      ...INPUT.items[0]!,
+      id: 'x',
+      title: 'Parcial',
+      kind: 'midterm' as const,
+      notes: null,
+      curriculumSubjectId: 'Física II',
+    }
+    const ids = search({ subjects: plan, items: [item], resources: [] }, 'parcial fisica 2')
+    expect(ids.map((r) => r.id)).toEqual(['x'])
+  })
+})

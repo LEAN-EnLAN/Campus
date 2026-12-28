@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -62,5 +62,20 @@ describe('toast', () => {
       vi.advanceTimersByTime(8000)
     })
     expect(screen.getByRole('status')).not.toHaveTextContent('Hecho')
+  })
+
+  it('waits while the pointer is on it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    mount(vi.fn())
+    act(() => screen.getByRole('button', { name: 'mostrar' }).click())
+    const words = screen.getByText('Hecho')
+
+    fireEvent.pointerEnter(words.parentElement!)
+    act(() => void vi.advanceTimersByTime(20_000))
+    expect(words).toBeInTheDocument()
+
+    fireEvent.pointerLeave(words.parentElement!)
+    act(() => void vi.advanceTimersByTime(8000))
+    expect(screen.queryByText('Hecho')).toBeNull()
   })
 })

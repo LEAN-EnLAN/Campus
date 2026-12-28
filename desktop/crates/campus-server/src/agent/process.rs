@@ -40,7 +40,13 @@ pub fn command(program: &Path, home: &Path, path: &OsString) -> Command {
         }
     }
     #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+        // SAFETY: runs between fork and exec, and calls nothing that is not
+        // async-signal-safe.
+        unsafe { cmd.pre_exec(signals::release) };
+    }
     cmd
 }
 
@@ -106,6 +112,8 @@ fn read_lines(stdout: impl Read, limits: &Limits, tx: &SyncSender<Out>) {
 }
 
 const STDERR_TAIL: usize = 4096;
+/// How long the last words of a child that ended may take.
+const DRAIN: Duration = Duration::from_secs(5);
 
 fn keep_tail(mut stderr: impl Read, tail: &Mutex<Vec<u8>>) {
     let mut buf = [0u8; 4096];
@@ -197,19 +205,22 @@ impl Running {
             self.terminate();
             return End::Stopped(stop.unwrap_or("cancelled"));
         };
-        // Whatever was still in the pipe. A grandchild may hold it open, so
-        // this waits for silence, not for the end of the stream.
-        while let Ok(out) = self.lines.recv_timeout(Duration::from_millis(300)) {
+        // What it left running ends with it.
+        signal_group(self.child.id(), Signal::Kill);
+        // Whatever was still in the pipe. A grandchild that left the group may hold it
+        // open, so this waits for silence, not for the end of the stream, and not forever.
+        let until = Instant::now() + DRAIN;
+        while Instant::now() < until
+            && let Ok(out) = self.lines.recv_timeout(Duration::from_millis(300))
+        {
             let reason = match out {
                 Out::Line(line) => on_line(&line),
                 Out::Overflow => Some("output_limit"),
             };
             if let Some(reason) = reason {
-                signal_group(self.child.id(), Signal::Kill);
                 return End::Stopped(reason);
             }
         }
-        signal_group(self.child.id(), Signal::Kill);
         let tail = self.stderr.lock().expect("stderr lock");
         End::Exited {
             ok: status.success(),
@@ -352,9 +363,22 @@ mod signals {
 
     pub fn hold() {
         let set = set();
-        // SAFETY: only changes this thread's mask, which later threads inherit.
-        // Children do not: std resets the mask when it spawns.
+        // SAFETY: only changes this thread's mask. Later threads inherit it, and so do
+        // children: `release` is for them.
         unsafe { libc::pthread_sigmask(libc::SIG_BLOCK, &raw const set, std::ptr::null_mut()) };
+    }
+
+    /// In a child, before it is another program: a held `TERM` would never arrive, and
+    /// ending it would always take the whole grace and a `KILL`.
+    pub fn release() -> std::io::Result<()> {
+        let set = set();
+        // SAFETY: only changes the mask of the one thread there is.
+        match unsafe {
+            libc::pthread_sigmask(libc::SIG_UNBLOCK, &raw const set, std::ptr::null_mut())
+        } {
+            0 => Ok(()),
+            error => Err(std::io::Error::from_raw_os_error(error)),
+        }
     }
 
     pub fn wait() -> i32 {

@@ -175,12 +175,10 @@ describe('AddResourceDialog', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('shows the file option disabled in a Local workspace, saying where it exists', async () => {
+  it('offers no file where files cannot be kept', async () => {
     await mount()
 
-    const pick = screen.getByRole('button', { name: 'Elegir archivo' })
-    expect(pick).toBeDisabled()
-    expect(pick).toHaveAccessibleDescription('Disponible en Campus Cloud')
+    expect(screen.queryByRole('button', { name: 'Elegir archivo' })).toBeNull()
     expect(screen.queryByLabelText('Elegir archivo', { selector: 'input' })).toBeNull()
   })
 

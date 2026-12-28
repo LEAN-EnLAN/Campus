@@ -319,19 +319,16 @@ function AddResourceForm({
       onDrop={handleDrop}
       className="flex flex-col gap-4 p-4 sm:p-6"
     >
-      <div className="flex flex-col gap-1">
-        <h2 id={titleId} className="text-ink tracking-title text-lg font-semibold">
-          Agregar material
-        </h2>
-      </div>
+      <h2 id={titleId} className="text-ink tracking-title text-lg font-semibold">
+        Agregar material
+      </h2>
 
       <div
         data-dragging={dragging || undefined}
         className={cn(
-          'flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 text-center',
-          'motion-safe:transition-colors motion-safe:duration-150',
+          'flex flex-col items-center gap-2 rounded-xl px-4 text-center transition-colors',
           draft ? 'py-3' : 'py-5 sm:py-7',
-          dragging ? 'border-accent bg-accent-soft' : 'border-rule bg-fill',
+          dragging ? 'bg-accent-soft' : 'bg-fill',
         )}
       >
         {/* The picture only while the zone is the whole invitation; once a draft is
@@ -353,18 +350,14 @@ function AddResourceForm({
         </p>
         <p className="text-ink-muted text-xs">O pegalo con {PASTE_KEYS}</p>
         {showClipboardChip ? (
-          <button
-            type="button"
+          <Button
+            size="sm"
             onClick={() => accept(classifyIncoming({ text: clipboardUrl }))}
-            className={cn(
-              'border-accent/40 bg-paper-elevated text-accent-ink mt-1 inline-flex min-h-9 max-w-full',
-              'items-center gap-2 rounded-md border px-3 text-sm font-medium',
-              'hover:bg-accent-soft motion-safe:transition-colors',
-            )}
+            className="text-accent-ink mt-1 max-w-full"
           >
-            <ClipboardPaste aria-hidden="true" className="size-4 shrink-0" />
+            <ClipboardPaste aria-hidden="true" />
             <span className="truncate">Usar el link copiado: {hostLabel(clipboardUrl)}</span>
-          </button>
+          </Button>
         ) : null}
         {canUploadFiles && file === null ? (
           <>
@@ -380,58 +373,24 @@ function AddResourceForm({
                 e.target.value = ''
               }}
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className={cn(
-                'border-rule bg-paper-elevated text-ink mt-1 inline-flex min-h-9 items-center gap-2',
-                'rounded-md border px-3 text-sm font-medium',
-                'hover:bg-accent-soft motion-safe:transition-colors',
-              )}
-            >
-              <FileUp aria-hidden="true" className="size-4 shrink-0" />
+            <Button size="sm" onClick={() => fileInputRef.current?.click()} className="mt-1">
+              <FileUp aria-hidden="true" />
               Elegir archivo
-            </button>
+            </Button>
           </>
-        ) : !canUploadFiles ? (
-          <span className="mt-1 inline-flex flex-col items-center gap-0.5">
-            <button
-              type="button"
-              disabled
-              aria-describedby={`${titleId}-file-cloud`}
-              className={cn(
-                'border-rule bg-paper-elevated text-ink-muted inline-flex min-h-9 items-center gap-2',
-                'cursor-not-allowed rounded-md border px-3 text-sm font-medium opacity-60',
-              )}
-            >
-              <FileUp aria-hidden="true" className="size-4 shrink-0" />
-              Elegir archivo
-            </button>
-            <span id={`${titleId}-file-cloud`} className="text-ink-muted text-xs">
-              Disponible en Campus Cloud
-            </span>
-          </span>
         ) : null}
         {showPasteButton ? (
-          <button
-            type="button"
-            onClick={() => void pasteFromClipboard()}
-            className={cn(
-              'border-rule bg-paper-elevated text-ink mt-1 inline-flex min-h-9 items-center gap-2',
-              'rounded-md border px-3 text-sm font-medium',
-              'hover:bg-accent-soft motion-safe:transition-colors',
-            )}
-          >
-            <ClipboardPaste aria-hidden="true" className="size-4 shrink-0" />
+          <Button size="sm" onClick={() => void pasteFromClipboard()} className="mt-1">
+            <ClipboardPaste aria-hidden="true" />
             Pegar lo que copiaste
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {fileNotice ? (
         <p
           role="status"
-          className="border-rule bg-fill text-ink flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
+          className="bg-fill text-ink flex items-start gap-2 rounded-lg px-3.5 py-2.5 text-sm"
         >
           <Info aria-hidden="true" className="text-accent-ink mt-0.5 size-4 shrink-0" />
           {FILE_NOTICE}
@@ -453,7 +412,7 @@ function AddResourceForm({
 
       {file ? (
         <div className="flex flex-col gap-4">
-          <div className="border-rule bg-fill flex items-center gap-3 rounded-md border px-3 py-2.5">
+          <div className="bg-fill flex items-center gap-3 rounded-lg py-1.5 pr-1.5 pl-3.5">
             <FileUp aria-hidden="true" className="text-ink-faint size-4 shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="text-ink block truncate text-sm">{file.name}</span>
@@ -553,7 +512,6 @@ function AddResourceForm({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-2 text-sm">
-          <span className="text-ink-muted">¿Preferís escribirlo a mano?</span>
           {/* The two choices wrap as one unit, so the separator never dangles. */}
           <span className="inline-flex items-center gap-x-1">
             <Button
@@ -600,7 +558,7 @@ function AddResourceForm({
         </p>
       ) : null}
 
-      <div className="border-rule-soft mt-1 flex justify-end gap-2 border-t pt-4">
+      <div className="mt-1 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>

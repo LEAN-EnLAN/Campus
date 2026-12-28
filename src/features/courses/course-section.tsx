@@ -1,3 +1,5 @@
+import { Link } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -10,6 +12,7 @@ export function CourseSection({
   id,
   icon,
   title,
+  all,
   action,
   children,
   className,
@@ -19,6 +22,8 @@ export function CourseSection({
   /** A decorative lucide icon. */
   icon: ReactNode
   title: string
+  /** Where all of it is, not only this materia's: the title takes there. */
+  all?: '/calendar' | '/library' | '/vault'
   action?: ReactNode
   children: ReactNode
   className?: string
@@ -31,7 +36,14 @@ export function CourseSection({
         </span>
         <div className="min-w-0 flex-1">
           <h2 id={id} className="course-section-title">
-            {title}
+            {all ? (
+              <Link to={all}>
+                {title}
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            ) : (
+              title
+            )}
           </h2>
         </div>
         {action ? <div className="course-section-action">{action}</div> : null}

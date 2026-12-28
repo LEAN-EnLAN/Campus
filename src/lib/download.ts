@@ -5,7 +5,7 @@
  * in the desktop shell WebView2 runs its own download flow (the shell does not
  * register a download handler, so the default "Descargas" bar applies).
  */
-export function downloadFile(filename: string, content: string, type: string): void {
+export function downloadFile(filename: string, content: string | Blob, type: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }))
   const link = document.createElement('a')
   link.href = url

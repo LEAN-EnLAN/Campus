@@ -179,7 +179,7 @@ export function AgendaLists({
       ) : null}
       <BlueSection id="blue-undated" title="Sin fecha" rows={today.undated} {...shared} />
       {today.openCount === 0 ? (
-        <p className="text-ink-muted text-sm">
+        <p className="text-ink-muted px-3.5 text-sm">
           No tenés fechas anotadas.{' '}
           <button type="button" className="quiet-link" onClick={onCapture}>
             Agregar un parcial o una entrega

@@ -1,10 +1,11 @@
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { EMPTY_STUDY, setPreferences } from '@/domain/study-data'
 import { loadPortableCatalog, type PortableCatalog } from '@/lib/backends/local/catalog'
 import { LocalBackend } from '@/lib/backends/local/local-backend'
 import { nodeCatalogReader } from '@/lib/backends/local/node-catalog'
@@ -51,7 +52,8 @@ beforeAll(async () => {
     nodeCatalogReader,
   )
 
-  vaultRoot = join(mkdtempSync(join(tmpdir(), 'campus-conformance-')), 'Campus')
+  // The Mac's temporary folder is behind a link, and a vault refuses one.
+  vaultRoot = join(mkdtempSync(join(realpathSync(tmpdir()), 'campus-conformance-')), 'Campus')
   mkdirSync(vaultRoot, { recursive: true })
 
   cloudClient = createClient(SUPABASE_URL, ANON_KEY, {
@@ -113,7 +115,7 @@ describe('A-10 — both adapters answer the same contract', () => {
     ]
   }, 60_000)
 
-  it('both expose exactly the twenty-one documented methods', async () => {
+  it('both expose exactly the documented methods', async () => {
     const contract = {
       catalog: ['institutions', 'academicUnits', 'programs', 'curricula', 'curriculumBundle'],
       academic: [
@@ -128,6 +130,7 @@ describe('A-10 — both adapters answer the same contract', () => {
       ],
       items: ['list', 'create', 'update', 'setDone', 'remove'],
       resources: ['list', 'create', 'remove'],
+      study: ['get', 'update'],
     } as const
     // Optional capabilities sit beside the methods; each adapter offers them or not.
     const capabilities: Record<string, Record<string, readonly string[]>> = {
@@ -387,6 +390,19 @@ describe('A-10 — both adapters answer the same contract', () => {
       expect(new Date(found!.dueAt!).toISOString(), `${fixture.name} dueAt`).toBe(dueAt)
 
       await b.items.remove(created.id)
+    }
+  })
+
+  // --- study: 2 methods -----------------------------------------------------
+
+  it('study.update builds on what is stored and survives a NEW instance', async () => {
+    for (const fixture of fixtures) {
+      const b = await fixture.backend()
+      expect(await b.study.get(), fixture.name).toEqual(EMPTY_STUDY)
+      await b.study.update(setPreferences({ part: 'night' }))
+      const after = await b.study.update(setPreferences({ simple: true }))
+      expect(after.preferences, fixture.name).toMatchObject({ part: 'night', simple: true })
+      expect(await (await fixture.reopen()).study.get(), fixture.name).toEqual(after)
     }
   })
 

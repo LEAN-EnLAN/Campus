@@ -1,20 +1,47 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, CircleCheck, CircleDashed, Info } from 'lucide-react'
+import { ArrowRight, ChevronRight, CircleCheck, CircleDashed } from 'lucide-react'
+import type { ReactNode } from 'react'
 
-import { StatusPill } from '@/components/status-pill'
-import {
-  finalBlockedSentence,
-  requirementGroups,
-  takeBlockedSentence,
-} from '@/domain/requirements'
+import { AcademicStatus } from '@/components/academic-status'
+import { entryValueOf } from '@/domain/progress-entry'
+import { requirementGroups } from '@/domain/requirements'
 import type { RequirementItem, SubjectView } from '@/domain/types'
 
-/**
- * "Correlativas", split by what each one is FOR: cursar the subject, or rendir
- * its final. Every row says whether it is met in words and shows the required
- * subject's own status as a deck pill; no subject repeats in a group. What is
- * missing is also said once, in a sentence, above the lists.
- */
+function Row({
+  item,
+  subjectById,
+}: {
+  item: RequirementItem
+  subjectById: ReadonlyMap<string, SubjectView>
+}) {
+  const required = subjectById.get(item.curriculumSubjectId)
+  return (
+    <li className="course-row">
+      {item.met ? (
+        <CircleCheck aria-hidden="true" className="text-success-ink size-4 shrink-0" />
+      ) : (
+        <CircleDashed aria-hidden="true" className="text-ink-faint size-4 shrink-0" />
+      )}
+      <span className="min-w-0 flex-1">
+        <Link
+          to="/courses/$courseId"
+          params={{ courseId: item.curriculumSubjectId }}
+          className="course-row-link"
+        >
+          {item.name}
+        </Link>
+        {item.met ? null : (
+          <span className="course-row-note is-missing">Te falta {item.needs}la</span>
+        )}
+      </span>
+      {item.met || !required ? null : (
+        <AcademicStatus status={required.status} className="text-ink-muted shrink-0" />
+      )}
+    </li>
+  )
+}
+
+/** What is missing, in sight. What is done, one line that opens. */
 function Group({
   id,
   title,
@@ -27,46 +54,53 @@ function Group({
   subjectById: ReadonlyMap<string, SubjectView>
 }) {
   if (items.length === 0) return null
-  const met = items.filter((i) => i.met).length
+  const met = items.filter((i) => i.met)
+  const missing = items.filter((i) => !i.met)
   return (
     <div className="course-corr-group">
       <h3 id={id} className="course-subhead">
         {title}
         <span className="course-subhead-count">
-          {met}/{items.length}
+          {met.length}/{items.length}
         </span>
       </h3>
-      <ul aria-labelledby={id} className="course-rows">
-        {items.map((item) => {
-          const required = subjectById.get(item.curriculumSubjectId)
-          return (
-            <li key={item.curriculumSubjectId} className="course-row">
-              {item.met ? (
-                <CircleCheck aria-hidden="true" className="text-success-ink size-4 shrink-0" />
-              ) : (
-                <CircleDashed aria-hidden="true" className="text-ink-faint size-4 shrink-0" />
-              )}
-              <span className="min-w-0 flex-1">
-                <Link
-                  to="/courses/$courseId"
-                  params={{ courseId: item.curriculumSubjectId }}
-                  className="course-row-link"
-                >
-                  {item.name}
-                </Link>
-                <span className={item.met ? 'course-row-note' : 'course-row-note is-missing'}>
-                  {item.met ? 'Cumplida' : `Te falta ${item.needs}la`}
-                </span>
-              </span>
-              {required ? <StatusPill status={required.status} /> : null}
-            </li>
-          )
-        })}
-      </ul>
+      {missing.length > 0 ? (
+        <ul aria-labelledby={id} className="course-rows">
+          {missing.map((item) => (
+            <Row key={item.curriculumSubjectId} item={item} subjectById={subjectById} />
+          ))}
+        </ul>
+      ) : null}
+      {met.length > 0 ? (
+        <Fold label={met.length === 1 ? '1 cumplida' : `${met.length} cumplidas`}>
+          <ul className="course-rows">
+            {met.map((item) => (
+              <Row key={item.curriculumSubjectId} item={item} subjectById={subjectById} />
+            ))}
+          </ul>
+        </Fold>
+      ) : null}
     </div>
   )
 }
 
+function Fold({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="course-done">
+      <summary>
+        <ChevronRight aria-hidden="true" className="course-done-chevron size-4" />
+        {label}
+      </summary>
+      {children}
+    </details>
+  )
+}
+
+/**
+ * "Correlativas", by what each one is FOR: cursar the subject, or rendir its final. Once
+ * it is being taken, what it asked for to be taken is history and is not shown, unless
+ * something there is still missing.
+ */
 export function CorrelativasPanel({
   subject,
   subjectById,
@@ -75,70 +109,66 @@ export function CorrelativasPanel({
   subjectById: ReadonlyMap<string, SubjectView>
 }) {
   const groups = requirementGroups(subject)
-  const missing = [takeBlockedSentence(subject), finalBlockedSentence(subject)].filter(
-    (s): s is string => s !== null,
-  )
+  const taken = entryValueOf(subject.status) !== null
+  const cursar =
+    taken && groups.rendir.length > 0 ? groups.cursar.filter((i) => !i.met) : groups.cursar
   return (
-    <div className="flex flex-col gap-5">
-      {missing.length > 0 ? (
-        <div role="note" className="course-callout">
-          <Info aria-hidden="true" className="text-accent-ink mt-0.5 size-4 shrink-0" />
-          <div className="flex flex-col gap-1">
-            {missing.map((sentence) => (
-              <p key={sentence}>{sentence}</p>
-            ))}
-          </div>
-        </div>
-      ) : null}
-      <div className="course-corr-grid">
-        <Group
-          id="correlativas-cursar"
-          title="Para cursar"
-          items={groups.cursar}
-          subjectById={subjectById}
-        />
-        <Group
-          id="correlativas-rendir"
-          title="Para rendir el final"
-          items={groups.rendir}
-          subjectById={subjectById}
-        />
-      </div>
+    <div className="course-corr-grid">
+      <Group
+        id="correlativas-cursar"
+        title="Para cursar"
+        items={cursar}
+        subjectById={subjectById}
+      />
+      <Group
+        id="correlativas-rendir"
+        title="Para rendir el final"
+        items={groups.rendir}
+        subjectById={subjectById}
+      />
     </div>
   )
 }
 
+const FIRST_UNLOCKS = 5
+
+function UnlockRows({ unlocks }: { unlocks: readonly SubjectView[] }) {
+  return unlocks.map((target) => (
+    <li key={target.id}>
+      <Link
+        to="/courses/$courseId"
+        params={{ courseId: target.id }}
+        className="course-row course-row-action group"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="course-row-link">{target.name}</span>
+          <span className="course-row-note">{target.yearLevel}° año</span>
+        </span>
+        <ArrowRight
+          aria-hidden="true"
+          className="text-ink-faint size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+        />
+      </Link>
+    </li>
+  ))
+}
+
 /** "Habilita": the subjects that list this one as a correlativa, as links. */
 export function UnlocksList({ unlocks }: { unlocks: readonly SubjectView[] }) {
-  if (unlocks.length === 0) return null
+  const more = unlocks.slice(FIRST_UNLOCKS)
   return (
-    <div className="course-corr-group">
-      <h3 id="correlativas-habilita" className="course-subhead">
-        Habilita
-        <span className="course-subhead-count">{unlocks.length}</span>
-      </h3>
-      <ul aria-labelledby="correlativas-habilita" className="course-rows">
-        {unlocks.map((target) => (
-          <li key={target.id}>
-            <Link
-              to="/courses/$courseId"
-              params={{ courseId: target.id }}
-              className="course-row course-row-action group"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="course-row-link">{target.name}</span>
-                <span className="course-row-note">{target.yearLevel}° año</span>
-              </span>
-              <StatusPill status={target.status} />
-              <ArrowRight
-                aria-hidden="true"
-                className="text-ink-faint size-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
-              />
-            </Link>
-          </li>
-        ))}
+    <>
+      <ul aria-labelledby="habilita" className="course-rows">
+        <UnlockRows unlocks={unlocks.slice(0, FIRST_UNLOCKS)} />
       </ul>
-    </div>
+      {more.length > 0 ? (
+        <Fold label={`${more.length} más`}>
+          <ul className="course-rows">
+            <UnlockRows unlocks={more} />
+          </ul>
+        </Fold>
+      ) : null}
+    </>
   )
 }
 

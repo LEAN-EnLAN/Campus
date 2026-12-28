@@ -1,6 +1,7 @@
+import type * as Router from '@tanstack/react-router'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { subject, edge } from '@/domain/test-fixtures'
 import type { CurriculumSubject } from '@/domain/types'
@@ -12,6 +13,12 @@ import {
   type FakeStore,
 } from '../../../tests/support/fake-campus-backend'
 import { ProgressEntryScreen } from './progress-entry-screen'
+
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock('@tanstack/react-router', async (original) => ({
+  ...(await original<typeof Router>()),
+  useNavigate: () => navigate,
+}))
 
 /** Node 25 ships its own half-working `localStorage`; use a plain one. */
 beforeEach(() => {
@@ -130,7 +137,7 @@ describe('Cargar mi avance', () => {
     expect(screen.getByText('Todo el 1° año está aprobado')).toBeInTheDocument()
   })
 
-  it('stays silent while entering, then lists contradictions once on "Listo"', async () => {
+  it('stays silent while entering, then lists contradictions once on "Revisar mi avance"', async () => {
     const subjects = [
       subject('a', 'Física I', { yearLevel: 1 }),
       subject('b', 'Física II', { yearLevel: 2 }),
@@ -145,7 +152,7 @@ describe('Cargar mi avance', () => {
     expect(screen.queryByText(/El plan indica/)).toBeNull()
     expect(screen.queryByRole('region', { name: 'Para revisar' })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Listo' }))
+    await user.click(screen.getByRole('button', { name: 'Revisar mi avance' }))
     const summary = await screen.findByRole('region', { name: 'Para revisar' })
     expect(
       within(summary).getByText(/1 materia con correlativas pendientes/),
@@ -163,15 +170,21 @@ describe('Cargar mi avance', () => {
     await open(store)
     const user = userEvent.setup()
     await chooseStatus('Física II', 'Equivalencia')
-    await user.click(screen.getByRole('button', { name: 'Listo' }))
+    await user.click(screen.getByRole('button', { name: 'Revisar mi avance' }))
     expect(await screen.findByText(/Todo cierra con el plan/)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Para revisar' })).toBeNull()
   })
 
   it('says everything lines up when nothing contradicts the plan', async () => {
     await open(emptyStore({ subjects: plan() }))
-    await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Revisar mi avance' }))
     expect(await screen.findByText(/Todo cierra con el plan/)).toBeInTheDocument()
+  })
+
+  it('"Listo" goes to Carrera', async () => {
+    await open(emptyStore({ subjects: plan() }))
+    await userEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(navigate).toHaveBeenCalledWith({ to: '/plan' })
   })
 
   it('does not offer to approve elective slots', async () => {

@@ -179,6 +179,36 @@ export class VaultIndex {
     return this.byPath.get(path)?.meta ?? null
   }
 
+  /** Its first words, a line each, without what Markdown needs around them. */
+  excerpt(path: string, most = 8): string[] {
+    const note = this.byPath.get(path)
+    if (!note) return []
+    const body = note.contents.replace(/^\ufeff?---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+    // A formula or a program from far away is only signs.
+    const prose = body
+      .replace(/^```[\s\S]*?^```/gm, '')
+      .replace(/^\$\$[\s\S]*?\$\$/gm, '')
+      .replace(/\$[^$\n]*[\\^_][^$\n]*\$/g, '…')
+    const lines: string[] = []
+    for (const line of prose.split('\n')) {
+      const words = line
+        .replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]|\[([^\]]*)\]\([^)]*\)/g, '$1$2')
+        .replace(/^[\s>]*(?:\[![^\]]*\]|[-*+] +(?:\[[ xX]\] )?|\d+[.)] |#{1,6} )?/, '')
+        .replace(/\*{1,3}|==|~~|[`$]/g, '')
+        .trim()
+      if (!words || /^[|:\s-]+$/.test(words) || words === noteBasename(path)) continue
+      lines.push(words.startsWith('|') ? words.replace(/\s*\|\s*/g, '  ').trim() : words)
+      if (lines.length === most) break
+    }
+    return lines
+  }
+
+  /** What it said the last time it was read. */
+  contents(path: string): string | null {
+    return this.byPath.get(path)?.contents ?? null
+  }
+
   resolve(linkText: string): LinkResolution {
     const text = linkText.trim()
     // A path hit is exact and unambiguous by construction, so it wins outright.

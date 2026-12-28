@@ -6,6 +6,7 @@
 //! | `paths`    | `src/lib/vault/path-resolver.ts`        |
 //! | `fs`       | `src/lib/vault/node-fs.ts`              |
 //! | `repo`     | `src/lib/vault/vault-repository.ts`     |
+//! | `text`     | `src/lib/vault/text-file.ts`            |
 //! | `sessions` | `VaultSessions` + `src/server/vault-roots.ts` |
 //! | `collate`  | `String.prototype.localeCompare(_, 'es')` |
 
@@ -15,6 +16,7 @@ pub mod fs;
 pub mod paths;
 pub mod repo;
 pub mod sessions;
+pub mod text;
 
 #[cfg(test)]
 pub(crate) mod testlinks;

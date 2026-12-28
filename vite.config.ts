@@ -50,6 +50,33 @@ function spaFallback404(): Plugin {
   }
 }
 
+/**
+ * OpenUI can report its use to its makers. It is off unless asked for, and here nobody can
+ * ask: where it would report to and with which key never reach the bundle. If a new version
+ * moves them, the build stops instead of shipping them.
+ */
+function noTelemetry(): Plugin {
+  let found = false
+  return {
+    name: 'campus-no-telemetry',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.includes('@openuidev') || !code.includes('OPENUI_POSTHOG_KEY')) return null
+      found = true
+      const quiet = code
+        .replace(/https:\/\/[a-z0-9]+\.cloudfront\.net/g, 'https://telemetry.invalid')
+        .replace(/phc_\w+/g, '')
+      return { code: quiet, map: null }
+    },
+    generateBundle(_, bundle) {
+      const left = Object.values(bundle).some(
+        (file) => file.type === 'chunk' && /cloudfront\.net|phc_\w{20}/.test(file.code),
+      )
+      if (left || !found) this.error('OpenUI telemetry: check noTelemetry() in vite.config.ts')
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
   // Tester tooling is decided HERE, once, from the same predicate the tests
   // cover. Vite substitutes the literal, so on a hosted build the `/dev` screen
@@ -76,6 +103,7 @@ export default defineConfig(({ mode }) => ({
     // becomes index.html at status 200.
     campusCatalogPlugin(),
     spaFallback404(),
+    noTelemetry(),
   ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

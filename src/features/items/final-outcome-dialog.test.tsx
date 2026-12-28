@@ -99,6 +99,13 @@ describe('FinalOutcomeDialog', () => {
     })
   })
 
+  it('says nothing about an absence', async () => {
+    const { user } = mount()
+    const before = screen.getByRole('dialog').textContent
+    await user.click(screen.getByRole('radio', { name: 'Ausente' }))
+    expect(screen.getByRole('dialog').textContent).toBe(before)
+  })
+
   it('has no state to offer when the final has no subject', async () => {
     const { user, onConfirm } = mount(null)
 

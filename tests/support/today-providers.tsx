@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { vi } from 'vitest'
 
 import { ToastProvider } from '@/components/toast'
-import type { StudyData } from '@/domain/study-data'
+import { EMPTY_STUDY, type StudyData } from '@/domain/study-data'
 import { BackendProvider } from '@/lib/backends/context'
 import type { CampusBackend } from '@/lib/backends/types'
 import { WorkspaceProvider } from '@/lib/runtime/workspace'
@@ -25,23 +25,26 @@ export function studyStore(initial: StudyData) {
   }
 }
 
-/** A workspace that cannot keep a study plan, like Cloud today. */
-const WITHOUT_STUDY = { kind: 'cloud' } as unknown as CampusBackend
+/** Somebody who already said how they study and has no plan going. */
+const settled = () =>
+  studyStore({ ...EMPTY_STUDY, preferences: { ...EMPTY_STUDY.preferences, ready: true } })
+    .backend
 
 /** Everything the app layout puts around Hoy. */
 export function TodayProviders({
   children,
-  backend = WITHOUT_STUDY,
+  backend,
 }: {
   children: ReactNode
   backend?: CampusBackend
 }) {
+  const [mine] = useState(settled)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   return (
     <QueryClientProvider client={client}>
-      <BackendProvider backend={backend}>
+      <BackendProvider backend={backend ?? mine}>
         <ThemeProvider>
           <WorkspaceProvider value={{ folder: null, change: vi.fn() }}>
             <ToastProvider>{children}</ToastProvider>

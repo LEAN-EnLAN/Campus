@@ -1,5 +1,5 @@
 import type { AcademicItemKind, SubjectStatus } from './types'
-import { DAYS, findDate, tokens } from './study-intake'
+import { acronym, DAYS, findDate, looksLikeGoal, tokens } from './study-intake'
 import { addDays } from './study-plan'
 import { normalizeText } from './study-text'
 
@@ -81,11 +81,6 @@ const NOISE = new Set(
 
 const isNumber = (word: string) => /^\d+$/.test(word)
 
-/** What people call it: "am2" for Análisis Matemático II, "so" for Sistemas Operativos. */
-function acronym(name: string[]): string {
-  return name.map((w) => (isNumber(w) ? w : w[0])).join('')
-}
-
 /** Subjects being taken come up in conversation; approved ones hardly ever. */
 const LIKELY: Partial<Record<SubjectStatus, number>> = { in_progress: 2, regularized: 1 }
 
@@ -148,4 +143,30 @@ export function parseCapture<T extends Subject>(
     time: time?.time ?? null,
     ...findSubject(text, subjects),
   }
+}
+
+/** "Tengo un", "anotá el": what comes before the thing itself. */
+const LEAD =
+  /^(?:(?:tengo|hay|anota(?:r|me)?|agenda(?:r|me)?|agrega(?:r|me)?|acordate(?:\s+de)?|recordame)\s+)?(?:que\s+)?(?:(?:el|la|un|una|mi|otro|otra)\s+)*/
+const DATED =
+  /^(?:(?:primer|segundo|tercer|\d(?:er|do|ro|°|º))\s+)?(?:parcial(?:ito)?|recu(?:peratorio)?|globalizador|final|examen|tp|trabajo practico|entreg(?:a|o|ar)|informe|monografia|inscripcion|rindo|rendir|clase)\b/
+/** Somebody talking about it, not writing it down. */
+const TALK =
+  /[?¿]|\b(?:que|como|cuando|cual(?:es)?|donde|cuant[oa]s?|quien|por|porque|si|no|es|explic\w+|ayud\w+|resum\w+|arma\w*|prepar\w+|estudi\w+|repas\w+|conviene|necesito|puedo|podes|quiero|tema[s]?)\b/
+
+/**
+ * Is this a date to write down ("Parcial de Sintaxis el viernes a las 9")? The sentence
+ * without its "tengo un", or null. It has to open with the thing and say the day:
+ * whatever only mentions a date is for the agent.
+ */
+export function dateSentence(raw: string, today: string): string | null {
+  const shown = raw.normalize('NFC').replace(/\s+/g, ' ').trim()
+  const text = normalizeText(shown)
+  const lead = LEAD.exec(text)![0].length
+  const said = text.slice(lead)
+  if (!DATED.test(said) || TALK.test(said) || said.split(' ').length > 16) return null
+  // "Final: 40 ejercicios para el 3/2" is a plan; the 4 of "TP 4 grafos" counts nothing.
+  if (looksLikeGoal(said.replace(COUNTED, '$1'), today)) return null
+  const { kind, day } = parseCapture(shown.slice(lead), today, [])
+  return kind && day ? shown.slice(lead) : null
 }

@@ -284,6 +284,8 @@ export interface AcademicPlan {
    * must never be read as "this student has no carrera".
    */
   contextError: Error | null
+  /** Ask again for the parts that did not load. */
+  refetch: () => void
 }
 
 /**
@@ -340,6 +342,11 @@ export function useAcademicPlan(): AcademicPlan {
   const progress = useMemo(() => computeProgress(views), [views])
   const subjectById = useMemo(() => new Map(views.map((v) => [v.id, v])), [views])
 
+  // A refresh that fails over data already on screen is not a screen that failed.
+  const failed = [contextQuery, bundleQuery, statesQuery, manualQuery].filter(
+    (query) => query.error && query.data === undefined,
+  )
+
   return {
     context,
     curriculum: bundleQuery.data?.curriculum ?? null,
@@ -357,14 +364,11 @@ export function useAcademicPlan(): AcademicPlan {
       contextQuery.isLoading ||
       (context?.curriculumId != null && (bundleQuery.isLoading || statesQuery.isLoading)) ||
       (isUnmapped && manualQuery.isLoading),
-    error:
-      (contextQuery.error as Error | null) ??
-      (bundleQuery.error as Error | null) ??
-      (statesQuery.error as Error | null) ??
-      (manualQuery.error as Error | null),
+    error: failed[0]?.error ?? null,
     isUnmapped,
     hasContext: context !== null,
     contextSettled: !contextQuery.isLoading && !contextQuery.isFetching,
     contextError: (contextQuery.error as Error | null) ?? null,
+    refetch: () => failed.forEach((query) => void query.refetch()),
   }
 }

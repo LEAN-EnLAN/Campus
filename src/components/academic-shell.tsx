@@ -1,8 +1,9 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { Ellipsis, PanelLeft, Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
 import { useRail } from '@/lib/hooks/use-rail'
+import { NATIVE_RAIL } from '@/lib/native/window'
 import { cn } from '@/lib/utils'
 
 import { ArtIcon, type ArtIconName } from './art/icon'
@@ -14,12 +15,16 @@ import {
   APP_KEYS,
   isCurrentSection,
   isInMore,
-  MORE_ITEMS,
+  MORE_GROUPS,
+  NAV_DOCK,
+  NAV_GROUPS,
   NAV,
   showsFloatingAdd,
   TAB_ITEMS,
+  type NavGroup,
   type NavItem,
 } from './nav-model'
+import { useNativeRail } from './native-rail'
 import { Button } from './ui/button'
 
 /**
@@ -38,8 +43,8 @@ const WORKSPACE_ROUTES = ['/vault', '/calendar']
 /**
  * The app shell: a glass rail, the main surface, and an optional context column.
  *
- * Desktop has no top bar: search, agent, add and the account live at the foot of
- * the rail, so every screen starts at its own title. Mobile is a floating tab bar
+ * Desktop has no top bar: search, agent, add and settings are a dock of icons at the
+ * foot of the rail, over the account, so every screen starts at its own title. Mobile is a floating tab bar
  * and a thin top line. Styles in `styles/shell.css`.
  */
 export function AcademicShell({
@@ -49,6 +54,7 @@ export function AcademicShell({
   onSearch,
   onAssistant,
   account,
+  todayMark = null,
 }: {
   children: ReactNode
   rail?: ReactNode
@@ -58,14 +64,31 @@ export function AcademicShell({
   onAssistant?: () => void
   /** The avatar menu. Tone is the shell's call (named at the foot of the rail, a circle on a phone). */
   account?: Omit<AccountMenuProps, 'tone'>
+  /** What Hoy has going on, said on its place in the navigation from anywhere else. */
+  todayMark?: Mark | null
 }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
 
   const railRef = useRef<HTMLElement>(null)
   const side = useRail(railRef)
 
+  useNativeRail({
+    pathname,
+    shown: !side.hidden || side.peeking,
+    account,
+    actions: {
+      buscar: onSearch,
+      agregar: onQuickCapture,
+      agente: onAssistant,
+      barra: side.toggle,
+    },
+  })
+
   const isCurrent = (to: string) => isCurrentSection(pathname, to)
   const floatingAdd = showsFloatingAdd(pathname)
+
+  const markOf = (item: NavItem) =>
+    item.to === '/today' && !isCurrent('/today') ? todayMark : null
 
   const isWorkspace = WORKSPACE_ROUTES.some((to) => pathname.startsWith(to))
 
@@ -87,45 +110,70 @@ export function AcademicShell({
       <div className={cn('flex w-full', isWorkspace && 'h-full')}>
         {/* ---- Desktop navigation: one pane of glass, nothing else on top ---- */}
         {side.hidden ? <RailToggle hidden onClick={side.toggle} /> : null}
-        <nav
-          ref={railRef}
-          aria-label="Principal"
-          className="rail glass"
-          data-peeking={side.peeking || undefined}
-          inert={side.hidden && !side.peeking}
-        >
-          <GlassFill />
-          <div className="rail-scroll">
-            <div className="rail-top">
-              <Link to="/today" className="rail-brand" aria-label="Campus, ir a Hoy">
-                <CampusLogo decorative />
-                <span className="display">Campus</span>
-              </Link>
-              <RailToggle hidden={side.hidden} onClick={side.toggle} />
-            </div>
+        {NATIVE_RAIL ? (
+          // The window draws it (desktop/src-tauri/src/mac/rail.rs): this is its room.
+          <div className="rail" aria-hidden="true" />
+        ) : (
+          <nav
+            ref={railRef}
+            aria-label="Principal"
+            className="rail glass"
+            data-peeking={side.peeking || undefined}
+            inert={side.hidden && !side.peeking}
+          >
+            <GlassFill />
+            <div className="rail-scroll">
+              <div className="rail-top">
+                <Link to="/today" className="rail-brand" aria-label="Campus, ir a Hoy">
+                  <CampusLogo decorative />
+                  <span className="display">Campus</span>
+                </Link>
+                <RailToggle hidden={side.hidden} onClick={side.toggle} />
+              </div>
 
-            <div className="rail-group">
-              {NAV.filter((item) => item.main).map((item) => (
-                <NavLink key={item.to} item={item} current={isCurrent(item.to)} />
+              {NAV_GROUPS.map((group) => (
+                <Group key={group.items[0]?.to} label={group.label} className="rail-group">
+                  {group.items.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      item={item}
+                      current={isCurrent(item.to)}
+                      mark={markOf(item)}
+                    />
+                  ))}
+                </Group>
               ))}
-            </div>
 
-            <div className="rail-group rail-minor">
-              {NAV.filter((item) => !item.main).map((item) => (
-                <NavLink key={item.to} item={item} current={isCurrent(item.to)} />
-              ))}
+              <div className="rail-group rail-foot">
+                <div className="rail-dock">
+                  <DockAction icon="buscar" label="Buscar" keys="⌘K" onClick={onSearch} />
+                  {onAssistant ? (
+                    <DockAction icon="agente" label="Agente" keys="⌘J" onClick={onAssistant} />
+                  ) : null}
+                  <DockAction
+                    icon="agregar"
+                    label="Agregar"
+                    keys="⌘N"
+                    onClick={onQuickCapture}
+                  />
+                  {NAV_DOCK.map((item) => (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      aria-label={item.label}
+                      title={item.label}
+                      aria-current={isCurrent(item.to) ? 'page' : undefined}
+                      className="dock-action group"
+                    >
+                      <ArtIcon name={item.icon} active={isCurrent(item.to)} />
+                    </Link>
+                  ))}
+                </div>
+                {account ? <AccountMenu {...account} tone="rail" /> : null}
+              </div>
             </div>
-
-            <div className="rail-group rail-minor rail-foot">
-              <RailAction icon="buscar" label="Buscar" keys="⌘K" onClick={onSearch} />
-              {onAssistant ? (
-                <RailAction icon="agente" label="Agente" keys="⌘J" onClick={onAssistant} />
-              ) : null}
-              <RailAction icon="agregar" label="Agregar" keys="⌘N" onClick={onQuickCapture} />
-              {account ? <AccountMenu {...account} tone="rail" /> : null}
-            </div>
-          </div>
-        </nav>
+          </nav>
+        )}
 
         {/* ---- Main + rail ---- */}
         <div className={cn('flex min-w-0 flex-1 flex-col', isWorkspace && 'min-h-0')}>
@@ -187,6 +235,7 @@ export function AcademicShell({
         isCurrent={isCurrent}
         floatingAdd={floatingAdd}
         onQuickCapture={onQuickCapture}
+        markOf={markOf}
       />
     </div>
   )
@@ -207,17 +256,64 @@ function RailToggle({ hidden, onClick }: { hidden: boolean; onClick: () => void 
   )
 }
 
-function NavLink({ item, current }: { item: NavItem; current: boolean }) {
+/** Places that go together, under what they have in common. */
+function Group({
+  label,
+  className,
+  children,
+}: {
+  label: NavGroup['label']
+  className: string
+  children: ReactNode
+}) {
+  const id = useId()
   return (
-    <Link to={item.to} aria-current={current ? 'page' : undefined} className="rail-link group">
+    <div
+      role={label ? 'group' : undefined}
+      aria-labelledby={label ? id : undefined}
+      className={className}
+    >
+      {label ? (
+        <p id={id} className="nav-head">
+          {label}
+        </p>
+      ) : null}
+      {children}
+    </div>
+  )
+}
+
+/** A word on a place of the navigation, and the same thing for who hears it. */
+interface Mark {
+  short: string
+  long: string
+}
+
+function NavLink({
+  item,
+  current,
+  mark = null,
+}: {
+  item: NavItem
+  current: boolean
+  mark?: Mark | null
+}) {
+  return (
+    <Link
+      to={item.to}
+      aria-current={current ? 'page' : undefined}
+      aria-label={mark ? `${item.label}, ${mark.long}` : undefined}
+      className="rail-link group"
+    >
       <ArtIcon name={item.icon} active={current} />
       {item.label}
-      {APP_KEYS ? <kbd aria-hidden="true">⌘{NAV.indexOf(item) + 1}</kbd> : null}
+      {mark ? <span className="rail-mark">{mark.short}</span> : null}
+      {APP_KEYS && !mark ? <kbd aria-hidden="true">⌘{NAV.indexOf(item) + 1}</kbd> : null}
     </Link>
   )
 }
 
-function RailAction({
+function DockAction({
   icon,
   label,
   keys,
@@ -229,10 +325,14 @@ function RailAction({
   onClick: () => void
 }) {
   return (
-    <button type="button" onClick={onClick} className="rail-link group">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={`${label} (${keys})`}
+      className="dock-action group"
+    >
       <ArtIcon name={icon} active={false} />
-      {label}
-      <kbd aria-hidden="true">{keys}</kbd>
     </button>
   )
 }
@@ -282,21 +382,27 @@ function MobileBottomNav({
   isCurrent,
   floatingAdd,
   onQuickCapture,
+  markOf,
 }: {
   pathname: string
   isCurrent: (to: string) => boolean
   floatingAdd: boolean
   onQuickCapture: () => void
+  markOf: (item: NavItem) => Mark | null
 }) {
   const [moreOpen, setMoreOpen] = useState(false)
 
-  // Following a link is the end of the menu; so is leaving the page any other way.
+  const more = useRef<HTMLButtonElement>(null)
+
+  // Leaving the page is the end of the menu, whatever the way.
   useEffect(() => setMoreOpen(false), [pathname])
 
   useEffect(() => {
     if (!moreOpen) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMoreOpen(false)
+      if (event.key !== 'Escape') return
+      setMoreOpen(false)
+      more.current?.focus()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -314,7 +420,7 @@ function MobileBottomNav({
           variant="primary"
           onClick={onQuickCapture}
           aria-label="Agregar entrega"
-          className="shadow-floating fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 size-13 rounded-full md:hidden"
+          className="phone-add shadow-floating fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 size-13 rounded-full md:hidden"
         >
           <Plus aria-hidden="true" className="size-5" />
         </Button>
@@ -322,25 +428,25 @@ function MobileBottomNav({
 
       {moreOpen ? (
         <>
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Cerrar"
+          <div
+            aria-hidden="true"
             onClick={() => setMoreOpen(false)}
-            className="fixed inset-0 z-40 cursor-default md:hidden"
+            className="fixed inset-0 z-40 md:hidden"
           />
           <nav
             id="mas-secciones"
             aria-label="Más secciones"
-            className="bg-paper-elevated shadow-floating fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 w-56 rounded-lg p-1 md:hidden"
+            // The section already on screen changes no path: the tap still ends the menu.
+            onClick={() => setMoreOpen(false)}
+            className="bg-paper-elevated shadow-floating fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 w-56 max-w-[calc(100vw-1.5rem)] rounded-lg p-1 md:hidden"
           >
-            <ul>
-              {MORE_ITEMS.map((item) => (
-                <li key={item.to}>
-                  <MoreLink item={item} current={isCurrent(item.to)} />
-                </li>
-              ))}
-            </ul>
+            {MORE_GROUPS.map((group) => (
+              <Group key={group.items[0]?.to} label={group.label} className="more-group">
+                {group.items.map((item) => (
+                  <MoreLink key={item.to} item={item} current={isCurrent(item.to)} />
+                ))}
+              </Group>
+            ))}
           </nav>
         </>
       ) : null}
@@ -350,23 +456,26 @@ function MobileBottomNav({
         <GlassFill />
         {TAB_ITEMS.map((item) => {
           const current = isCurrent(item.to)
+          const mark = markOf(item)
           return (
             <Link
               key={item.to}
               to={item.to}
+              aria-label={mark ? `${item.label}, ${mark.long}` : undefined}
               aria-current={current ? 'page' : undefined}
               className="phone-tab group"
             >
               <ArtIcon name={item.icon} active={current} className="size-6" />
-              {item.label}
+              {mark?.short ?? item.label}
             </Link>
           )
         })}
 
         <button
+          ref={more}
           type="button"
           aria-expanded={moreOpen}
-          aria-controls="mas-secciones"
+          aria-controls={moreOpen ? 'mas-secciones' : undefined}
           aria-current={moreCurrent ? 'page' : undefined}
           onClick={() => setMoreOpen((open) => !open)}
           className="phone-tab"

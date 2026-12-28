@@ -20,6 +20,13 @@
     color: var(--color-ink-muted);
     opacity: 1;
   }
+  input:placeholder-shown {
+    text-overflow: ellipsis;
+  }
+
+  [data-bare] {
+    appearance: none;
+  }
 
   /* ---- Type in it, or pick from it ---- */
   input:not(
@@ -47,12 +54,16 @@
       background-color: var(--color-paper-elevated);
     }
     /* The ring is the focus here; the outline stays for forced colours. */
-    &:focus-visible,
-    &:open {
+    &:focus-visible {
       outline: 2px solid transparent;
       border-radius: var(--radius-md);
       background-color: var(--color-paper-elevated);
       box-shadow: var(--focus-ring);
+    }
+    /* Its menu is the focus: a ring around the button as well would be two. */
+    &:open {
+      background-color: var(--color-paper-elevated);
+      box-shadow: var(--control-ring);
     }
     &[aria-invalid='true'] {
       box-shadow:
@@ -85,6 +96,13 @@
     box-shadow:
       var(--control-ring),
       inset 0 0 0 5rem var(--color-paper-elevated);
+  }
+  /* Looking for something is a pill, like whatever is beside it. */
+  input[type='search']:not(:where([data-bare])) {
+    &,
+    &:focus-visible {
+      border-radius: var(--radius-pill);
+    }
   }
   /* The browser's own furniture. */
   input::-webkit-inner-spin-button,
@@ -159,7 +177,9 @@
       padding: 0.3125rem;
       border: 0;
       border-radius: var(--radius-lg);
-      background: var(--color-paper-elevated);
+      /* The clear gradient is for Chromium: over a plain opaque colour it takes the whole
+         scrolled list for a cover, and stops painting the sky under the menu. */
+      background: linear-gradient(transparent, transparent) var(--color-paper-elevated);
       box-shadow: var(--shadow-floating);
       color: var(--color-ink);
       opacity: 0;
@@ -187,7 +207,7 @@
       gap: 0.5rem;
       min-height: var(--control-sm);
       padding: 0.25rem 0.75rem 0.25rem 0.5rem;
-      border-radius: var(--radius-md);
+      border-radius: calc(var(--radius-lg) - 0.3125rem);
       font-size: var(--text-sm);
       font-weight: var(--font-weight-body);
       outline: none;
@@ -195,6 +215,11 @@
 
       &:is(:hover, :focus-visible) {
         background: var(--color-fill-strong);
+      }
+      /* The ring stays inside its row, so it does not draw over the menu's own edge. */
+      &:focus-visible {
+        outline-offset: -2px;
+        border-radius: calc(var(--radius-lg) - 0.3125rem);
       }
       &:checked {
         font-weight: var(--font-weight-label);
@@ -323,57 +348,62 @@
   /* ---- More or less. `--fill` is how far along it is, 0 to 1. ---- */
   input[type='range'] {
     --fill: 0.5;
-    --grip: 1.375rem;
+    --track: 0.5rem;
+    --grip-w: 2.25rem;
+    --grip-h: 1.5rem;
     appearance: none;
     width: 100%;
-    height: var(--control-lg);
+    height: 2.75rem;
     margin: 0;
     background: none;
+    cursor: grab;
 
     &::-webkit-slider-runnable-track {
-      height: 0.3125rem;
+      height: var(--track);
       border-radius: var(--radius-pill);
       background: linear-gradient(
         to right,
-        var(--color-accent) calc(var(--grip) / 2 + (100% - var(--grip)) * var(--fill)),
+        var(--color-ink) calc(var(--grip-w) / 2 + (100% - var(--grip-w)) * var(--fill)),
         var(--color-fill-strong) 0
       );
     }
     &::-moz-range-track {
-      height: 0.3125rem;
+      height: var(--track);
       border-radius: var(--radius-pill);
       background: var(--color-fill-strong);
     }
     &::-moz-range-progress {
-      height: 0.3125rem;
+      height: var(--track);
       border-radius: var(--radius-pill);
-      background: var(--color-accent);
+      background: var(--color-ink);
     }
     &::-webkit-slider-thumb {
       appearance: none;
-      width: var(--grip);
-      height: var(--grip);
-      margin-top: calc((0.3125rem - var(--grip)) / 2);
-      border-radius: 50%;
-      background: white;
-      box-shadow:
-        0 0 0 var(--hairline) rgb(0 0 0 / 0.16),
-        0 1px 2px rgb(0 0 0 / 0.14),
-        0 3px 8px rgb(0 0 0 / 0.16);
-      transition: scale var(--spring-snap);
+      width: var(--grip-w);
+      height: var(--grip-h);
+      margin-top: calc((var(--track) - var(--grip-h)) / 2);
+      border-radius: var(--radius-pill);
+      background: var(--grip);
+      box-shadow: var(--grip-shadow);
+      transition:
+        scale var(--spring-snap),
+        background-color var(--duration-quick) var(--ease-out-quiet);
     }
     &::-moz-range-thumb {
-      width: var(--grip);
-      height: var(--grip);
+      width: var(--grip-w);
+      height: var(--grip-h);
       border: 0;
-      border-radius: 50%;
-      background: white;
-      box-shadow:
-        0 0 0 var(--hairline) rgb(0 0 0 / 0.16),
-        0 3px 8px rgb(0 0 0 / 0.16);
+      border-radius: var(--radius-pill);
+      background: var(--grip);
+      box-shadow: var(--grip-shadow);
     }
-    &:active::-webkit-slider-thumb {
-      scale: 1.14;
+    /* Held, it swells and clears: the track is seen through it. */
+    &:active {
+      cursor: grabbing;
+      &::-webkit-slider-thumb {
+        scale: 1.16;
+        background: color-mix(in srgb, var(--grip) 62%, transparent);
+      }
     }
     &:focus-visible {
       outline: none;
@@ -445,12 +475,104 @@
 
 /* ---- One of a few, side by side. The thumb travels; the words stay put. ---- */
 @layer components {
+  /* ---- The two buttons: one lit pill, and the same one clear ---- */
+  .btn-lit {
+    background: var(--button-light) var(--color-ink);
+    box-shadow: var(--button-shadow);
+
+    &:hover {
+      background-color: color-mix(in srgb, var(--color-ink) 88%, var(--color-paper));
+      box-shadow: var(--button-shadow-hover);
+    }
+    &:active {
+      box-shadow: var(--button-shadow-pressed);
+    }
+  }
+  .btn-quiet {
+    background-color: var(--button-quiet);
+    box-shadow: var(--button-quiet-shadow);
+
+    &:hover {
+      background-color: var(--button-quiet-hover);
+    }
+    &:active {
+      box-shadow: var(--button-quiet-pressed);
+    }
+  }
+
+  /* A choice that says its own name: "Aplazos 0 de 4". The label is the pill, so it
+     lines up with the buttons beside it; the select inside only opens the menu. */
+  .pick {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-pill);
+    background-color: var(--button-quiet);
+    box-shadow: var(--button-quiet-shadow);
+    color: var(--color-ink-muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-label);
+    white-space: nowrap;
+    transition: background-color var(--duration-quick) var(--ease-out-quiet);
+
+    &:hover,
+    &:has(select:open) {
+      background-color: var(--button-quiet-hover);
+    }
+    &:has(select:focus-visible) {
+      box-shadow: var(--focus-ring);
+    }
+    & > span {
+      padding-left: 1rem;
+    }
+    & > select,
+    & > select:is(:hover:not(:disabled), :focus-visible, :open) {
+      width: auto;
+      min-height: var(--control-lg);
+      padding: 0 1.875rem 0 0.4rem;
+      border-radius: var(--radius-pill);
+      background-color: transparent;
+      box-shadow: none;
+      color: var(--color-ink);
+      font-size: var(--text-sm);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    @supports (appearance: base-select) {
+      & > select {
+        padding-right: 0.75rem;
+        gap: 0.25rem;
+      }
+    }
+  }
+
+  /* The same choice in a row of filters, where its first option says what it is. */
+  .seg ~ select {
+    &,
+    &:is(:hover:not(:disabled), :open) {
+      border-radius: var(--radius-pill);
+      background-color: var(--button-quiet);
+      box-shadow: var(--button-quiet-shadow);
+      font-size: var(--text-sm);
+      font-weight: var(--font-weight-label);
+    }
+    &:is(:hover, :open):not(:disabled) {
+      background-color: var(--button-quiet-hover);
+    }
+    &:focus-visible {
+      border-radius: var(--radius-pill);
+      box-shadow: var(--focus-ring);
+    }
+  }
+
   .seg {
     position: relative;
     isolation: isolate;
     display: inline-flex;
+    /* With the text enlarged, a second line before running out of the page. */
+    flex-wrap: wrap;
+    max-width: 100%;
     padding: 0.1875rem;
-    border-radius: var(--radius-pill);
+    border-radius: calc(var(--control-lg) / 2);
     background: var(--color-fill);
     box-shadow: inset 0 0 0 var(--hairline) var(--color-rule-soft);
   }
@@ -595,6 +717,40 @@
       position-try-fallbacks: flip-block;
     }
   }
+  /* ---- What can be done to a row, behind one button (components/ui/more-menu) ---- */
+  .more-menu {
+    display: inline-flex;
+    flex: none;
+    anchor-scope: --more-menu;
+
+    & > button {
+      anchor-name: --more-menu;
+    }
+  }
+  .menu-pop {
+    min-width: 13rem;
+    max-width: calc(100vw - 1rem);
+    padding: 0.3125rem;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--color-paper-elevated);
+    box-shadow: var(--shadow-floating);
+    color: var(--color-ink);
+
+    & svg {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+  @supports (position-area: bottom span-left) {
+    .menu-pop {
+      inset: auto;
+      margin: 0.25rem 0;
+      position-anchor: --more-menu;
+      position-area: bottom span-left;
+      position-try-fallbacks: flip-block;
+    }
+  }
   .date-picker-days {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -659,6 +815,9 @@
     :is(.date-picker, .confirm):is(:popover-open, [open]) {
       animation: sheet-in var(--spring-glide);
     }
+    .menu-pop:popover-open {
+      animation: menu-in var(--spring-snap);
+    }
   }
 
   /* ---- A word about what is under the pointer (components/ui/tooltips) ---- */
@@ -684,6 +843,39 @@
       animation: tip-in var(--duration-quick) var(--ease-out-quiet);
     }
   }
+}
+/* A search box is comfortable at 12rem, and never wider than where it is. */
+.search-field {
+  min-width: min(12rem, 100%);
+}
+/* Beside its filters it gives way first, so they all share one line. */
+@media (min-width: 768px) {
+  .search-field {
+    flex-basis: 11rem;
+    min-width: min(11rem, 100%);
+  }
+}
+/* On a phone two lines and no more: looking for something with how to see it, and under
+   them what to see. */
+@media (max-width: 767px) {
+  :has(> .search-field) {
+    reading-flow: flex-visual;
+    gap: 0.625rem;
+  }
+  .search-field {
+    min-width: min(10rem, 100%);
+  }
+  .search-field ~ .seg:has(+ .seg) {
+    order: 1;
+  }
+  .search-field ~ select {
+    flex: 1 1 9rem;
+    width: auto;
+  }
+}
+/* With nothing to clear, the button does not take room from the words. */
+input[type='search']:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
 }
 @keyframes tip-in {
   from {

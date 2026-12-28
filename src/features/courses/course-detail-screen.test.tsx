@@ -68,10 +68,15 @@ function setup({
   return { store, backend }
 }
 
-const picker = () => screen.getByRole('group', { name: '¿Cómo vas?' })
+const trigger = () =>
+  screen.findByRole('button', { name: /^Estado de Análisis Matemático II:/ })
+async function openStatus(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await trigger())
+  return screen.findByRole('group', { name: 'Elegir estado de Análisis Matemático II' })
+}
 
 describe('the materia header', () => {
-  it('shows the status once, as the picker, and changes it from there', async () => {
+  it('shows the status once, folded, and changes it from there', async () => {
     const { store, backend } = setup()
     await renderScreen(<CourseDetailScreen courseId="am2" />, backend)
     const user = userEvent.setup()
@@ -79,26 +84,18 @@ describe('the materia header', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Análisis Matemático II' }),
     ).toBeInTheDocument()
-    expect(within(picker()).getByRole('button', { name: 'Cursando' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(within(picker()).getAllByRole('button', { pressed: true })).toHaveLength(1)
-    // No second control or badge repeating it.
-    expect(screen.queryByRole('combobox')).toBeNull()
-    expect(screen.queryByText('Estado académico')).toBeNull()
+    expect(await trigger()).toHaveTextContent('Cursando')
+    expect(await trigger()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'Aprobada' })).toBeNull()
 
-    await user.click(within(picker()).getByRole('button', { name: 'Aprobada' }))
+    const menu = await openStatus(user)
+    expect(within(menu).getAllByRole('button', { pressed: true })).toHaveLength(1)
+    await user.click(within(menu).getByRole('button', { name: 'Aprobada' }))
 
     await waitFor(() =>
       expect(store.writes.at(-1)).toEqual([{ curriculumSubjectId: 'am2', status: 'passed' }]),
     )
-    await waitFor(() =>
-      expect(within(picker()).getByRole('button', { name: 'Aprobada' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      ),
-    )
+    await waitFor(async () => expect(await trigger()).toHaveTextContent('Aprobada'))
   })
 
   it('clears the stored status with Sin marcar and says what the plan derives', async () => {
@@ -106,57 +103,51 @@ describe('the materia header', () => {
     await renderScreen(<CourseDetailScreen courseId="am2" />, backend)
     const user = userEvent.setup()
 
-    await screen.findByRole('group', { name: '¿Cómo vas?' })
-    await user.click(within(picker()).getByRole('button', { name: 'Sin marcar' }))
+    const menu = await openStatus(user)
+    await user.click(within(menu).getByRole('button', { name: 'Sin marcar' }))
     await waitFor(() =>
       expect(store.writes.at(-1)).toEqual([{ curriculumSubjectId: 'am2', status: null }]),
     )
-    expect(
-      await screen.findByText('2° año · Anual · Disponible para cursar'),
-    ).toBeInTheDocument()
+    await waitFor(async () => expect(await trigger()).toHaveTextContent('Disponible'))
+    expect(screen.getByText('2° año · Anual')).toBeInTheDocument()
   })
 
-  it('offers one Agregar entrega, which opens the capture for this materia', async () => {
+  it('offers one Agregar fecha, which opens the capture for this materia', async () => {
     const { backend } = setup()
     await renderScreen(<CourseDetailScreen courseId="am2" />, backend)
     const user = userEvent.setup()
 
-    const add = await screen.findAllByRole('button', { name: 'Agregar entrega' })
+    const add = await screen.findAllByRole('button', { name: 'Agregar fecha' })
     expect(add).toHaveLength(1)
     await user.click(add[0]!)
     expect(await screen.findByRole('dialog', { name: 'Agregar entrega' })).toBeInTheDocument()
   })
+
+  it('with the final owed, that button schedules it', async () => {
+    const { backend } = setup({
+      over: { states: [state('am1', 'passed'), state('am2', 'regularized')] },
+    })
+    await renderScreen(<CourseDetailScreen courseId="am2" />, backend)
+    expect(await screen.findByRole('button', { name: 'Agendar final' })).toBeInTheDocument()
+  })
 })
 
-describe('the summary strip', () => {
-  it('leads with the next date, correlativas met, what it unlocks and material', async () => {
+describe('what it opens with', () => {
+  it('counts the days to the next exam', async () => {
     const { backend } = setup({
-      items: [item('a', 'Segundo parcial', inDays(8)), item('b', 'TP 1', inDays(3))],
-      resources: [
-        {
-          id: 'r1',
-          curriculumSubjectId: 'am2',
-          kind: 'link',
-          title: 'Guía',
-          url: 'https://example.com',
-          storagePath: null,
-          body: null,
-          createdAt: '2026-11-01T00:00:00Z',
-        },
+      items: [
+        item('a', 'Segundo parcial', inDays(8)),
+        { ...item('b', 'TP 1', inDays(3)), kind: 'assignment' },
       ],
     })
     await renderScreen(<CourseDetailScreen courseId="am2" />, backend)
 
-    const strip = await screen.findByLabelText('Resumen de la materia')
-    expect(await within(strip).findByText('TP 1')).toBeInTheDocument()
-    expect(within(strip).getByText(/1 fecha más/)).toBeInTheDocument()
-    expect(within(strip).getByText('3')).toBeInTheDocument() // días
-    expect(within(strip).getByText('2/2')).toBeInTheDocument()
-    expect(within(strip).getByText('materia del plan')).toBeInTheDocument()
-    expect(within(strip).getByText('recurso guardado')).toBeInTheDocument()
+    const tile = await screen.findByRole('region', { name: 'Parcial' })
+    expect(tile).toHaveTextContent('8 días')
+    expect(tile).toHaveTextContent('Segundo parcial')
   })
 
-  it('never shows a correlativas count for a plan that did not publish them', async () => {
+  it('never says nothing is missing for a plan that did not publish its correlativas', async () => {
     const { backend } = setup()
     const unknown: CampusBackend = {
       ...backend,
@@ -170,9 +161,8 @@ describe('the summary strip', () => {
     }
     await renderScreen(<CourseDetailScreen courseId="am1" />, unknown)
 
-    const strip = await screen.findByLabelText('Resumen de la materia')
-    expect(within(strip).getByText('El plan no las publicó')).toBeInTheDocument()
-    expect(screen.getByText(/todavía no las publicó/)).toBeInTheDocument()
+    expect(await screen.findByText('Tu facultad todavía no las publicó.')).toBeInTheDocument()
+    expect(screen.queryByText('No te falta ninguna.')).toBeNull()
   })
 })
 
@@ -186,7 +176,7 @@ describe('the sections', () => {
     )!
     expect(screen.getAllByRole('heading', { name: 'Material' })).toHaveLength(1)
     expect(
-      await within(material).findByText('Todavía no guardaste material de esta materia.'),
+      within(material).getByRole('button', { name: 'Agregar material' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Agregar material' })).toHaveLength(1)
   })
@@ -198,12 +188,12 @@ describe('the sections', () => {
     const correlativas = (await screen.findByRole('heading', { name: 'Correlativas' })).closest(
       'section',
     )!
-    expect(within(correlativas).getByRole('note')).toHaveTextContent(
-      'Para cursarla te falta cursar Álgebra.',
-    )
     const cursar = within(correlativas).getByRole('list', { name: /Para cursar/ })
     expect(within(cursar).getByText('Te falta cursarla')).toBeInTheDocument()
-    const unlocks = within(correlativas).getByRole('list', { name: /Habilita/ })
+    // What is met is folded, not in the list of what is missing.
+    expect(within(cursar).queryByText('Análisis Matemático I')).toBeNull()
+    expect(within(correlativas).getAllByText('1 cumplida').length).toBeGreaterThan(0)
+    const unlocks = screen.getByRole('list', { name: /Habilita/ })
     expect(within(unlocks).getByRole('link', { name: /Análisis Numérico/ })).toHaveAttribute(
       'href',
       '/courses/an',
@@ -220,9 +210,7 @@ describe('the sections', () => {
     })
     await renderScreen(<CourseDetailScreen courseId="am2" />, backend)
 
-    const fechas = (await screen.findByRole('heading', { name: 'Próximas fechas' })).closest(
-      'section',
-    )!
+    const fechas = (await screen.findByRole('heading', { name: 'Fechas' })).closest('section')!
     const [first, second] = within(fechas).getAllByRole('listitem')
     expect(first).toHaveTextContent('Primer parcial')
     expect(first).toHaveTextContent('Atrasada')

@@ -17,6 +17,19 @@ function mount(path: string) {
 
 const tabBar = () => screen.findByRole('navigation', { name: 'Secciones' })
 
+describe('the rail', () => {
+  it('names each group of places for who hears it too', async () => {
+    mount('/today')
+    const rail = await screen.findByRole('navigation', { name: 'Principal' })
+    const names = (group: string) =>
+      within(within(rail).getByRole('group', { name: group }))
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    expect(names('Facultad')).toEqual(['Materias', 'Finales', 'Carrera'])
+    expect(names('Estudio')).toEqual(['Aprender', 'Notas', 'Material'])
+  })
+})
+
 describe('mobile navigation', () => {
   it('shows four direct tabs and a "Más" tab', async () => {
     mount('/today')

@@ -313,3 +313,19 @@ describe('workspaceStorageKey', () => {
     expect(workspaceStorageKey('/home/s/uni')).not.toBe(workspaceStorageKey('/home/s/other'))
   })
 })
+
+describe('only notes have tabs', () => {
+  const layout = (tabs: string[], activeTab: string) =>
+    JSON.stringify({ panes: [{ id: 'p', tabs, activeTab }], activePaneId: 'p' })
+
+  it('openNote leaves a document alone', () => {
+    const state = deserialize(null)
+    expect(openNote(state, 'Mat/Unidad.pdf')).toBe(state)
+  })
+
+  it('a layout kept from before loses the ones that were documents', () => {
+    const [pane] = deserialize(layout(['a.pdf', 'b.md'], 'a.pdf')).panes
+    expect(pane!.tabs).toEqual(['b.md'])
+    expect(pane!.activeTab).not.toBe('a.pdf')
+  })
+})

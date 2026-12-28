@@ -1,7 +1,7 @@
 import { useRuntime } from './context'
 
 /**
- * The demo, as a capability. Like `useRuntimeVaultKey`, this lives inside the
+ * The demo, as a capability. It lives inside the
  * composition-root boundary so the banner and the `/demo` route never learn
  * the runtime's mode: they ask "am I in the demo?" and get actions back.
  */

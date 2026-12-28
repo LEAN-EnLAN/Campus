@@ -337,3 +337,41 @@ describe('opening a vault', () => {
     expect(existsSync(gone)).toBe(false)
   })
 })
+
+describe('only text is a note', () => {
+  it('refuses to read or write over a document, with its code, and leaves it', async () => {
+    const pdf = Buffer.from('%PDF-1.7\n\xe2\xe3\0', 'latin1')
+    writeFileSync(join(root, 'falso.md'), pdf)
+    for (const answer of [await read('falso.md'), await write('nuevo.pdf')]) {
+      expect(answer.status).toBe(400)
+      expect(parse(answer.body)).toMatchObject({ ok: false, code: 'not_text' })
+    }
+    expect(readFileSync(join(root, 'falso.md')).equals(pdf)).toBe(true)
+    expect(existsSync(join(root, 'nuevo.pdf'))).toBe(false)
+  })
+
+  it('refuses a body that is not UTF-8 instead of guessing it', async () => {
+    const body = Buffer.from(
+      '{"op":"writeNote","path":"a.md","contents":"canci\xf3n","expectedMtimeMs":null}',
+      'latin1',
+    )
+    const answer = await handleVaultRequest(
+      {
+        method: 'POST',
+        url: `${PREFIX}/${vaultId}/op`,
+        headers: { origin: ORIGIN, 'x-campus-capability': TOKEN },
+        body,
+      },
+      sessions,
+      OPTIONS,
+    )
+    expect(answer.status).toBe(400)
+    expect(existsSync(join(root, 'a.md'))).toBe(false)
+  })
+
+  it('a write answers the mtime the next one has to present', async () => {
+    const { value } = parse((await write('a.md', 'uno')).body) as { value: { mtimeMs: number } }
+    expect((await write('a.md', 'dos', value.mtimeMs)).status).toBe(200)
+    expect(readFileSync(join(root, 'a.md'), 'utf8')).toBe('dos')
+  })
+})

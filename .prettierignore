@@ -11,3 +11,6 @@ supabase/seed.sql
 # check in tests. Prettier and the generator disagree about JSON layout, so
 # formatting it makes the tree oscillate between the two on every test run.
 public/academic-catalog/
+# What Cargo builds.
+desktop/target
+desktop/src-tauri/gen

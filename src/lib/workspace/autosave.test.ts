@@ -5,6 +5,7 @@ import { VaultError } from '@/lib/vault/errors'
 import { FakeDisk } from '../../../tests/support/fake-disk'
 
 import { NoteAutosave, type SaveState } from './autosave'
+import type { NoteDrafts } from './drafts'
 
 /**
  * The autosave state machine, without an editor in the way.
@@ -299,7 +300,7 @@ describe('external deletion polling (F05)', () => {
 })
 
 describe('conflict resolution never fails silently (DEV-05)', () => {
-  it('"Conservar mi versión" saves over the disk version', async () => {
+  it('"Conservar la mía" saves over the disk version', async () => {
     const { disk, autosave, type } = setup()
     await autosave.load()
     type('mine')
@@ -311,7 +312,7 @@ describe('conflict resolution never fails silently (DEV-05)', () => {
     expect(autosave.state.kind).toBe('saved')
   })
 
-  it('"Conservar mi versión" on a file that is gone says so, and does not stick at Sin guardar', async () => {
+  it('"Conservar la mía" on a file that is gone says so, and does not stick at Sin guardar', async () => {
     const { disk, autosave, type } = setup()
     await autosave.load()
     type('mine')
@@ -323,7 +324,7 @@ describe('conflict resolution never fails silently (DEV-05)', () => {
     expect(autosave.state.kind).toBe('missing')
   })
 
-  it('"Recargar del disco" on a file that is gone says so', async () => {
+  it('"Traer la otra" on a file that is gone says so', async () => {
     const { disk, autosave, type } = setup()
     await autosave.load()
     type('mine')
@@ -395,6 +396,193 @@ describe('errors', () => {
     autosave.edited()
     await vi.advanceTimersByTimeAsync(2000)
     expect(disk.writes).toEqual([])
+    expect(autosave.state.kind).toBe('saved')
+  })
+})
+
+describe('opening is not editing', () => {
+  /** CodeMirror's part: whatever comes in, it holds lines ended in \n. */
+  function editor(contents: string) {
+    const kit = setup(contents)
+    const plain = kit.host
+    let text = ''
+    Object.defineProperty(plain, 'text', {
+      get: () => text,
+      set: (next: string) => (text = next.replace(/\r\n?/g, '\n')),
+    })
+    return kit
+  }
+
+  it.each(['a\r\nb\r\n', '\ufeff# T\r\n', 'a\r\nb\nc'])(
+    'a note with %j is not written until somebody types',
+    async (contents) => {
+      const { disk, autosave } = editor(contents)
+      await autosave.load()
+      await vi.advanceTimersByTimeAsync(20_000)
+      await autosave.flush()
+      autosave.disposeAndFlush()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(disk.writes).toEqual([])
+      expect(autosave.unsaved()).toBe(false)
+    },
+  )
+
+  it('and typing keeps the endings of the rest', async () => {
+    const { disk, autosave, type } = editor('\ufeffa\r\nb\r\n')
+    await autosave.load()
+    type('c')
+    await vi.advanceTimersByTimeAsync(900)
+    expect(disk.contents('n.md')).toBe('\ufeffa\r\nb\r\nc')
+    expect(autosave.state.kind).toBe('saved')
+  })
+})
+
+describe('a server that went away and came back', () => {
+  const down = () => new VaultError('unavailable')
+
+  it('saves by itself on the next look, with no key pressed', async () => {
+    const { disk, autosave, type } = setup()
+    await autosave.load()
+    disk.failNextWith = down()
+    type('X')
+    await vi.advanceTimersByTimeAsync(900)
+    expect(autosave.state.kind).toBe('error')
+    await autosave.checkExternal()
+    expect(disk.contents('n.md')).toBe('AAAX')
+    expect(autosave.state.kind).toBe('saved')
+  })
+
+  it('still asks when the file changed meanwhile', async () => {
+    const { disk, autosave, type } = setup()
+    await autosave.load()
+    disk.failNextWith = down()
+    type('X')
+    await vi.advanceTimersByTimeAsync(900)
+    disk.externalWrite('n.md', 'de otro')
+    await autosave.checkExternal()
+    expect(autosave.state.kind).toBe('conflict')
+    expect(disk.contents('n.md')).toBe('de otro')
+  })
+
+  it('does not call its own write a conflict when only the answer was lost', async () => {
+    const { disk, files, autosave, type } = setup()
+    await autosave.load()
+    const write = files.writeNote.bind(files)
+    files.writeNote = async (...args) => {
+      await write(...args)
+      files.writeNote = write
+      throw down()
+    }
+    type('X')
+    await vi.advanceTimersByTimeAsync(900)
+    await autosave.checkExternal()
+    expect(autosave.state.kind).toBe('saved')
+    expect(disk.contents('n.md')).toBe('AAAX')
+  })
+})
+
+describe('text that could not be saved (drafts)', () => {
+  const drafts = () => {
+    const kept: { text: string | null } = { text: null }
+    const fake = {
+      kept: false,
+      keep: (text: string) => void ((kept.text = text), (fake.kept = true)),
+      drop: () => void ((kept.text = null), (fake.kept = false)),
+    }
+    return { kept, fake: fake as unknown as NoteDrafts }
+  }
+
+  function withDrafts() {
+    const kit = setup()
+    const { kept, fake } = drafts()
+    Object.assign(kit.autosave, { drafts: fake })
+    return { ...kit, kept }
+  }
+
+  it('is kept while the save fails and dropped by the one that works', async () => {
+    const { disk, autosave, type, kept } = withDrafts()
+    await autosave.load()
+    disk.failNextWith = new VaultError('unavailable')
+    type('X')
+    await vi.advanceTimersByTimeAsync(900)
+    expect(kept.text).toBe('AAAX')
+    await autosave.save()
+    expect(kept.text).toBeNull()
+  })
+
+  it('recovered over the version it was written on is an edit like any other', async () => {
+    const { disk, autosave } = withDrafts()
+    await autosave.load()
+    autosave.recover('AAA y más', disk.files.get('n.md')!.mtimeMs)
+    await vi.advanceTimersByTimeAsync(900)
+    expect(disk.contents('n.md')).toBe('AAA y más')
+  })
+
+  it('recovered over another version is for the student to decide', async () => {
+    const { disk, autosave, host } = withDrafts()
+    await autosave.load()
+    autosave.recover('lo mío', 1)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(autosave.state.kind).toBe('conflict')
+    expect([host.text, disk.contents('n.md')]).toEqual(['lo mío', 'AAA'])
+  })
+
+  it('of a note that is gone can be saved as a new one', async () => {
+    const { disk, autosave } = withDrafts()
+    disk.externalDelete('n.md')
+    await autosave.load().catch(() => {})
+    autosave.recoverMissing('lo mío')
+    expect(autosave.state.kind).toBe('missing')
+    await autosave.saveAsNew()
+    expect(disk.contents('n.md')).toBe('lo mío')
+  })
+})
+
+it('"Conservar la mía" writes it even when mine is back to what was first read', async () => {
+  const { disk, autosave, host, type, path } = setup('MIO')
+  await autosave.load()
+  type('!')
+  disk.put(path, 'AJENO')
+  await autosave.checkExternal()
+  expect(autosave.state.kind).toBe('conflict')
+  host.text = 'MIO'
+  autosave.edited()
+
+  await autosave.keepMine()
+  expect(disk.files.get(path)?.contents).toBe('MIO')
+  expect(autosave.state.kind).toBe('saved')
+})
+
+describe('a file that gets another name', () => {
+  it('nothing is written while it moves, and what was typed goes to the new one', async () => {
+    const { autosave, disk, type } = setup()
+    disk.latency = 50
+    const loading = autosave.load()
+    await vi.advanceTimersByTimeAsync(50)
+    await loading
+    type('B')
+    // A write already on its way ends before the move may begin.
+    void autosave.save()
+    let still = false
+    const held = autosave.hold().then(() => (still = true))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(still).toBe(false)
+    await vi.advanceTimersByTimeAsync(50)
+    await held
+    expect(disk.contents('n.md')).toBe('AAAB')
+
+    type('C')
+    await vi.advanceTimersByTimeAsync(5_000)
+    await autosave.checkExternal()
+    expect(disk.contents('n.md')).toBe('AAAB')
+
+    const moving = disk.access().rename('n.md', 'm.md')
+    await vi.advanceTimersByTimeAsync(50)
+    await moving
+    autosave.release('m.md')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect([...disk.files.keys()]).toEqual(['m.md'])
+    expect(disk.contents('m.md')).toBe('AAABC')
     expect(autosave.state.kind).toBe('saved')
   })
 })

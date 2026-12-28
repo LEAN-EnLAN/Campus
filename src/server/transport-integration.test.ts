@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadPortableCatalog } from '@/lib/backends/local/catalog'
 import { LocalBackend } from '@/lib/backends/local/local-backend'
@@ -35,6 +35,8 @@ let root: string
 let catalog: PortableCatalog
 
 beforeEach(async () => {
+  // Node's fetch refuses a signal of jsdom's.
+  vi.spyOn(AbortSignal, 'timeout').mockReturnValue(undefined as never)
   root = join(mkdtempSync(join(tmpdir(), 'campus-transport-')), 'Campus')
   mkdirSync(root, { recursive: true })
   catalog = await loadPortableCatalog(
@@ -73,6 +75,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   await new Promise<void>((resolve) => server.close(() => resolve()))
   rmSync(join(root, '..'), { recursive: true, force: true })
 })

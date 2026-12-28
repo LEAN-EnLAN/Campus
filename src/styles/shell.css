@@ -39,7 +39,7 @@
   background: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow: var(--shadow-glass);
+  box-shadow: var(--glass-edge), var(--shadow-glass);
 }
 /* An empty list: the same quiet pane as a full one (components/empty-state). */
 .empty-pane {
@@ -75,6 +75,51 @@
     height: var(--demo-h);
   }
 }
+/* On a phone it is one line: what it says and the way out, two short ones each. With the
+   text enlarged its buttons take another. */
+@media (max-width: 767px) {
+  .demo-banner > aside {
+    gap: 0 0.25rem;
+    min-height: 3rem;
+    padding: 0 0.25rem 0 1rem;
+    font-size: var(--text-xs);
+    line-height: 1.25;
+
+    & > p {
+      flex: 1 1 5.75rem;
+    }
+    & > p > span {
+      /* On its own line, and the point that joined the two out of sight. */
+      display: block;
+      clip-path: inset(0);
+      text-indent: -0.5em;
+    }
+    & > div {
+      flex-wrap: wrap;
+      gap: 0;
+      margin-left: 0;
+    }
+    & > div > :first-child {
+      width: 4rem;
+      padding-inline: 0.25rem;
+      line-height: 1.25;
+      white-space: normal;
+    }
+    & > div > :nth-child(2) {
+      position: relative;
+      height: 2.25rem;
+      padding-inline: 0.75rem;
+
+      /* 44px to a thumb all the same. */
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -0.25rem 0;
+      }
+    }
+  }
+}
+
 /* A workspace (Calendario, Notas) is one pane as tall as the rail beside it. */
 .workspace-pane {
   display: flex;
@@ -231,6 +276,14 @@
   display: grid;
   gap: 1px;
 }
+/* What a group's places have in common, on the line their icons start at. */
+.nav-head {
+  padding: 0 0.6rem 0.3rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-title);
+  line-height: var(--text-2xs--line-height);
+}
 .rail-link {
   display: flex;
   align-items: center;
@@ -276,7 +329,48 @@
   opacity: 1;
 }
 .rail-foot {
+  grid-template-columns: minmax(0, 1fr);
   margin-top: auto;
+}
+/* What is done from anywhere, as four icons in one track. */
+.rail-dock {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 0.1875rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-fill);
+}
+.dock-action {
+  display: grid;
+  place-items: center;
+  min-height: 2.125rem;
+  border-radius: var(--radius-pill);
+  color: var(--c-ink-2);
+  transition:
+    background-color var(--duration-quick) var(--ease-out-quiet),
+    color var(--duration-quick) var(--ease-out-quiet),
+    scale var(--spring-snap);
+
+  & .art-icon {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
+  &:hover {
+    background: var(--c-fill-2);
+    color: var(--c-ink);
+  }
+  &:active {
+    scale: 0.94;
+  }
+  &:focus-visible {
+    border-radius: var(--radius-pill);
+  }
+  &[aria-current='page'] {
+    background: var(--thumb);
+    box-shadow: var(--thumb-shadow);
+    color: var(--c-accent);
+  }
 }
 @media (max-height: 640px) {
   .rail-scroll {
@@ -329,7 +423,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  padding: 0.5rem 0.625rem 0.5rem 1rem;
   background: color-mix(in srgb, var(--c-canvas) 82%, transparent);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
@@ -338,10 +432,37 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
+  /* As big as the text asks, while the three of them and the name fit in the phone. */
+  width: min(2.75rem, max(44px, 11vw));
   height: 2.75rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   color: var(--c-ink-2);
+}
+.phone-top .campus-account-trigger {
+  width: min(2.75rem, max(44px, 11vw));
+}
+.phone-top .rail-brand {
+  & :is(.campus-logo, .display) {
+    font-size: clamp(0px, 4.5vw, var(--text-sm));
+  }
+}
+/* Whatever the size of the text, the whole of it can be reached. */
+#mas-secciones {
+  max-height: calc(100dvh - 6rem - env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+/* What floats over the add button takes its place. */
+body:has(.tree-bar, .tree-card .peek) .phone-add {
+  display: none;
+}
+/* The same groups behind "Más". */
+.more-group + .more-group {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: var(--hairline) solid var(--c-line);
+}
+.more-group .nav-head {
+  padding: 0.4rem 0.75rem 0.2rem;
 }
 .phone-tabs {
   position: fixed;
@@ -369,7 +490,8 @@
   min-height: 3.35rem;
   border-radius: var(--radius-xl);
   color: var(--c-ink-2);
-  font-size: var(--text-2xs);
+  /* Five words in a row: with the text enlarged they stop before running into each other. */
+  font-size: clamp(0px, 3.45vw, var(--text-2xs));
   font-weight: var(--font-weight-label);
 }
 .phone-tab:is([aria-current='page'], [aria-expanded='true']) {

@@ -8,7 +8,7 @@ import {
   type QuickCaptureInitialValues,
   type QuickCaptureValues,
 } from '@/components/quick-capture'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { describeItemDate } from '@/domain/item-dates'
 import {
   dependentLine,
@@ -101,16 +101,23 @@ export function FinalsScreen() {
         ) : null}
       </header>
 
-      {plan.isLoading ? (
+      {plan.isLoading || itemsQuery.isLoading ? (
         <LoadingRows rows={5} />
       ) : plan.error ? (
-        <ErrorState error={plan.error} illustration="gentle-error" />
+        <ErrorState error={plan.error} onRetry={plan.refetch} illustration="gentle-error" />
+      ) : itemsQuery.error && !itemsQuery.data ? (
+        // Without them every final would read as not booked yet.
+        <ErrorState
+          title="No pudimos cargar tus fechas"
+          error={itemsQuery.error as Error}
+          onRetry={() => void itemsQuery.refetch()}
+        />
       ) : !plan.hasContext ? (
         <EmptyState
           illustration="plan-unselected"
           title="Todavía no elegiste tu carrera"
           action={
-            <Link to="/onboarding" className="blue-text-link">
+            <Link to="/onboarding" className={buttonVariants({ variant: 'primary' })}>
               Elegir mi carrera
             </Link>
           }
@@ -120,7 +127,7 @@ export function FinalsScreen() {
           illustration="courses-finals-empty"
           title="No tenés finales pendientes"
           action={
-            <Link to="/plan/progress" className="blue-text-link">
+            <Link to="/plan/progress" className={buttonVariants({ variant: 'primary' })}>
               Cargar mi avance
             </Link>
           }
@@ -213,7 +220,7 @@ function FinalRow({
 }) {
   const { subject, scheduled, window, warning } = row
   const time = scheduled ? dueTimeLabel(scheduled) : null
-  const sentence = rules ? windowSentence(window, warning !== null) : null
+  const sentence = rules ? windowSentence(window, prerequisitesKnown && warning === null) : null
   const opensNothing = row.opensToTake.length + row.opens.length === 0
 
   return (
@@ -284,14 +291,14 @@ function FinalRow({
       <div className="finals-side">
         {rules ? (
           <div className="finals-fields">
-            <label>
-              <span>La cursaste en</span>
+            <label className="pick">
+              <span>Cursada</span>
               <select
                 aria-label={`Año en que cursaste ${subject.name}`}
                 value={subject.cursadaYear ?? ''}
                 onChange={(e) => onYear(e.target.value ? Number(e.target.value) : null)}
               >
-                <option value="">Elegí el año</option>
+                <option value="">¿Año?</option>
                 {cursadaYearOptions(now, subject.cursadaYear ?? null).map((year) => (
                   <option key={year} value={year}>
                     {year}
@@ -299,7 +306,7 @@ function FinalRow({
                 ))}
               </select>
             </label>
-            <label>
+            <label className="pick">
               <span>Aplazos</span>
               <select
                 aria-label={`Aplazos en ${subject.name}`}

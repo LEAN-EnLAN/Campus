@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query'
+
 import type { AvailabilityInput } from '@/domain/availability'
 import { simulateViews, simulationDiff, TERM_LABEL } from '@/domain/simulation'
 import { statusLabel } from '@/domain/status-groups'
@@ -32,22 +34,37 @@ export interface AssistantData {
   availabilityInput: AvailabilityInput | null
 }
 
-/** The student's real data, once both the plan and the items have loaded. */
-export function useAssistantData(): { data: AssistantData | null; isLoading: boolean } {
+/**
+ * The student's real data, once both the plan and the items have loaded. Without a
+ * carrera there are still dates to ask about. What could not be read is never told as
+ * "there is nothing": then there is no data, and `retry`.
+ */
+export function useAssistantData(): {
+  data: AssistantData | null
+  isLoading: boolean
+  retry: () => void
+} {
+  const client = useQueryClient()
   const plan = useAcademicPlan()
   const itemsQuery = useAcademicItems()
   const isLoading = plan.isLoading || itemsQuery.isLoading
-  if (isLoading || !plan.hasContext) return { data: null, isLoading }
+  const retry = () =>
+    void client.refetchQueries({ predicate: (query) => query.state.status === 'error' })
+  const unread = !itemsQuery.data || (plan.error !== null && plan.views.length === 0)
+  if (isLoading || unread) return { data: null, isLoading, retry }
   return {
     isLoading: false,
+    retry,
     data: {
       now: new Date(),
       programName: plan.programName ?? plan.context?.unmappedLabel ?? null,
       isUnmapped: plan.isUnmapped,
-      prerequisitesKnown: plan.prerequisitesKnown,
-      prerequisitesNote: plan.prerequisitesNote,
+      prerequisitesKnown: plan.hasContext && plan.prerequisitesKnown,
+      prerequisitesNote: plan.hasContext
+        ? plan.prerequisitesNote
+        : 'El estudiante todavía no eligió su carrera.',
       views: plan.views,
-      items: itemsQuery.data ?? [],
+      items: itemsQuery.data,
       availabilityInput: plan.availabilityInput,
     },
   }
@@ -69,6 +86,13 @@ function isoDay(date: Date): string {
 export function buildContextHeader(data: AssistantData): string {
   const counts = countByStatus(data.views)
   const open = data.items.filter((item) => item.status === 'open').length
+  const noPlan = !data.programName && !data.isUnmapped && data.views.length === 0
+  if (noPlan)
+    return [
+      `Hoy es ${DATE_LONG.format(data.now)} (${isoDay(data.now)}).`,
+      'Carrera: sin cargar. No se sabe qué materias tiene ni qué correlativas.',
+      `Fechas abiertas cargadas: ${open}.`,
+    ].join('\n')
   const lines = [
     `Hoy es ${DATE_LONG.format(data.now)} (${isoDay(data.now)}).`,
     data.programName ? `Carrera: ${data.programName}.` : 'Carrera: sin cargar.',

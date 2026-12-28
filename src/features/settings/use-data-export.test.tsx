@@ -2,10 +2,14 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AcademicItem } from '@/domain/types'
+import { EMPTY_STUDY } from '@/domain/study-data'
+import type { AcademicItem, Resource } from '@/domain/types'
+import { saveProviderKey } from '@/features/assistant/storage'
 import { dateOnlyDueAt } from '@/features/items/due'
 import { BackendProvider } from '@/lib/backends/context'
 import type { CampusBackend } from '@/lib/backends/types'
+import { FilesProvider, type FilesAccess } from '@/lib/files/context'
+import { memoryVaultAccess } from '@/lib/vault/memory-vault-access'
 
 import { EXPORT_FORMAT_VERSION } from './export-data'
 import { useDataExport } from './use-data-export'
@@ -71,13 +75,16 @@ function backend(over: { failItems?: boolean } = {}): CampusBackend {
       },
     },
     resources: { list: async () => [] },
+    study: { get: async () => EMPTY_STUDY },
   } as unknown as CampusBackend
 }
 
 const wrap =
-  (value: CampusBackend) =>
+  (value: CampusBackend, files: FilesAccess | null = null) =>
   ({ children }: { children: ReactNode }) => (
-    <BackendProvider backend={value}>{children}</BackendProvider>
+    <BackendProvider backend={value}>
+      <FilesProvider access={files}>{children}</FilesProvider>
+    </BackendProvider>
   )
 
 beforeEach(() => download.file.mockReset())
@@ -86,7 +93,7 @@ describe('Descargar mis datos (JSON)', () => {
   it('writes every section, with the export date and the format version', async () => {
     const { result } = renderHook(() => useDataExport(), { wrapper: wrap(backend()) })
 
-    await act(() => result.current.downloadJson({ workspace: 'local', folderName: 'Facu' }))
+    await act(() => result.current.downloadAll({ workspace: 'local', folderName: 'Facu' }))
 
     expect(download.file).toHaveBeenCalledOnce()
     const [name, content, type] = download.file.mock.calls[0] as [string, string, string]
@@ -106,12 +113,79 @@ describe('Descargar mis datos (JSON)', () => {
     expect(Number.isNaN(Date.parse(data.exportedAt))).toBe(false)
   })
 
+  it('takes the study plan along, and never the keys', async () => {
+    saveProviderKey('groq', { apiKey: 'gsk_secreta', model: 'm', name: 'M', low: false })
+    const study = { lessons: [{ id: 'l1' }] }
+    const local = {
+      ...backend(),
+      study: { get: async () => study },
+    } as unknown as CampusBackend
+    const { result } = renderHook(() => useDataExport(), { wrapper: wrap(local) })
+    await act(() => result.current.downloadAll({ workspace: 'local', folderName: 'Facu' }))
+    const content = download.file.mock.calls[0]![1] as string
+    expect(JSON.parse(content)).toMatchObject({ study })
+    expect(content).not.toContain('gsk_secreta')
+    localStorage.clear()
+  })
+
+  it('an account takes its notes and what it uploaded, as files', async () => {
+    const files = memoryVaultAccess()
+    await files.writeNote('Álgebra/Clase 1.md', '# Ñandú', null)
+    await files.addFile('foto.png', new Blob([new Uint8Array(5)], { type: 'image/png' }))
+    const upload = (id: string) =>
+      ({
+        id,
+        kind: 'file',
+        title: 'Apunte',
+        storagePath: `ana/${id}/apunte.pdf`,
+        createdAt: '2026-12-01T10:00:00.000Z',
+      }) as Resource
+    const cloud = {
+      ...backend(),
+      resources: {
+        list: async () => [upload('r1'), upload('r2')],
+        files: { openUrl: async (r: Resource) => `https://files.test/${r.id}` },
+      },
+    } as unknown as CampusBackend
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('%PDF', { status: 200 })),
+    )
+    const { result } = renderHook(() => useDataExport(), { wrapper: wrap(cloud, files) })
+    await act(() => result.current.downloadAll({ workspace: 'cloud', email: null }))
+    vi.unstubAllGlobals()
+
+    expect(result.current.error).toBeNull()
+    const [name, content] = download.file.mock.calls[0] as [string, Blob]
+    expect(name).toMatch(/^campus-mis-datos-\d{4}-\d{2}-\d{2}\.zip$/)
+    const inside = await content.text()
+    for (const path of [
+      'campus-datos.json',
+      'Notas/Álgebra/Clase 1.md',
+      'Notas/foto.png',
+      'Material/apunte.pdf',
+      'Material/apunte 2.pdf',
+    ])
+      expect(inside).toContain(path)
+    expect(inside).toContain('# Ñandú')
+  })
+
+  it('half a notebook is not handed over as the whole of it', async () => {
+    const files = memoryVaultAccess()
+    await files.writeNote('a.md', 'a', null)
+    files.readFile = () => Promise.reject(new Error('sin red'))
+    const { result } = renderHook(() => useDataExport(), { wrapper: wrap(backend(), files) })
+    await act(() => result.current.downloadAll({ workspace: 'cloud', email: null }))
+    expect(download.file).not.toHaveBeenCalled()
+    expect(result.current.error).toMatch(/No pudimos preparar el archivo/)
+  })
+
   it('says so, in Spanish, when the data cannot be read', async () => {
     const { result } = renderHook(() => useDataExport(), {
       wrapper: wrap(backend({ failItems: true })),
     })
 
-    await act(() => result.current.downloadJson({ workspace: 'cloud', email: null }))
+    await act(() => result.current.downloadAll({ workspace: 'cloud', email: null }))
 
     expect(download.file).not.toHaveBeenCalled()
     expect(result.current.error).toMatch(/No pudimos preparar el archivo/)

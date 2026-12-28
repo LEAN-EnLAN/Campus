@@ -81,6 +81,8 @@ export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator
     yield* parser.feed(decoder.decode())
     yield* parser.flush()
   } finally {
+    // Whoever stopped listening hangs up: nobody pays for an answer no one reads.
+    void reader.cancel().catch(() => {})
     reader.releaseLock()
   }
 }

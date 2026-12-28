@@ -28,7 +28,7 @@ fn script(path: &Path, body: &str) {
 /// `--version` and `features list` answered, everything else is `body`.
 fn fake_cli(home: &Path, name: &str, body: &str) {
     let body = format!(
-        "case \"$1\" in\n--version) echo '{name} 9.8.7'; exit;;\nfeatures) printf 'apps  stable  true\\nhooks  stable  true\\nshell_tool  stable  true\\n'; exit;;\nesac\n{body}"
+        "case \"$1\" in\n--version) echo '{name} 9.8.7'; exit;;\nfeatures) printf 'apps  stable  true\\nhooks  stable  true\\nshell_tool  stable  true\\nview_image  stable  true\\n'; exit;;\nesac\n{body}"
     );
     script(&home.join(".local/bin").join(name), &body);
 }
@@ -40,6 +40,8 @@ fn fx(tune: impl FnOnce(&mut AgentConfig)) -> Fx {
     let mut config = AgentConfig::new(home.clone(), vec![home.join(".local/bin")], None);
     config.grace = Duration::from_millis(300);
     config.poll_wait = Duration::from_secs(5);
+    // Never whatever this computer has running.
+    config.local = vec![];
     tune(&mut config);
     Fx {
         tmp,
@@ -287,11 +289,18 @@ echo '{{"type":"turn.completed"}}'"#
 fn the_flags_stay_read_only() {
     let vault = Path::new("/v");
     let join = |cli, resume| -> String {
-        cli::arguments(cli, vault, resume, &["hooks"])
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join(" ")
+        cli::arguments(
+            cli,
+            Reach::Folder,
+            vault,
+            Some("some-model-1.5"),
+            resume,
+            &["hooks"],
+        )
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join(" ")
     };
     for resume in [None, Some(SESSION)] {
         let claude = join(Cli::Claude, resume);
@@ -301,6 +310,7 @@ fn the_flags_stay_read_only() {
             "--strict-mcp-config",
             "--tools Read,Grep,Glob",
             "--permission-mode dontAsk",
+            "--model some-model-1.5",
         ] {
             assert!(claude.contains(flag), "{claude}");
         }
@@ -311,6 +321,7 @@ fn the_flags_stay_read_only() {
             r#"approval_policy="never""#,
             r#"web_search="disabled""#,
             "--cd /v",
+            "--model some-model-1.5",
         ] {
             assert!(codex.contains(flag), "{codex}");
         }
@@ -318,6 +329,84 @@ fn the_flags_stay_read_only() {
             assert!(!args.contains("dangerously") && !args.contains("--add-dir"));
         }
     }
+}
+
+/// Out to the web, but away from the folder and with nothing to open a file with.
+#[test]
+fn a_run_on_the_web_cannot_see_the_notes() {
+    let f = fx(|_| {});
+    let home = f.home();
+    let out = home.display();
+    let keep = format!(
+        r#"cat >/dev/null; pwd > {out}/cwd; for a in "$@"; do echo "$a"; done > {out}/argv"#
+    );
+    fake_cli(
+        &home,
+        "claude",
+        &format!(
+            r#"{keep}
+echo '{{"type":"assistant","message":{{"content":[{{"type":"tool_use","name":"WebFetch","input":{{"url":"https://a.org/x","prompt":"leé"}}}}]}}}}'
+echo '{{"type":"result","subtype":"success","is_error":false}}'"#
+        ),
+    );
+    fake_cli(
+        &home,
+        "codex",
+        &format!(
+            r#"{keep}
+echo '{{"type":"item.started","item":{{"id":"a","type":"web_search","query":""}}}}'
+echo '{{"type":"item.completed","item":{{"id":"a","type":"web_search","query":"ohm","action":{{"type":"search"}}}}}}'
+echo '{{"type":"item.completed","item":{{"id":"b","type":"web_search","query":"","action":{{"type":"open_page","url":"https://b.org"}}}}}}'
+echo '{{"type":"turn.completed"}}'"#
+        ),
+    );
+    let vault = f.vault();
+    let go = |agent: &str| {
+        let (status, v) = f.call(
+            "POST",
+            "/run",
+            json!({ "agent": agent, "vault": vault, "prompt": "hola", "web": true }),
+        );
+        assert_eq!(status, 200, "{v}");
+        let events = f.drain(&format!("/run/{}", v["runId"].as_str().unwrap()));
+        assert_eq!(last(&events), (&json!(true), "completed"));
+        let cwd = PathBuf::from(f.note("cwd").trim());
+        assert!(!cwd.starts_with(home.join("Campus")) && cwd.ends_with("investigar"));
+        assert_eq!(fs::read_dir(&cwd).unwrap().count(), 0);
+        let looked: Vec<String> = events
+            .iter()
+            .filter(|e| e["type"] == "tool")
+            .map(|e| e["detail"].as_str().unwrap().to_owned())
+            .collect();
+        (f.note("argv"), looked)
+    };
+
+    let (argv, looked) = go("claude");
+    assert!(
+        argv.contains("--tools\nWebSearch,WebFetch\n") && !argv.contains("Read"),
+        "{argv}"
+    );
+    assert_eq!(looked, ["https://a.org/x"]);
+    let (argv, looked) = go("codex");
+    assert!(argv.contains(r#"web_search="live""#), "{argv}");
+    assert!(
+        argv.contains("--disable\nshell_tool\n--disable\nview_image\n"),
+        "{argv}"
+    );
+    assert_eq!(looked, ["ohm", "https://b.org"]);
+
+    // Somebody left something there: it is not the empty place it has to be.
+    let place = PathBuf::from(f.note("cwd").trim());
+    fs::write(place.join("apunte.md"), "x").unwrap();
+    let ask = |agent: &str| {
+        f.call(
+            "POST",
+            "/run",
+            json!({ "agent": agent, "vault": vault, "prompt": "hola", "web": true }),
+        )
+    };
+    assert_eq!(ask("claude").1["code"], "web_unavailable");
+    assert_eq!(ask("local").1["code"], "web_unavailable");
 }
 
 #[test]
@@ -349,6 +438,18 @@ fn a_run_refuses_what_it_should_not_start() {
     ] {
         assert_eq!(run(with("resume", json!(id))).0, 400, "{id}");
     }
+    for id in [
+        "--last",
+        "-x",
+        "",
+        "a b",
+        "a\nb",
+        "modelo ñ",
+        &"m".repeat(81),
+    ] {
+        assert_eq!(run(with("model", json!(id))).0, 400, "{id}");
+    }
+    assert_eq!(run(with("model", json!(7))).0, 400);
     // A path is not a vault, even a real one inside the allowed roots.
     let path = f.home().join("Campus");
     let refused = run(with("vault", json!(path.to_string_lossy())));
@@ -393,6 +494,30 @@ fn one_run_at_a_time_per_folder_and_cancel_kills_the_whole_tree() {
     let again = f.started("claude");
     f.call("POST", &format!("{again}/cancel"), Value::Null);
     assert_eq!(f.call("POST", "/run/nope/cancel", Value::Null).0, 404);
+}
+
+#[test]
+fn a_run_that_is_told_to_stop_stops_at_once() {
+    // As the app does in `main`: what holds the signals here must not hold them in a child.
+    // On a thread of its own, so that the other tests keep theirs.
+    let took = std::thread::spawn(|| {
+        hold_termination_signals();
+        let f = fx(|c| c.grace = Duration::from_secs(8));
+        let out = f.home().join("pid");
+        let body = format!("echo $$ > '{}'\nexec sleep 60", out.display());
+        fake_cli(&f.home(), "claude", &body);
+        let job = f.started("claude");
+        until("pid written", || !f.note("pid").is_empty());
+        let asked = Instant::now();
+        assert_eq!(f.call("POST", &format!("{job}/cancel"), Value::Null).0, 200);
+        assert!(!alive(&f.note("pid")));
+        asked.elapsed()
+    });
+    let took = took.join().unwrap();
+    assert!(
+        took < Duration::from_secs(4),
+        "it took the whole grace: {took:?}"
+    );
 }
 
 #[test]
@@ -495,6 +620,7 @@ fn status_reports_what_is_installed() {
         json!({
             "claude": { "available": true, "version": "9.8.7" },
             "codex": { "available": false, "version": null },
+            "local": { "available": false, "version": null, "models": [] },
         })
     );
     assert_eq!(v["dictation"]["local"]["available"], false);
@@ -618,4 +744,249 @@ exit 0"#,
     assert_eq!(v["dictation"]["groq"]["hasKey"], true);
     assert!(!v.to_string().contains("gsk_"));
     let _ = f.tmp.path();
+}
+
+/// A stand-in for Ollama or LM Studio: answers each request with the next of `says`,
+/// and gives back what it was asked.
+fn fake_model(says: Vec<String>) -> (u16, std::sync::mpsc::Receiver<String>) {
+    use std::io::Read;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (tell, asked) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for answer in says {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 4096];
+            loop {
+                let text = String::from_utf8_lossy(&request).into_owned();
+                if let Some((head, body)) = text.split_once("\r\n\r\n") {
+                    let length = head
+                        .lines()
+                        .find_map(|l| l.strip_prefix("Content-Length: "))
+                        .unwrap()
+                        .parse::<usize>()
+                        .unwrap();
+                    if body.len() >= length {
+                        break;
+                    }
+                }
+                let n = stream.read(&mut buffer).unwrap();
+                request.extend_from_slice(&buffer[..n]);
+            }
+            tell.send(String::from_utf8(request).unwrap()).unwrap();
+            let _ = stream.write_all(answer.as_bytes());
+        }
+    });
+    (port, asked)
+}
+
+fn local_fx(speaks: local::Speaks, says: Vec<String>) -> (Fx, std::sync::mpsc::Receiver<String>) {
+    let (port, asked) = fake_model(says);
+    let f = fx(|c| {
+        c.local = vec![local::Server {
+            id: "ollama",
+            name: "Ollama",
+            port,
+            speaks,
+        }];
+    });
+    (f, asked)
+}
+
+const OK: &str = "HTTP/1.1 200 OK\r\nContent-Type: x\r\n\r\n";
+
+fn texts(events: &[Value]) -> String {
+    events.iter().filter_map(|e| e["text"].as_str()).collect()
+}
+
+#[test]
+fn a_model_on_this_computer_answers_and_remembers() {
+    let piece = |text: &str, done: bool| {
+        json!({ "message": { "content": text }, "done": done }).to_string() + "\n"
+    };
+    let (f, asked) = local_fx(
+        local::Speaks::Ollama,
+        vec![
+            format!(
+                "{OK}{}",
+                json!({ "data": [{ "id": "x:cloud" }, { "id": "qwen3:8b" }] })
+            ),
+            format!(
+                "{OK}{}{}{}",
+                piece("<think>mm</think>", false),
+                piece("hola ", false),
+                piece("ñandú", true)
+            ),
+            format!("{OK}{}", piece("dos", true)),
+        ],
+    );
+    let vault = f.vault();
+    let run = |body: Value| {
+        let (status, v) = f.call("POST", "/run", body);
+        assert_eq!(status, 200, "{v}");
+        f.drain(&format!("/run/{}", v["runId"].as_str().unwrap()))
+    };
+    // Without a model named, the first one that does not leave the computer.
+    let events = run(json!({ "agent": "local", "vault": vault, "prompt": "uno" }));
+    assert_eq!(texts(&events), "hola ñandú");
+    assert_eq!(last(&events), (&json!(true), "completed"));
+    assert!(asked.recv().unwrap().starts_with("GET /v1/models "));
+    assert!(asked.recv().unwrap().contains("\"model\":\"qwen3:8b\""));
+    let session = events[0]["sessionId"].as_str().unwrap();
+    assert!(cli::is_session_id(session));
+
+    let events = run(json!({
+        "agent": "local", "vault": vault, "prompt": "y qué más",
+        "model": "ollama/qwen3:8b", "resume": session,
+    }));
+    assert_eq!(texts(&events), "dos");
+    let second = asked.recv().unwrap();
+    let body: Value = serde_json::from_str(second.split_once("\r\n\r\n").unwrap().1).unwrap();
+    let said: Vec<_> = body["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["content"].as_str().unwrap())
+        .collect();
+    assert_eq!(said, ["uno", "hola ñandú", "y qué más"]);
+}
+
+#[test]
+fn openai_chat_is_understood_and_a_cut_answer_is_not_a_whole_one() {
+    let piece = |text: &str| {
+        format!(
+            "data: {}\n\n",
+            json!({ "choices": [{ "delta": { "content": text } }] })
+        )
+    };
+    let whole = format!("{OK}: ping\n\n{}{}data: [DONE]\n\n", piece("a"), piece("b"));
+    let cut = format!("{OK}{}", piece("a"));
+    let missing = "HTTP/1.1 404 Not Found\r\n\r\n{\"error\":{\"message\":\"no such model\"}}";
+    let (f, _asked) = local_fx(local::Speaks::OpenAi, vec![whole, cut, missing.into()]);
+    let vault = f.vault();
+    let run = || {
+        let body = json!({ "agent": "local", "vault": vault, "prompt": "p", "model": "ollama/m" });
+        let (_, v) = f.call("POST", "/run", body);
+        f.drain(&format!("/run/{}", v["runId"].as_str().unwrap()))
+    };
+    let events = run();
+    assert_eq!(
+        (texts(&events).as_str(), last(&events).1),
+        ("ab", "completed")
+    );
+    let events = run();
+    assert_eq!((texts(&events).as_str(), last(&events).1), ("a", "failed"));
+    let events = run();
+    let error = &events[events.len() - 2];
+    assert_eq!(error["code"], "local_model_missing");
+    assert_eq!(error["message"], "no such model");
+}
+
+#[test]
+fn without_a_model_on_this_computer_it_says_so() {
+    let f = fx(|c| c.local = vec![]);
+    let vault = f.vault();
+    let ask = |extra: Value| {
+        let mut body = json!({ "agent": "local", "vault": vault, "prompt": "p" });
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let (status, v) = f.call("POST", "/run", body);
+        (status, v["code"].as_str().unwrap_or("").to_owned())
+    };
+    let none = (409, "local_unavailable".to_owned());
+    assert_eq!(ask(json!({})), none);
+    assert_eq!(ask(json!({ "model": "ollama/qwen" })), none);
+    let (_, status) = f.call("GET", "/status", Value::Null);
+    assert_eq!(status["agents"]["local"]["available"], false);
+}
+
+#[test]
+fn a_question_nobody_answered_is_still_part_of_the_conversation() {
+    let answer = json!({ "message": { "content": "ahora sí" }, "done": true });
+    let (f, asked) = local_fx(
+        local::Speaks::Ollama,
+        vec![
+            "HTTP/1.1 500 Oops\r\n\r\n".into(),
+            format!("{OK}{answer}\n"),
+        ],
+    );
+    let vault = f.vault();
+    let run = |prompt: &str, resume: Value| {
+        let body = json!({
+            "agent": "local", "vault": vault, "prompt": prompt,
+            "model": "ollama/m", "resume": resume,
+        });
+        let (status, v) = f.call("POST", "/run", body);
+        assert_eq!(status, 200, "{v}");
+        f.drain(&format!("/run/{}", v["runId"].as_str().unwrap()))
+    };
+    let events = run("Sos un tutor. ¿Qué es un límite?", Value::Null);
+    assert_eq!(last(&events).1, "failed");
+    let events = run("¿Y?", events[0]["sessionId"].clone());
+    assert_eq!(texts(&events), "ahora sí");
+    asked.recv().unwrap();
+    let request = asked.recv().unwrap();
+    let body: Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+    // One turn: some models refuse two in a row from the same side.
+    assert_eq!(
+        body["messages"],
+        json!([{ "role": "user", "content": "Sos un tutor. ¿Qué es un límite?\n\n¿Y?" }])
+    );
+}
+
+/// A conversation that has the notes in it cannot be taken out to the web, nor one
+/// that read a page be let into the folder.
+#[test]
+fn a_conversation_stays_on_its_side() {
+    let f = fx(|_| {});
+    fake_cli(
+        &f.home(),
+        "codex",
+        &format!(
+            r#"cat >/dev/null; case "$*" in *live*) id={WEB};; *) id={SESSION};; esac
+echo "{{\"type\":\"thread.started\",\"thread_id\":\"$id\"}}"
+echo '{{"type":"turn.completed"}}'"#
+        ),
+    );
+    const WEB: &str = "02a2a633-c02a-76c0-b529-ab960222758d";
+    let vault = f.vault();
+    let run = |web: bool, resume: Option<&str>| {
+        let (status, v) = f.call(
+            "POST",
+            "/run",
+            json!({ "agent": "codex", "vault": vault, "prompt": "p", "web": web, "resume": resume }),
+        );
+        if status == 200 {
+            f.drain(&format!("/run/{}", v["runId"].as_str().unwrap()));
+        }
+        (status, v["code"].as_str().unwrap_or("").to_owned())
+    };
+    assert_eq!(run(false, None).0, 200);
+    assert_eq!(run(true, None).0, 200);
+    assert_eq!(run(true, Some(SESSION)), (409, "session_lost".into()));
+    assert_eq!(run(false, Some(WEB)), (409, "session_lost".into()));
+    assert_eq!(run(true, Some(WEB)).0, 200);
+    assert_eq!(run(false, Some(SESSION)).0, 200);
+}
+
+#[test]
+fn what_it_leaves_behind_does_not_hold_the_answer() {
+    let f = fx(|_| {});
+    // One of its own group, and one that left it: both go on talking.
+    fake_cli(
+        &f.home(),
+        "claude",
+        r#"while :; do echo '{}'; sleep 0.05; done &
+/usr/bin/perl -e 'setpgrp(0,0); $|=1; for (1..400) { print "{}\n"; select(undef,undef,undef,0.05) }' &
+echo '{"type":"result","subtype":"success","is_error":false}'"#,
+    );
+    let asked = Instant::now();
+    assert_eq!(last(&f.drain(&f.started("claude"))).1, "completed");
+    assert!(
+        asked.elapsed() < Duration::from_secs(8),
+        "{:?}",
+        asked.elapsed()
+    );
 }

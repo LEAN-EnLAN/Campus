@@ -46,14 +46,18 @@ export interface FileSystemPort {
   /** The literal target of a symlink, which may not exist. */
   readlink(absolute: string): Promise<string>
 
-  readFile(absolute: string): Promise<string>
+  /** The bytes. What they mean is the repository's call: the port never decodes. */
+  readFile(absolute: string): Promise<Uint8Array>
 
   /**
    * Write to a temporary file in the SAME directory, fsync it, then rename over
    * the target (VAULT-002). Same directory matters: a rename across filesystems
    * is a copy, and a copy is not atomic.
+   *
+   * Answers the mtime of what it wrote, taken before the rename: asking afterwards
+   * could name somebody else's later write, and the next save would go over it.
    */
-  writeFileAtomic(absolute: string, contents: string): Promise<void>
+  writeFileAtomic(absolute: string, contents: string | Uint8Array): Promise<number>
 
   mkdirp(absolute: string): Promise<void>
   readdir(absolute: string): Promise<DirEntry[]>

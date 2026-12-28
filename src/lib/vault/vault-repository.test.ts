@@ -251,3 +251,60 @@ describe('stat (FILES-004)', () => {
     expect(await repo.stat('Materias/no-existe.md')).toBeNull()
   })
 })
+
+describe('only text is a note', () => {
+  const bytes = (text: string) => Buffer.from(text, 'latin1')
+  const file = (name: string) => join(root, name)
+
+  it.each([
+    ['falso.md', bytes('%PDF-1.7\n%\xe2\xe3\xcf\xd3\0')],
+    ['latin1.txt', bytes('canci\xf3n')],
+    ['nulo.md', bytes('a\0b')],
+  ])('%s is neither read nor written over', async (name, contents) => {
+    writeFileSync(file(name), contents)
+    const { mtimeMs } = (await repo.stat(name))!
+    await expect(repo.readNote(name)).rejects.toMatchObject({ code: 'not_text' })
+    await expect(repo.writeNote(name, 'x', mtimeMs)).rejects.toMatchObject({ code: 'not_text' })
+    expect(readFileSync(file(name)).equals(contents)).toBe(true)
+  })
+
+  it('a document is never written, whatever is inside, nor created', async () => {
+    writeFileSync(file('a.pdf'), 'texto')
+    const { mtimeMs } = (await repo.stat('a.pdf'))!
+    for (const [name, expected] of [
+      ['a.pdf', mtimeMs],
+      ['nuevo.docx', null],
+    ] as const) {
+      await expect(repo.writeNote(name, 'x', expected)).rejects.toMatchObject({
+        code: 'not_text',
+      })
+    }
+    await expect(repo.writeNote('n.md', 'a\0b', null)).rejects.toMatchObject({
+      code: 'not_text',
+    })
+    expect(readFileSync(file('a.pdf'), 'utf8')).toBe('texto')
+    expect([existsSync(file('nuevo.docx')), existsSync(file('n.md'))]).toEqual([false, false])
+  })
+
+  it.skipIf(!nativeFileSymlinksAvailable)(
+    'nor through a link that calls it a note',
+    async () => {
+      writeFileSync(file('a.pdf'), 'texto')
+      symlinkSync(file('a.pdf'), file('nota.md'))
+      const { mtimeMs } = (await repo.stat('a.pdf'))!
+      await expect(repo.writeNote('nota.md', 'x', mtimeMs)).rejects.toMatchObject({
+        code: 'not_text',
+      })
+      expect(readFileSync(file('a.pdf'), 'utf8')).toBe('texto')
+    },
+  )
+
+  it('BOM and line endings come back as they were, and the write says its mtime', async () => {
+    const contents = bytes('\xef\xbb\xbf# Hola\r\nuno\ndos\r\n')
+    writeFileSync(file('n.md'), contents)
+    const note = await repo.readNote('n.md')
+    const written = await repo.writeNote('n.md', note.contents, note.mtimeMs)
+    expect(readFileSync(file('n.md')).equals(contents)).toBe(true)
+    expect(written.mtimeMs).toBe((await repo.stat('n.md'))!.mtimeMs)
+  })
+})

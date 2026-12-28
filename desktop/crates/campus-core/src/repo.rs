@@ -4,16 +4,40 @@
 //! this judges where the path really lands once the filesystem has had its say,
 //! walking components the way the kernel does and following every link.
 
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{MAIN_SEPARATOR_STR, Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::collate::compare_es;
 use crate::errors::{ErrorCode, VaultError, VaultResult};
 use crate::fs::{self, EntryKind};
 use crate::paths::validate_vault_path;
+use crate::text::{decode_text, is_text_name};
 
 /// Linux caps symlink expansion at 40 per lookup (ELOOP); the walk uses the same bound.
 const MAX_LINK_HOPS: u32 = 40;
 const TRASH_NAME_MAX: usize = 80;
+
+/// One write at a time, whatever the vault: the server answers on several threads, and
+/// between "nobody changed it" and the write nobody may change it. Only Campus's own
+/// writers take part; this is not an OS compare-and-swap.
+static WRITING: Mutex<()> = Mutex::new(());
+
+fn writing() -> MutexGuard<'static, ()> {
+    WRITING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn not_text() -> VaultError {
+    VaultError::new(ErrorCode::NotText, "not a text file")
+}
+
+/// What one answer carries of a file to be shown: a recording comes in several.
+pub const PIECE: u64 = 8 << 20;
+
+/// The file's exact text. Never a guess: what is read here can be written back.
+fn read_text(absolute: &Path) -> VaultResult<String> {
+    decode_text(fs::read_file(absolute)?).ok_or_else(not_text)
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LoadedNote {
@@ -227,21 +251,36 @@ impl VaultRepository {
         if stat.kind == EntryKind::Dir {
             return Err(crate::errors::system(ErrorCode::IoError));
         }
-        let contents = fs::read_file(&absolute)?;
         Ok(LoadedNote {
-            contents,
+            contents: read_text(&absolute)?,
             mtime_ms: stat.mtime_ms,
         })
     }
 
-    /// `expected_mtime_ms`: `None` = "I believe this file does not exist".
+    /// `expected_mtime_ms`: `None` = "I believe this file does not exist". Answers the
+    /// `mtimeMs` of what it wrote.
     pub fn write_note(
         &self,
         relative: &str,
         contents: &str,
         expected_mtime_ms: Option<f64>,
-    ) -> VaultResult<()> {
+    ) -> VaultResult<f64> {
+        let asked = self.resolve(relative)?;
+        // By the name asked for and by the file it really is: `nota.md` may be a link.
+        // And never a note that could not be read back.
+        if !is_text_name(relative) || !is_text_name(&path_str(&asked)) || contents.contains('\0') {
+            return Err(not_text());
+        }
+        let _writing = writing();
+        // Waiting can outlive a link that now leads somewhere else.
         let absolute = self.resolve(relative)?;
+        if absolute != asked {
+            return Err(VaultError::conflict(
+                relative,
+                "the file path changed while waiting to write",
+                ErrorCode::ConflictChanged,
+            ));
+        }
         let current = fs::lstat(&absolute)?;
         match (expected_mtime_ms, current) {
             (None, Some(_)) => {
@@ -265,10 +304,47 @@ impl VaultRepository {
                     ErrorCode::ConflictChanged,
                 ));
             }
-            _ => {}
+            // The belief was right, but about what? A document read as text and saved back
+            // is a document lost, so what is there has to be text too.
+            (Some(_), Some(_)) => {
+                read_text(&absolute)?;
+            }
+            (None, None) => {}
         }
         fs::mkdirp(&dirname(&absolute))?;
-        fs::write_file_atomic(&absolute, contents)?;
+        Ok(fs::write_file_atomic(&absolute, contents)?)
+    }
+
+    /// A piece of any file, from there on, and how long the whole of it is. To be shown:
+    /// nothing here writes over what is read.
+    pub fn read_piece(&self, relative: &str, from: u64) -> VaultResult<(Vec<u8>, u64)> {
+        let absolute = self.resolve(relative)?;
+        if fs::lstat(&absolute)?.is_none_or(|stat| stat.kind != EntryKind::File) {
+            return Err(VaultError::new(ErrorCode::NotFound, "not found"));
+        }
+        let mut file = std::fs::File::open(&absolute)?;
+        let whole = file.metadata()?.len();
+        file.seek(SeekFrom::Start(from))?;
+        let mut piece = Vec::new();
+        file.take(PIECE).read_to_end(&mut piece)?;
+        Ok((piece, whole))
+    }
+
+    /// Keep a new file, whatever its bytes: what a student attaches. Never over another.
+    pub fn add_file(&self, relative: &str, bytes: &[u8]) -> VaultResult<()> {
+        let asked = self.resolve(relative)?;
+        let _writing = writing();
+        // Waiting can outlive a link that now leads somewhere else.
+        let absolute = self.resolve(relative)?;
+        if absolute != asked || fs::lstat(&absolute)?.is_some() {
+            return Err(VaultError::conflict(
+                relative,
+                "expected a new file, but one already exists on disk",
+                ErrorCode::AlreadyExists,
+            ));
+        }
+        fs::mkdirp(&dirname(&absolute))?;
+        fs::write_file_atomic(&absolute, bytes)?;
         Ok(())
     }
 
@@ -277,6 +353,8 @@ impl VaultRepository {
     pub fn rename(&self, from: &str, to: &str) -> VaultResult<()> {
         let source = self.resolve(from)?;
         let destination = self.resolve(to)?;
+        // A note being written there is there.
+        let _writing = writing();
         if fs::lstat(&source)?.is_none() {
             return Err(VaultError::new(ErrorCode::NotFound, "not found"));
         }
@@ -357,7 +435,7 @@ impl VaultRepository {
         sidecar.insert("originalPath".into(), relative.into());
         sidecar.insert("trashedAt".into(), iso_now().into());
         let body = serde_json::to_string_pretty(&sidecar).expect("json") + "\n";
-        fs::write_file_atomic(&meta, &body)?;
+        fs::write_file_atomic(&meta, body)?;
         Ok(TrashedEntry { trashed_to })
     }
 

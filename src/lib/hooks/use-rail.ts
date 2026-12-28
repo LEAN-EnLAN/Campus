@@ -1,10 +1,15 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 import { redraw } from '@/components/glass/engine'
+import { NATIVE_RAIL } from '@/lib/native/window'
 
 const KEY = 'campus.rail'
 /** How close to the edge of the window the pointer has to be for a hidden rail to come. */
 const EDGE = 6
+/** Where the bar the window draws ends: its page has no box to measure. */
+const NATIVE_RIGHT = 252
+/** The menu and the page may both hear one ⌘B. */
+const ONCE = 200
 
 /**
  * The side bar, shown or put away (⌘B), remembered on this device. Put away, it comes
@@ -14,7 +19,10 @@ export function useRail(rail: RefObject<HTMLElement | null>) {
   const [hidden, setHidden] = useState(() => localStorage.getItem(KEY) === 'hidden')
   const [peeking, setPeeking] = useState(false)
 
+  const last = useRef(-ONCE)
   function toggle() {
+    if (performance.now() - last.current < ONCE) return
+    last.current = performance.now()
     setPeeking(false)
     setHidden((was) => {
       localStorage.setItem(KEY, was ? 'shown' : 'hidden')
@@ -38,8 +46,8 @@ export function useRail(rail: RefObject<HTMLElement | null>) {
     function onMove(event: PointerEvent) {
       if (event.pointerType !== 'mouse') return
       if (event.clientX <= EDGE) return setPeeking(true)
-      const box = rail.current?.getBoundingClientRect()
-      if (box && box.right > 0 && event.clientX > box.right + 24) setPeeking(false)
+      const right = NATIVE_RAIL ? NATIVE_RIGHT : rail.current?.getBoundingClientRect().right
+      if (right && right > 0 && event.clientX > right + 24) setPeeking(false)
     }
     document.addEventListener('pointermove', onMove)
     return () => document.removeEventListener('pointermove', onMove)

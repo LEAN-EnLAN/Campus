@@ -7,7 +7,7 @@ import { SettingsRow } from './settings-ui'
 
 function statusLine(copy: LocalCopyValue): string | null {
   if (copy.status === 'copying') return 'Copiando…'
-  if (copy.status === 'error') return `No pudimos copiar: ${copy.error ?? 'probá de nuevo'}.`
+  if (copy.status === 'error') return copy.error ?? 'No pudimos copiar. Probá de nuevo.'
   if (copy.lastCopiedAt) {
     const time = copy.lastCopiedAt.toLocaleTimeString('es-AR', {
       hour: '2-digit',
@@ -28,7 +28,8 @@ export function LocalCopySection() {
   if (!copy) return null
 
   const on = copy.enabled === true
-  const line = on ? statusLine(copy) : null
+  // Turning it on can fail too, and then it is still off.
+  const line = on || copy.status === 'error' ? statusLine(copy) : null
 
   async function turnOn() {
     if (!copy) return

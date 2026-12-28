@@ -57,12 +57,13 @@ function write(keys: ReadonlySet<string>): void {
   for (const listener of listeners) listener()
 }
 
+export const dismissNote = (key: string): void => write(new Set([...read(), key]))
+
 export function useDismissedNotes(): {
   isDismissed: (key: string) => boolean
   dismiss: (key: string) => void
 } {
   const keys = useSyncExternalStore(subscribe, read, () => new Set<string>())
   const isDismissed = useCallback((key: string) => keys.has(key), [keys])
-  const dismiss = useCallback((key: string) => write(new Set([...read(), key])), [])
-  return { isDismissed, dismiss }
+  return { isDismissed, dismiss: dismissNote }
 }

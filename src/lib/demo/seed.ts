@@ -4,6 +4,8 @@ import { cursadaDate } from '@/domain/study-rules'
 import type { AcademicItemKind, StoredSubjectStatus } from '@/domain/types'
 import type { CampusBackend, CreateResourceInput } from '@/lib/backends/types'
 
+import type { BroughtPlan } from './brought-plan'
+
 /**
  * The demo student: 2º año of Ingeniería en Sistemas de Información at UTN
  * Facultad Regional Rosario, Plan 2023.
@@ -140,9 +142,10 @@ export const DEMO_ITEMS: readonly DemoItem[] = [
 
 /**
  * What this student set out to study and how the last nights went. Two plans, so
- * the order shows, and a few skipped nights, so the cushion does.
+ * the order shows, and a few skipped nights, so the cushion does. Whoever comes with
+ * a plan of their own finds that one, on its first day, and nothing invented next to it.
  */
-export function demoStudy(now: Date): StudyData {
+export function demoStudy(now: Date, brought: BroughtPlan | null = null): StudyData {
   const today = studyDayOf(now)
   const created = now.toISOString()
   // [days ago, exercises, minutes, how it felt]
@@ -154,9 +157,10 @@ export function demoStudy(now: Date): StudyData {
     [2, 34, 56, 'more'],
     [1, 33, 50, 'right'],
   ] as const
-  return {
+  const example: StudyData = {
     preferences: {
       part: 'night',
+      hours: { from: '21:00', to: '00:30' },
       simple: false,
       ready: true,
       travel: 30,
@@ -175,6 +179,7 @@ export function demoStudy(now: Date): StudyData {
           : []),
       ]),
     },
+    lessons: [],
     goals: [
       {
         id: 'demo-analisis',
@@ -208,6 +213,13 @@ export function demoStudy(now: Date): StudyData {
       amount,
       feeling,
     })),
+  }
+  if (!brought) return example
+  const own = { ...brought, title: brought.title || 'Tu plan', subjectId: null }
+  return {
+    ...example,
+    goals: [{ ...own, id: 'demo-own', createdAt: created }],
+    sessions: [],
   }
 }
 
@@ -275,7 +287,11 @@ function endOfDay(now: Date): Date {
  * Fill an empty backend with the demo student. Fails loudly if the catalog
  * does not carry the plan: a demo of an invented curriculum is worse than none.
  */
-export async function seedDemo(backend: CampusBackend, now: Date = new Date()): Promise<void> {
+export async function seedDemo(
+  backend: CampusBackend,
+  now: Date = new Date(),
+  brought: BroughtPlan | null = null,
+): Promise<void> {
   const curricula = await backend.catalog.curricula(DEMO_PROGRAM)
   const curriculum = curricula.find((c) => c.version === DEMO_CURRICULUM_VERSION)
   if (!curriculum)
@@ -314,7 +330,7 @@ export async function seedDemo(backend: CampusBackend, now: Date = new Date()): 
       }
     }),
   )
-  await backend.study?.update(() => demoStudy(now))
+  await backend.study.update(() => demoStudy(now, brought))
 
   for (const item of DEMO_ITEMS) {
     const created = await backend.items.create({

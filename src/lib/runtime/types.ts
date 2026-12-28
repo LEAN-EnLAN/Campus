@@ -16,13 +16,14 @@ export type CampusRuntime =
       /**
        * The raw file capability, for the workspace. Carried on the runtime so
        * the composition root can hand it to FilesProvider — screens still never
-       * import the vault; they ask `useFiles()`, which is null in cloud mode.
+       * import the vault; they ask `useFiles()`.
        */
       access: VaultAccess
       /** The server's id for the opened folder: what the agent bridge asks for. */
       vaultId?: string
     }
-  | { mode: 'cloud'; backend: CampusBackend }
+  /** The notebook is a student's, so it opens once it is known which one. */
+  | { mode: 'cloud'; backend: CampusBackend; filesOf: (userId: string) => VaultAccess }
   /**
    * The free demo: a LocalBackend over an in-memory vault, seeded with an
    * example student. No account, no folder, nothing persisted, and never

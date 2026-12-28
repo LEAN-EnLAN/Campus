@@ -178,7 +178,7 @@ export function SearchField({
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: string }) {
   return (
-    <div className={cn('relative min-w-48 flex-1', className)}>
+    <div className={cn('search-field relative flex-1', className)}>
       <FieldLeadingIcon>
         <Search />
       </FieldLeadingIcon>

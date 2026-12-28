@@ -99,7 +99,12 @@ export function DateField({
 
   return (
     <div className="date-field">
-      <MaskedDateInput value={text} onChange={type} leadingIcon={null} {...props} />
+      <MaskedDateInput
+        value={value ? toText(value) : text}
+        onChange={type}
+        leadingIcon={null}
+        {...props}
+      />
       <button
         type="button"
         popoverTarget={id}

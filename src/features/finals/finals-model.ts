@@ -43,8 +43,11 @@ export function nextScheduledFinal(
   return next?.item ?? null
 }
 
-/** What the window means for this student, in one sentence. Null when there is nothing to say. */
-export function windowSentence(window: FinalWindow, hasWarning: boolean): string | null {
+/**
+ * What the window means for this student, in one sentence. Null when there is nothing to
+ * say. `met`: we know what it asks for and they have it. Not knowing is not having it.
+ */
+export function windowSentence(window: FinalWindow, met: boolean): string | null {
   switch (window.kind) {
     case 'unknown':
       return null
@@ -53,9 +56,9 @@ export function windowSentence(window: FinalWindow, hasWarning: boolean): string
         ? `Sin correlativas, últimas mesas: feb‑mar ${window.untilYear}`
         : `Sin correlativas hasta feb‑mar ${window.untilYear}`
     case 'closed':
-      return hasWarning
-        ? `Pide correlativas desde abril de ${window.untilYear}`
-        : `Pide correlativas, y ya las tenés`
+      return met
+        ? 'Pide correlativas, y ya las tenés'
+        : `Pide correlativas desde abril de ${window.untilYear}`
   }
 }
 

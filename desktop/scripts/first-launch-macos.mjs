@@ -138,7 +138,8 @@ function journey(phase) {
         }).length
       check(
         'el vidrio se dibuja con WebGL',
-        await until(() => painted() >= 4),
+        // The side bar is one more where the window does not draw it.
+        await until(() => painted() >= (window.__CAMPUS_NATIVE_RAIL__ ? 1 : 2), 4000),
         `${painted()} piezas pintadas`,
       )
       history.pushState({}, '', '/onboarding')
@@ -187,6 +188,7 @@ function journey(phase) {
       ['/finales', 'Finales'],
       ['/plan', 'Carrera'],
       ['/courses', 'Materias'],
+      ['/aprender', 'Aprender'],
       ['/calendar', 'Calendario'],
       ['/library', 'Material'],
       ['/vault', 'Notas'],
@@ -206,14 +208,53 @@ function journey(phase) {
     }
     if (phase === 'second') {
       document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: '2', metaKey: true, bubbles: true }),
+        new KeyboardEvent('keydown', { key: '4', metaKey: true, bubbles: true }),
       )
       check(
-        '⌘2 va a Finales, y el riel lo dice',
+        '⌘4 va a Finales',
         (await until(() => location.pathname === '/finales', 3000)) &&
-          document.querySelector('.rail-link[aria-current="page"] kbd')?.textContent === '⌘2',
+          (window.__CAMPUS_NATIVE_RAIL__ ||
+            document.querySelector('.rail-link[aria-current="page"] kbd')?.textContent ===
+              '⌘4'),
         location.pathname,
       )
+      if (window.__CAMPUS_NATIVE_RAIL__) {
+        const tap = (id) => fetch('/__qa/bar', { method: 'POST', body: id })
+        check('la barra es de la ventana, no de la página', !document.querySelector('nav.rail'))
+        await tap('/courses')
+        check(
+          'un botón de la barra cambia la página',
+          await until(() => location.pathname === '/courses', 3000),
+          location.pathname,
+        )
+        await tap('buscar')
+        check(
+          'Buscar abre el buscador',
+          await until(() => document.querySelector('.palette'), 3000),
+        )
+        // Under a dialog the bar does not answer. The key may arrive before the focus does.
+        const closed = await until(() => {
+          if (!document.querySelector('.palette')) return true
+          ;(document.activeElement ?? document).dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+          )
+          return false
+        }, 3000)
+        check('Escape cierra el buscador', closed)
+        await sleep(300)
+        await tap('barra')
+        check(
+          'la barra se guarda',
+          await until(() => document.querySelector('[data-rail="hidden"]'), 3000),
+        )
+        await sleep(300)
+        // Put away, its own buttons do not answer: it comes back from the menu, which says this.
+        window.dispatchEvent(new CustomEvent('campus:native', { detail: 'barra' }))
+        check(
+          'y vuelve con ⌘B',
+          await until(() => document.querySelector('[data-rail="shown"]'), 3000),
+        )
+      }
     }
     if (phase === 'second') {
       // No title bar on a Mac: the page's top edge does its job.

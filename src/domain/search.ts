@@ -1,4 +1,5 @@
 import { statusLabel } from './status-groups'
+import { acronym, tokens } from './study-intake'
 import type {
   AcademicItem,
   AcademicItemKind,
@@ -121,6 +122,26 @@ function score(haystack: string, needle: string): number | null {
   return (isWordStart ? 1000 : 2000) + index + haystack.length
 }
 
+/**
+ * The way a name is said when it is not the way it is written: "análisis 2" for
+ * "Análisis Matemático II", "am2" or "am" for the same one. Every word has to start a
+ * word of the name, and a number is that number. After any match of the text itself.
+ */
+function scoreWords(name: string, query: string): number | null {
+  const words = tokens(query)
+  const said = tokens(name)
+  if (words.length === 0) return null
+  const asked = words.join('')
+  const short = acronym(said)
+  if (asked.length > 1 && (asked === short || asked === short.replace(/\d+$/, '')))
+    return 2500 + name.length
+  const all = words.every((word) =>
+    said.some((part) => (/^\d+$/.test(word) ? part === word : part.startsWith(word))),
+  )
+  // A number by itself names nothing.
+  return all && /[a-z]/.test(asked) ? 2600 + name.length : null
+}
+
 /** A match outside the title ranks after any title match of the same quality. */
 const SECONDARY = 3000
 
@@ -197,7 +218,8 @@ export function search(
   for (const subject of subjects) {
     const s =
       score(subject.normalizedName, needle) ??
-      (subject.code ? score(normalize(subject.code), needle) : null)
+      (subject.code ? score(normalize(subject.code), needle) : null) ??
+      scoreWords(subject.name, query)
     if (s === null) continue
     results.push({
       kind: 'subject',
@@ -218,12 +240,14 @@ export function search(
     const titleScore = score(normalize(item.title), needle)
     const contextScore =
       titleScore === null
-        ? score(
+        ? (score(
             normalize(
               [kind.label, kind.also, materia ?? '', date ? dateTerms(date) : ''].join(' '),
             ),
             needle,
-          )
+          ) ??
+          // "parcial fisica 2". Not its date: there a 2 is a day.
+          scoreWords([kind.label, kind.also, item.title, materia ?? ''].join(' '), query))
         : null
     const notesScore =
       titleScore === null && contextScore === null && item.notes

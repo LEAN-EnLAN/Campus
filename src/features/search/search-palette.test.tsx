@@ -1,11 +1,13 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render as renderBare, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { computeSubjectViews } from '@/domain/availability'
 import { normalize } from '@/domain/search'
 import type { AcademicItem, Resource } from '@/domain/types'
 import { FilesProvider } from '@/lib/files/context'
+import { ThemeProvider } from '@/lib/theme/theme-context'
 
 import { FakeDisk } from '../../../tests/support/fake-disk'
 
@@ -16,6 +18,8 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useRouterState: () => '/today',
 }))
+
+const render = (ui: ReactNode) => renderBare(ui, { wrapper: ThemeProvider })
 
 /**
  * Global search finds notes (EST-06): by title and by body, accent-insensitive
@@ -276,6 +280,9 @@ describe('academic results: grouped, highlighted, deep-linked', () => {
     expect(screen.getAllByRole('option')[0]).toHaveTextContent(/Informe de péndulo.*Mañana/)
     // On Hoy already: it is not offered.
     expect(screen.queryByRole('option', { name: 'Hoy' })).toBeNull()
+    // Ajustes is there by its sections, not as one more door to them.
+    expect(screen.queryByRole('option', { name: 'Ajustes' })).toBeNull()
+    expect(screen.getByRole('option', { name: 'Apariencia' })).toBeInTheDocument()
     await user.click(screen.getByRole('option', { name: 'Finales' }))
     expect(navigate).toHaveBeenCalledWith({ to: '/finales' })
   })
@@ -287,12 +294,53 @@ describe('academic results: grouped, highlighted, deep-linked', () => {
     await user.type(box, 'carr{Enter}')
     expect(navigate).toHaveBeenLastCalledWith({ to: '/plan' })
     await user.clear(box)
-    await user.type(box, 'modo oscuro{Enter}')
+    await user.type(box, 'apariencia{Enter}')
     expect(navigate).toHaveBeenLastCalledWith({
       to: '/settings',
       search: { seccion: 'apariencia' },
     })
   })
+
+  it.each(['modo oscuro', 'tema oscuro'])('"%s" is done here, not looked for', async (said) => {
+    const user = userEvent.setup()
+    mountAcademic()
+    await user.type(screen.getByRole('combobox'), `${said}{Enter}`)
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it.each(['análisis 2', 'analisis II', 'am2', 'am ii'])(
+    '"%s" is the materia, before anything to write down',
+    async (said) => {
+      const user = userEvent.setup()
+      render(
+        <FilesProvider access={null}>
+          <SearchPalette
+            open
+            onOpenChange={() => {}}
+            subjects={computeSubjectViews({
+              subjects: ['Análisis Matemático I', 'Análisis Matemático II'].map((name, i) => ({
+                ...subjects[0]!,
+                id: `am${i + 1}`,
+                name,
+                normalizedName: normalize(name),
+              })),
+              prerequisites: [],
+              states: [],
+            })}
+            items={[]}
+            resources={[]}
+            prerequisitesKnown
+            onCapture={() => {}}
+          />
+        </FilesProvider>,
+      )
+      await user.type(screen.getByRole('combobox'), said)
+      expect(screen.getByRole('option', { selected: true })).toHaveTextContent(
+        /^Análisis Matemático II/,
+      )
+    },
+  )
 
   it('turns what was typed into a date or a question, first when it is one', async () => {
     const user = userEvent.setup()
@@ -327,6 +375,17 @@ describe('academic results: grouped, highlighted, deep-linked', () => {
     // A plain search still opens what it found.
     await user.clear(box)
     await user.type(box, 'fisica{Enter}')
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: '/courses/$courseId',
+      params: { courseId: 'fis' },
+    })
+  })
+
+  it('offers the nearest name when a word has a slip in it', async () => {
+    const user = userEvent.setup()
+    mountAcademic()
+    await user.type(screen.getByRole('combobox'), 'fiscia{Enter}')
+    expect(screen.getByRole('group', { name: '¿Quisiste decir?' })).toBeInTheDocument()
     expect(navigate).toHaveBeenLastCalledWith({
       to: '/courses/$courseId',
       params: { courseId: 'fis' },

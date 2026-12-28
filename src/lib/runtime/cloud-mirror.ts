@@ -4,6 +4,8 @@ import type { CampusBackend } from '@/lib/backends/types'
 import { VaultConflictError } from '@/lib/vault/errors'
 import type { VaultAccess } from '@/lib/vault/vault-access'
 
+import { NOTES_FOLDER } from './notes-mirror'
+
 /**
  * The per-device local copy of a CLOUD workspace: one way, cloud → folder.
  *
@@ -56,13 +58,15 @@ export async function readMirrorSnapshot(
   email: string | null,
   now: Date,
 ): Promise<MirrorSnapshot> {
-  const [academicContext, subjectStates, manualSubjects, items, resources] = await Promise.all([
-    backend.academic.context(),
-    backend.academic.subjectStates(),
-    backend.academic.manualSubjects(),
-    backend.items.list(),
-    backend.resources.list(),
-  ])
+  const [academicContext, subjectStates, manualSubjects, items, resources, study] =
+    await Promise.all([
+      backend.academic.context(),
+      backend.academic.subjectStates(),
+      backend.academic.manualSubjects(),
+      backend.items.list(),
+      backend.resources.list(),
+      backend.study.get(),
+    ])
   const subjectNames = new Map<string, string>()
   if (academicContext?.curriculumId) {
     const bundle = await backend.catalog.curriculumBundle(academicContext.curriculumId)
@@ -77,6 +81,7 @@ export async function readMirrorSnapshot(
       manualSubjects,
       items,
       resources,
+      study,
     },
     now,
   )
@@ -102,10 +107,12 @@ export function mirrorFiles({ data, subjectNames }: MirrorSnapshot): MirrorFile[
     '',
     'Campus actualiza estos archivos solo, desde la nube hacia esta carpeta.',
     '**Lo que cambies acá no se sube a la nube** (todavía): la próxima copia lo reemplaza.',
+    'Una nota que hayas cambiado acá no se pierde: queda en `.campus/trash`.',
     '',
     `- ${MIRROR_FILES.subjects}: tus materias y cómo vas.`,
     `- ${MIRROR_FILES.dates}: entregas, parciales y finales.`,
-    `- ${MIRROR_FILES.data}: todo, en JSON (el mismo formato que "Descargar mis datos").`,
+    `- ${NOTES_FOLDER}/: tu cuaderno, con lo que adjuntaste.`,
+    `- ${MIRROR_FILES.data}: todo lo demás, en JSON (el mismo formato que "Descargar mis datos").`,
     '',
   ].join('\n')
 

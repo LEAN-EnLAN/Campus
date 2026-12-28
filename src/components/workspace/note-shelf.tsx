@@ -1,9 +1,11 @@
-import { ChevronLeft } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { ChevronLeft, Plus } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
+import { GlassFolder, type FolderFile } from '@/components/glass/glass-folder'
 import { Button } from '@/components/ui/button'
 import type { NoteMeta } from '@/lib/knowledge/markdown-meta'
-import { plural } from '@/lib/text/plural'
+
+import { shownName } from './note-name'
 
 type Note = Pick<NoteMeta, 'path' | 'title' | 'headings'>
 
@@ -14,6 +16,7 @@ interface Shelf {
 
 const byName = new Intl.Collator('es', { numeric: true }).compare
 const fileName = (path: string) => path.split('/').at(-1)!.replace(/\.md$/i, '')
+const RECENT = 9
 
 /** What sits directly in `at`: its folders (with everything inside them) and its own notes. */
 export function shelfOf(notes: readonly Note[], at: string): Shelf {
@@ -34,30 +37,25 @@ export function shelfOf(notes: readonly Note[], at: string): Shelf {
   }
 }
 
-/** Tilts a folder towards the pointer. The styles ignore it under reduced motion. */
-function lean(event: PointerEvent<HTMLElement>) {
-  if (event.pointerType !== 'mouse') return
-  const box = event.currentTarget.getBoundingClientRect()
-  const x = (event.clientX - box.left) / box.width - 0.5
-  const y = (event.clientY - box.top) / box.height - 0.5
-  event.currentTarget.style.setProperty('--lean-x', x.toFixed(3))
-  event.currentTarget.style.setProperty('--lean-y', y.toFixed(3))
-}
-
 /**
- * The student's folders as folders: frosted glass with the real notes showing over
- * the edge. Opening one fans its notes out. It is what the workspace shows when no
- * note is open; the tree on the left stays the place to create, rename and delete.
- *
- * The idea is Glassmorphism Folder Cards by Kedhareswer Naidu (21st.dev); the code
- * is ours.
+ * The notebook with nothing open: a blank sheet, the last ones that were written, with
+ * their own words, and the folders as folders. Opening one fans its notes out. The tree on
+ * the left stays the place to rename, move and delete.
  */
 export function NoteShelf({
   notes,
+  written,
+  excerpt,
   onOpen,
+  onNew,
 }: {
   notes: readonly Note[]
+  /** When each was last written. */
+  written: (path: string) => number
+  excerpt: (path: string) => string[]
   onOpen: (path: string) => void
+  /** A new one, in the folder that is open. */
+  onNew: (folder: string) => void
 }) {
   const [at, setAt] = useState('')
   const back = useRef<HTMLButtonElement>(null)
@@ -70,7 +68,9 @@ export function NoteShelf({
     if (cameFrom.current.length < at.length) back.current?.focus()
     else
       root.current
-        ?.querySelector<HTMLElement>(`[data-folder="${CSS.escape(cameFrom.current)}"]`)
+        ?.querySelector<HTMLElement>(
+          `[data-folder="${CSS.escape(cameFrom.current)}"] .folder-hit`,
+        )
         ?.focus()
   }, [at])
 
@@ -79,11 +79,16 @@ export function NoteShelf({
     cameFrom.current = at
     setAt(to)
   }
+  const recent = at
+    ? loose
+    : [...notes].sort((a, b) => written(b.path) - written(a.path)).slice(0, RECENT)
+  // At the top the recent ones may be loose too: those are not shown twice.
+  const others = at ? [] : loose.filter((note) => !recent.includes(note))
 
   return (
-    <section ref={root} className="shelf" aria-label={at ? fileName(at) : 'Tus carpetas'}>
-      {at ? (
-        <header>
+    <section ref={root} className="shelf" aria-label={at ? fileName(at) : 'Tu cuaderno'}>
+      <header>
+        {at ? (
           <Button
             ref={back}
             variant="ghost"
@@ -93,67 +98,100 @@ export function NoteShelf({
           >
             <ChevronLeft aria-hidden="true" />
           </Button>
-          <h2>{fileName(at)}</h2>
-        </header>
-      ) : null}
-      <ul key={at}>
-        {folders.map((folder) => (
-          <li key={folder.path}>
-            <button
-              type="button"
-              className="folder"
-              data-folder={folder.path}
-              onPointerMove={lean}
-              onPointerLeave={(event) => event.currentTarget.removeAttribute('style')}
-              onClick={() => go(folder.path)}
-            >
-              <span className="folder-back" aria-hidden="true" />
-              {folder.notes.slice(0, 3).map((note, i) => (
-                <span key={note.path} className="sheet-of-paper" data-at={i} aria-hidden="true">
-                  <Paper note={note} />
-                </span>
-              ))}
-              <span className="folder-front">
-                <strong>{folder.name}</strong>
-                <small>
-                  {folder.notes.length} {plural(folder.notes.length, 'nota', 'notas')}
-                </small>
-              </span>
-            </button>
-          </li>
-        ))}
-        {loose.map((note, i) => (
-          <li key={note.path}>
-            <button
-              type="button"
-              className="sheet-of-paper"
-              data-fanned={at !== '' || undefined}
-              style={{ '--i': i } as CSSProperties}
-              onClick={() => onOpen(note.path)}
-            >
-              <Paper note={note} />
-            </button>
-          </li>
+        ) : null}
+        <h1>{at ? fileName(at) : 'Cuaderno'}</h1>
+      </header>
+      <ul key={at} className="shelf-sheets" data-row={at ? undefined : ''}>
+        <li>
+          <button
+            type="button"
+            className="sheet-of-paper"
+            data-new
+            style={{ '--i': 0 } as CSSProperties}
+            onClick={() => onNew(at)}
+          >
+            <Plus aria-hidden="true" />
+            <b>{notes.length === 0 ? 'Escribir mi primera nota' : 'Nota nueva'}</b>
+          </button>
+        </li>
+        {recent.map((note, i) => (
+          <Sheet
+            key={note.path}
+            note={note}
+            i={i + 1}
+            lines={excerpt(note.path)}
+            onOpen={onOpen}
+          />
         ))}
       </ul>
+      {folders.length > 0 && (
+        <ul key={`${at}/`} className="shelf-folders">
+          {folders.map((folder, i) => (
+            <li key={folder.path} data-folder={folder.path}>
+              <GlassFolder
+                name={folder.name}
+                files={folder.notes.map(fileOf)}
+                delay={Math.min(i, 6)}
+                onPress={() => go(folder.path)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <ul className="shelf-sheets">
+          {others.map((note, i) => (
+            <Sheet
+              key={note.path}
+              note={note}
+              i={i}
+              lines={excerpt(note.path)}
+              onOpen={onOpen}
+            />
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
 
-/** A note seen from far away: its title and the headings it really has. */
-function Paper({ note }: { note: Note }) {
-  const title = note.title || fileName(note.path)
+/** A note as something to put in a folder: its title and the headings it really has. */
+function fileOf(note: Note): FolderFile {
+  const name = shownName(note.path, note.title)
+  return { id: note.path, name, lines: note.headings.filter((h) => h.text !== name) }
+}
+
+/** A note seen from far away: its title and how it starts. */
+function Sheet({
+  note,
+  i,
+  lines,
+  onOpen,
+}: {
+  note: Note
+  i: number
+  lines: readonly string[]
+  onOpen: (path: string) => void
+}) {
+  const name = shownName(note.path, note.title)
   return (
-    <>
-      <b>{title}</b>
-      {note.headings
-        .filter((h) => h.text !== title)
-        .slice(0, 5)
-        .map((h, i) => (
-          <span key={i} data-level={Math.min(h.level, 3)}>
-            {h.text}
-          </span>
-        ))}
-    </>
+    <li>
+      <button
+        type="button"
+        className="sheet-of-paper"
+        aria-label={name}
+        style={{ '--i': i } as CSSProperties}
+        onClick={() => onOpen(note.path)}
+      >
+        <b>{name}</b>
+        <span>
+          {lines
+            .filter((line) => line !== name)
+            .map((line, at) => (
+              <i key={at}>{line}</i>
+            ))}
+        </span>
+      </button>
+    </li>
   )
 }

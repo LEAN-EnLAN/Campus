@@ -1,10 +1,4 @@
-import {
-  AssistantError,
-  errorFromResponse,
-  kindFromErrorType,
-  toAssistantError,
-} from './errors'
-import type { AssistantModelId } from './models'
+import { AssistantError, errorFromResponse, kindOfFailure, toAssistantError } from './errors'
 import { readSse } from './sse'
 
 /**
@@ -19,8 +13,20 @@ import { readSse } from './sse'
 
 export const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1'
 export const ANTHROPIC_VERSION = '2026-10-21'
-/** Server-side refusal fallback; only the Sonnet route sends it. */
+/**
+ * When one of these declines a question by mistake, Anthropic answers it with another
+ * of its models. Only the ones that take the parameter.
+ */
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01'
+const FALLBACK_MODELS = new Set([
+  'claude-fable-5-2',
+  'claude-fable-5-1',
+  'claude-opus-5-6',
+  'claude-opus-5-5',
+  'claude-opus-5',
+  'claude-sonnet-5-6',
+  'claude-sonnet-5-5',
+])
 
 // --- Wire types (the subset this app sends and reads) ------------------------
 
@@ -77,7 +83,9 @@ export function isToolUseBlock(block: ResponseBlock): block is ToolUseBlock {
 
 export interface StreamRequest {
   apiKey: string
-  model: AssistantModelId
+  model: string
+  /** Ask it to think little. Not every model takes the setting. */
+  low?: boolean
   system: string
   messages: MessageParam[]
   tools?: ToolDefinition[]
@@ -95,14 +103,14 @@ export interface StreamResult {
   invalidToolUseIds: string[]
 }
 
-function headers(apiKey: string, model: AssistantModelId): Record<string, string> {
+function headers(apiKey: string, model: string): Record<string, string> {
   const out: Record<string, string> = {
     'content-type': 'application/json',
     'x-api-key': apiKey,
     'anthropic-version': ANTHROPIC_VERSION,
     'anthropic-dangerous-direct-browser-access': 'true',
   }
-  if (model === 'claude-sonnet-5-5') out['anthropic-beta'] = FALLBACK_BETA
+  if (FALLBACK_MODELS.has(model)) out['anthropic-beta'] = FALLBACK_BETA
   return out
 }
 
@@ -114,9 +122,9 @@ export function buildRequestBody(request: StreamRequest): Record<string, unknown
     system: request.system,
     messages: request.messages,
     // Chat about one student's week: shallow thinking is plenty and keeps it snappy.
-    output_config: { effort: 'low' },
+    ...(request.low ? { output_config: { effort: 'low' } } : {}),
     ...(request.tools?.length ? { tools: request.tools } : {}),
-    ...(request.model === 'claude-sonnet-5-5' ? { fallbacks: 'default' } : {}),
+    ...(FALLBACK_MODELS.has(request.model) ? { fallbacks: 'default' } : {}),
   }
 }
 
@@ -135,7 +143,7 @@ export async function streamMessage(request: StreamRequest): Promise<StreamResul
     throw toAssistantError(error, request.signal)
   }
   if (!response.ok) throw await errorFromResponse(response)
-  if (!response.body) throw new AssistantError('server', response.status)
+  if (!response.body) throw new AssistantError('server', { status: response.status })
 
   const assembler = createMessageAssembler(request.onText)
   try {
@@ -150,15 +158,18 @@ export async function streamMessage(request: StreamRequest): Promise<StreamResul
       assembler.apply(payload)
     }
   } catch (error) {
-    throw toAssistantError(error, request.signal)
+    throw toAssistantError(error, request.signal, undefined, 'cut')
   }
-  return assembler.result()
+  const result = assembler.result()
+  // Cut before its end: half an answer is not an answer, and its calls are not run.
+  if (result.stopReason === null) throw new AssistantError('cut')
+  return result
 }
 
 /** Is this key good for this model? `GET /v1/models/{id}` — validates both, costs nothing. */
 export async function checkApiKey(
   apiKey: string,
-  model: AssistantModelId,
+  model: string,
   options: { signal?: AbortSignal; fetchImpl?: typeof fetch } = {},
 ): Promise<void> {
   const doFetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis)
@@ -248,11 +259,8 @@ export function createMessageAssembler(onText?: (delta: string) => void) {
           if (delta && typeof delta.stop_reason === 'string') stopReason = delta.stop_reason
           return
         }
-        case 'error': {
-          const error = asObject(event.error)
-          const type = error && typeof error.type === 'string' ? error.type : undefined
-          throw new AssistantError(kindFromErrorType(type) ?? 'server')
-        }
+        case 'error':
+          throw new AssistantError(kindOfFailure(200, event))
         default:
           return
       }

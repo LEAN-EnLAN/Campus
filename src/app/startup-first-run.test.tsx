@@ -76,7 +76,7 @@ describe('the first screen', () => {
     expect(cloud.compareDocumentPosition(local) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(
       within(cloud).getByRole('button', { name: 'Entrar o crear cuenta' }).className,
-    ).toMatch(/bg-ink /)
+    ).toMatch(/btn-lit /)
     expect(screen.getByRole('link', { name: 'Probar la demo sin cuenta' })).toHaveAttribute(
       'href',
       '/demo',

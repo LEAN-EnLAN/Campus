@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { undo } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FilesProvider } from '@/lib/files/context'
+import { VaultError } from '@/lib/vault/errors'
 
 import { FakeDisk } from '../../../tests/support/fake-disk'
 
@@ -90,7 +92,7 @@ describe('autosave in the editor', () => {
     append('YYY')
     await settle(8000)
 
-    expect(screen.queryByText('Este archivo cambió fuera de Campus.')).toBeNull()
+    expect(screen.queryByText('Esta nota cambió en otro lado.')).toBeNull()
     expect(disk.contents('n.md')).toBe('AAAXXXYYY')
   })
 
@@ -105,6 +107,46 @@ describe('autosave in the editor', () => {
     await settle(1000)
 
     expect(disk.contents('n.md')).toBe('AAALOSTLOST')
+  })
+
+  it('never undoes the loading of a note: ⌘Z right after opening it changes nothing', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'AAA')
+    await open(disk)
+
+    act(() => void undo(viewOf()))
+    await settle(3000)
+    expect(viewOf().state.doc.toString()).toBe('AAA')
+    expect(disk.contents('n.md')).toBe('AAA')
+
+    append('XXX')
+    act(() => void undo(viewOf()))
+    await settle(3000)
+    expect(viewOf().state.doc.toString()).toBe('AAA')
+  })
+
+  it('gives back with ⌘Z what "Traer la otra" took away', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'AAA')
+    await open(disk)
+    append(' lo mío')
+    disk.externalWrite('n.md', 'BBB')
+    await settle(3000)
+    fireEvent.click(screen.getByRole('button', { name: 'Traer la otra' }))
+    await settle(0)
+    expect(viewOf().state.doc.toString()).toBe('BBB')
+
+    act(() => void undo(viewOf()))
+    expect(viewOf().state.doc.toString()).toBe('AAA lo mío')
+  })
+
+  it('cannot be typed in until the note is there', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'AAA')
+    mount(disk)
+    expect(viewOf().state.readOnly).toBe(true)
+    await settle(0)
+    expect(viewOf().state.readOnly).toBe(false)
   })
 
   it('exposes a handle so the workspace can flush before closing a tab', async () => {
@@ -156,7 +198,7 @@ describe('recovery from a changed or moved file (DEV-05)', () => {
     await settle(1000)
 
     expect(screen.getByText('Esta nota se movió o se eliminó.')).toBeInTheDocument()
-    expect(screen.queryByText('Este archivo cambió fuera de Campus.')).toBeNull()
+    expect(screen.queryByText('Esta nota cambió en otro lado.')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar como nueva' }))
     await settle(100)
@@ -177,17 +219,17 @@ describe('recovery from a changed or moved file (DEV-05)', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  it('Conservar mi versión on a deleted file shows a Spanish message and no stuck "Sin guardar"', async () => {
+  it('Conservar la mía on a deleted file shows a Spanish message and no stuck "Sin guardar"', async () => {
     const disk = new FakeDisk()
     disk.put('n.md', 'AAA')
     await open(disk)
     append('mine')
     disk.externalWrite('n.md', 'theirs')
     await settle(6000)
-    expect(screen.getByText('Este archivo cambió fuera de Campus.')).toBeInTheDocument()
+    expect(screen.getByText('Esta nota cambió en otro lado.')).toBeInTheDocument()
 
     disk.externalDelete('n.md')
-    fireEvent.click(screen.getByRole('button', { name: 'Conservar mi versión' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Conservar la mía' }))
     await settle(100)
 
     expect(screen.getByText('Esta nota se movió o se eliminó.')).toBeInTheDocument()
@@ -199,7 +241,7 @@ describe('recovery from a changed or moved file (DEV-05)', () => {
     await open(disk) // n.md does not exist
     expect(screen.getByText('No pudimos abrir esta nota.')).toBeInTheDocument()
     expect(
-      screen.getByText('Eso ya no está en tu carpeta: se movió o se eliminó.'),
+      screen.getByText('Eso ya no está en tu cuaderno: se movió o se eliminó.'),
     ).toBeInTheDocument()
   })
 })
@@ -219,5 +261,120 @@ describe('the editor is usable without sight (DIS-12)', () => {
     disk.put('n.md', 'x')
     await open(disk)
     expect(screen.queryByText('n.md')).toBeNull()
+  })
+})
+
+describe('a file that is not text', () => {
+  it('gets no editor: it says so and offers the program that does open it', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'x')
+    const files = disk.access()
+    files.readNote = async () => Promise.reject(new VaultError('not_text'))
+    const onOpenOutside = vi.fn()
+    render(
+      <FilesProvider access={files}>
+        <NoteEditor path="n.md" onOpenOutside={onOpenOutside} />
+      </FilesProvider>,
+    )
+    await settle(0)
+    expect(document.querySelector('.cm-editor')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir con otro programa' }))
+    expect(onOpenOutside).toHaveBeenCalledWith('n.md')
+    await settle(10_000)
+    expect(disk.writes).toEqual([])
+  })
+})
+
+it('a note that did not open because the server was off opens with Reintentar', async () => {
+  const disk = new FakeDisk()
+  disk.put('n.md', 'AAA')
+  const files = disk.access()
+  const read = files.readNote
+  files.readNote = async () => Promise.reject(new VaultError('unavailable'))
+  render(
+    <FilesProvider access={files}>
+      <NoteEditor path="n.md" />
+    </FilesProvider>,
+  )
+  await settle(0)
+  files.readNote = read
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+  await settle(50)
+  expect(viewOf().state.doc.toString()).toBe('AAA')
+})
+
+describe('text left unsaved the last time', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      get length() {
+        return store.size
+      },
+      key: (i: number) => [...store.keys()][i] ?? null,
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const OFFER = 'Quedó texto sin guardar en esta nota.'
+
+  /** Types with the server off and closes the page on top of it. */
+  async function lose(disk: FakeDisk) {
+    const files = disk.access()
+    files.writeNote = async () => Promise.reject(new VaultError('unavailable'))
+    const { unmount } = render(
+      <FilesProvider access={files}>
+        <NoteEditor path="n.md" vaultKey="/v" />
+      </FilesProvider>,
+    )
+    await settle(0)
+    append(' y más')
+    await settle(1_000)
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    unmount()
+    await settle(0)
+  }
+
+  it('is offered when the note opens, and saved only if it is taken', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'AAA')
+    await lose(disk)
+    const { unmount } = await open(disk, { vaultKey: '/v' })
+    expect(screen.getByText(OFFER)).toBeInTheDocument()
+    await settle(6_000)
+    expect(disk.contents('n.md')).toBe('AAA')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Recuperarlo' }))
+    await settle(1_000)
+    expect(disk.contents('n.md')).toBe('AAA y más')
+    unmount()
+    await open(disk, { vaultKey: '/v' })
+    expect(screen.queryByText(OFFER)).toBeNull()
+  })
+
+  it('can be let go', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'AAA')
+    await lose(disk)
+    const { unmount } = await open(disk, { vaultKey: '/v' })
+    fireEvent.click(screen.getByRole('button', { name: 'Descartarlo' }))
+    unmount()
+    await open(disk, { vaultKey: '/v' })
+    expect(screen.queryByText(OFFER)).toBeNull()
+    expect(disk.contents('n.md')).toBe('AAA')
+  })
+
+  it('is there even if the note is not', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'AAA')
+    await lose(disk)
+    disk.externalDelete('n.md')
+    await open(disk, { vaultKey: '/v' })
+    expect(viewOf().state.doc.toString()).toBe('AAA y más')
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar como nueva' }))
+    await settle(100)
+    expect(disk.contents('n.md')).toBe('AAA y más')
   })
 })

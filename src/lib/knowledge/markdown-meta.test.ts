@@ -143,3 +143,13 @@ describe('tags', () => {
     expect(extractNoteMeta('a.md', '# x\n#hashtag-in-body\n').tags).toEqual([])
   })
 })
+
+describe('a note written on Windows', () => {
+  it('says the same as any other', () => {
+    const text = '---\nsubject: Redes\ntags: [a, b]\n---\n\n# Título\n\nver [[Otra]] #tema\n'
+    const { frontmatter, title, tags } = extractNoteMeta('a.md', text)
+    const windows = extractNoteMeta('a.md', '\ufeff' + text.replaceAll('\n', '\r\n'))
+    expect(windows).toMatchObject({ frontmatter, title, tags })
+    expect(frontmatter['subject']).toBe('Redes')
+  })
+})

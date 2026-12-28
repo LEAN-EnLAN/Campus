@@ -35,6 +35,8 @@ export interface LocalCopyChoice {
   enabled: boolean
   /** Absolute folder path on this machine; null when declined. */
   path: string | null
+  /** Whose answer it is. Somebody else on this computer is asked again. */
+  account?: string
 }
 
 const EMPTY: DeviceConfig = { recentVaults: [], lastRuntime: null, localCopy: null }
@@ -81,9 +83,13 @@ export function readDeviceConfig(store: DeviceStore): DeviceConfig {
 
 function parseLocalCopy(raw: unknown): LocalCopyChoice | null {
   if (typeof raw !== 'object' || raw === null) return null
-  const { enabled, path } = raw as Record<string, unknown>
+  const { enabled, path, account } = raw as Record<string, unknown>
   if (typeof enabled !== 'boolean') return null
-  return { enabled, path: typeof path === 'string' && path.length > 0 ? path : null }
+  return {
+    enabled,
+    path: typeof path === 'string' && path.length > 0 ? path : null,
+    ...(typeof account === 'string' ? { account } : {}),
+  }
 }
 
 /** Record this device's answer about keeping a local copy. */

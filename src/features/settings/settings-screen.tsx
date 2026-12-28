@@ -1,6 +1,6 @@
 import { Link, useSearch } from '@tanstack/react-router'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import type { ComponentType, CSSProperties } from 'react'
+import { Activity, useEffect, useState, type ComponentType, type CSSProperties } from 'react'
 
 import { useBackend } from '@/lib/backends/context'
 import { useRequiresAccount } from '@/lib/runtime/identity'
@@ -26,20 +26,44 @@ const SECTIONS: Record<SettingsSection, ComponentType> = {
   cuenta: AccountSection,
 }
 
+/** Ajustes reopens where it was left, for as long as the window is open. */
+const LAST = 'campus.settings.section'
+function lastSection(): SettingsSection {
+  try {
+    const seccion: unknown = sessionStorage.getItem(LAST)
+    return parseSettingsSearch({ seccion }).seccion ?? DEFAULT_SETTINGS_SECTION
+  } catch {
+    return DEFAULT_SETTINGS_SECTION
+  }
+}
+
 /**
  * Ajustes: the sections, and one of them at a time, addressed by `?seccion=`.
  * On a wide screen the two sit side by side and no section in the URL means the
  * default one. On a phone the list IS the page until a section is picked, which
  * then carries a way back. Which of the two a phone shows is CSS on `data-view`,
  * so the markup is the same at every width.
+ *
+ * Nothing here loads twice: a section already seen stays as it was behind the one on
+ * screen, moving between them is no page change, and coming back opens the last one.
  */
 export function SettingsScreen() {
   const backend = useBackend()
   const requiresAccount = useRequiresAccount()
-  const requested = parseSettingsSearch(useSearch({ strict: false })).seccion
+  const { seccion: requested } = parseSettingsSearch(useSearch({ strict: false }))
   const nav = settingsNav({ hasAccount: requiresAccount || Boolean(backend.account) })
-  const active = requested ?? DEFAULT_SETTINGS_SECTION
-  const Section = SECTIONS[active]
+  const [left, setLeft] = useState(lastSection)
+  if (requested && requested !== left) setLeft(requested)
+  const active = requested ?? left
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(LAST, active)
+    } catch {
+      /* it opens on the first one */
+    }
+  }, [active])
+  const [seen, setSeen] = useState<readonly SettingsSection[]>([active])
+  if (!seen.includes(active)) setSeen([...seen, active])
 
   return (
     <div className="blue-screen settings" data-view={requested ? 'section' : 'list'}>
@@ -56,9 +80,20 @@ export function SettingsScreen() {
               Ajustes
             </Link>
           ) : null}
-          <section key={active} className="settings-panel" aria-labelledby="settings-title">
-            <h2 id="settings-title">{nav.find((item) => item.id === active)?.label}</h2>
-            <Section />
+          <section aria-labelledby="settings-title">
+            <h2 id="settings-title" className="settings-title">
+              {nav.find((item) => item.id === active)?.label}
+            </h2>
+            {seen.map((id) => {
+              const Section = SECTIONS[id]
+              return (
+                <Activity key={id} mode={id === active ? 'visible' : 'hidden'}>
+                  <div className="settings-panel">
+                    <Section />
+                  </div>
+                </Activity>
+              )
+            })}
           </section>
         </div>
       </div>
@@ -82,6 +117,8 @@ function SettingsNav({
             <Link
               to="/settings"
               search={{ seccion: id }}
+              viewTransition={false}
+              resetScroll={false}
               aria-current={id === active ? 'page' : undefined}
               className="settings-nav-item"
             >

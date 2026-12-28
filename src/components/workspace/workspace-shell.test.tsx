@@ -1,18 +1,33 @@
 import { EditorView } from '@codemirror/view'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ToastProvider } from '@/components/toast'
 import { askToConfirm } from '@/components/ui/confirm'
 import { FilesProvider } from '@/lib/files/context'
+import { downloadFile } from '@/lib/download'
+import { openSource } from '@/lib/sources/client'
 import { VaultError } from '@/lib/vault/errors'
+import { workspaceStorageKey } from '@/lib/workspace/model'
 
 import { FakeDisk } from '../../../tests/support/fake-disk'
 
+import { renamedFile } from './file-explorer'
 import { WorkspaceShell } from './workspace-shell'
 
 vi.mock('@/components/ui/confirm', () => ({ askToConfirm: vi.fn() }))
 const confirm = vi.mocked(askToConfirm)
+
+vi.mock('@/lib/sources/client', () => ({
+  openSource: vi.fn(),
+  revealSource: vi.fn(),
+  pageOf: vi.fn(),
+}))
+const outside = vi.mocked(openSource)
+
+vi.mock('@/lib/download', () => ({ downloadFile: vi.fn() }))
+const download = vi.mocked(downloadFile)
 
 /**
  * The workspace as a student drives it: explorer, tabs, editor, vault.
@@ -59,7 +74,9 @@ async function mount(
   const view = render(
     <QueryClientProvider client={client}>
       <FilesProvider access={disk.access()}>
-        <WorkspaceShell vaultKey={`/vault-${Math.random()}`} {...props} />
+        <ToastProvider>
+          <WorkspaceShell vaultKey={`/vault-${Math.random()}`} {...props} />
+        </ToastProvider>
       </FilesProvider>
     </QueryClientProvider>,
   )
@@ -76,6 +93,20 @@ const viewOf = () => {
 const append = (text: string) => {
   const view = viewOf()
   act(() => view.dispatch({ changes: { from: view.state.doc.length, insert: text } }))
+}
+/** jsdom has no popovers: this is what the browser says when one opens. */
+const choose = async (row: string, action: string) => {
+  const holder = screen.getAllByRole('button', { name: `Más acciones de ${row}` })[0]!
+  const menu = holder.parentElement!.querySelector<HTMLElement>('[popover]')!
+  for (const type of ['beforetoggle', 'toggle'])
+    fireEvent(menu, Object.assign(new Event(type), { newState: 'open' }))
+  fireEvent.click(within(menu).getByRole('button', { name: action, hidden: true }))
+  await settle(50)
+}
+const call = async (field: HTMLElement, name: string) => {
+  fireEvent.change(field, { target: { value: name } })
+  fireEvent.blur(field)
+  await settle(100)
 }
 const click = async (name: string | RegExp) => {
   // The tree and the tabs: with no note open, the shelf shows the same notes again.
@@ -157,7 +188,7 @@ describe('renaming and trashing a folder (DEV-05)', () => {
     await click('n')
     expect(screen.getByRole('button', { name: 'Cerrar carp/n.md' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renombrar carp' }))
+    await choose('carp', 'Renombrar carp')
     const input = screen.getByRole('textbox', { name: 'Renombrar carp' })
     fireEvent.change(input, { target: { value: 'carp2' } })
     fireEvent.submit(input.closest('form')!)
@@ -179,10 +210,43 @@ describe('renaming and trashing a folder (DEV-05)', () => {
     await click(/^carp$/)
     await click('n')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar carp' }))
-    await click('Eliminar')
+    confirm.mockResolvedValue(true)
+    await choose('carp', 'Eliminar carp')
 
     expect(screen.queryByRole('button', { name: 'Cerrar carp/n.md' })).toBeNull()
+  })
+
+  it('what was thrown away is in the trash, and goes back to where it was', async () => {
+    const disk = new FakeDisk()
+    disk.put('carp/n.md', 'AAA')
+    disk.put('otra.md', 'x')
+    await mount(disk)
+    await click(/^carp$/)
+    await choose('n.md', 'Eliminar n.md')
+    // Something else took its name in the meantime: neither is lost.
+    disk.put('carp/n.md', 'BBB')
+
+    // jsdom reads a file with a timer of its own.
+    vi.useRealTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Papelera' }))
+    const trash = within(screen.getByRole('dialog', { name: 'Papelera' }))
+    expect(await trash.findByText('Hoy · carp')).toBeInTheDocument()
+    fireEvent.click(trash.getByRole('button', { name: 'Restaurar n' }))
+    fireEvent.click(await trash.findByRole('button', { name: 'Abrir n' }))
+    expect(disk.contents('carp/n.md')).toBe('BBB')
+    expect(disk.contents('carp/n 2.md')).toBe('AAA')
+
+    await waitFor(() => expect(viewOf().state.doc.toString()).toBe('AAA'))
+    expect(screen.queryByRole('dialog', { name: 'Papelera' })).toBeNull()
+  })
+
+  it('an empty trash says so', async () => {
+    const disk = new FakeDisk()
+    disk.put('otra.md', 'x')
+    await mount(disk)
+    await click('Papelera')
+    await settle(100)
+    expect(screen.getByText('Está vacía.')).toBeInTheDocument()
   })
 
   it('renaming a folder first saves the open note inside it', async () => {
@@ -193,7 +257,7 @@ describe('renaming and trashing a folder (DEV-05)', () => {
     await click('n')
     append('fresh')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renombrar carp' }))
+    await choose('carp', 'Renombrar carp')
     const input = screen.getByRole('textbox', { name: 'Renombrar carp' })
     fireEvent.change(input, { target: { value: 'carp2' } })
     fireEvent.submit(input.closest('form')!)
@@ -240,7 +304,9 @@ describe('gestures that fail say so', () => {
     render(
       <QueryClientProvider client={client}>
         <FilesProvider access={access}>
-          <WorkspaceShell vaultKey="/v" />
+          <ToastProvider>
+            <WorkspaceShell vaultKey="/v" />
+          </ToastProvider>
         </FilesProvider>
       </QueryClientProvider>,
     )
@@ -250,53 +316,134 @@ describe('gestures that fail say so', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/servidor de Campus/)
   })
 
-  it('creating "Nota.MD" keeps its name instead of becoming "Nota.MD.md"', async () => {
-    const disk = new FakeDisk()
-    disk.put('x.md', 'x')
-    await mount(disk)
-    await click('Nota nueva')
-    const input = screen.getByRole('textbox', { name: 'Nombre de la nota nueva' })
-    fireEvent.change(input, { target: { value: 'Nota.MD' } })
-    fireEvent.submit(input.closest('form')!)
-    await settle(100)
-    expect(disk.files.has('Nota.MD')).toBe(true)
-    expect(disk.files.has('Nota.MD.md')).toBe(false)
-  })
-
-  it('a refused note name is one Spanish sentence, and clears when the text changes', async () => {
+  it('a name that is taken is one Spanish sentence, and the note keeps its own', async () => {
     const disk = new FakeDisk()
     disk.put('prueba.md', 'x')
+    disk.put('otra.md', 'y')
     await mount(disk)
+    await click('otra')
+    await call(screen.getByRole('textbox', { name: 'Título' }), 'prueba')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Ya existe algo con ese nombre.')
+    expect(screen.getByRole('textbox', { name: 'Título' })).toHaveValue('otra')
+    expect(disk.contents('prueba.md')).toBe('x')
+    expect(disk.contents('otra.md')).toBe('y')
+  })
+})
+
+describe('a new note', () => {
+  it('is there at once, waiting for its title, and the title is the name of the file', async () => {
+    const disk = new FakeDisk()
+    disk.put('Mat/x.md', 'x')
+    await mount(disk)
+    await click('Mat')
+    await click('x')
     await click('Nota nueva')
-    const input = screen.getByRole('textbox', { name: 'Nombre de la nota nueva' })
-    fireEvent.change(input, { target: { value: 'prueba' } })
-    fireEvent.submit(input.closest('form')!)
-    await settle(100)
+    // Beside the one that was open.
+    expect(disk.contents('Mat/Sin título.md')).toBe('')
+    const title = screen.getByRole('textbox', { name: 'Título' })
+    expect(title).toHaveFocus()
+    expect(title).toHaveValue('')
 
-    const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('Ya existe una nota con ese nombre.')
-    expect(alert.textContent).not.toMatch(/\.md|expected a new file/)
-
-    fireEvent.change(input, { target: { value: 'prueba 2' } })
+    // The text goes on in the same editor while its file gets its name.
+    const before = viewOf()
+    append('primera línea')
+    fireEvent.change(title, { target: { value: 'Unidad 1: límites' } })
+    fireEvent.blur(title)
+    append(' y más')
+    await settle(2_000)
+    expect(viewOf()).toBe(before)
+    expect([...disk.files.keys()]).toEqual(['Mat/x.md', 'Mat/Unidad 1 límites.md'])
+    expect(disk.contents('Mat/Unidad 1 límites.md')).toMatch(/primera línea y más$/)
     expect(screen.queryByRole('alert')).toBeNull()
+
+    await click('Nota nueva')
+    await click('Nota nueva')
+    expect(disk.files.has('Mat/Sin título 2.md')).toBe(true)
+  })
+
+  it('renaming one takes along the links that name it, and touches nothing else', async () => {
+    const disk = new FakeDisk()
+    disk.put('Derivadas.md', 'hola')
+    disk.put('a.md', 'ver [[Derivadas|esto]] y [[Integrales]]\r\n')
+    disk.put('b.md', 'nada')
+    await mount(disk)
+    await click('Derivadas')
+    await call(screen.getByRole('textbox', { name: 'Título' }), 'Derivadas parciales')
+    expect(disk.contents('a.md')).toBe('ver [[Derivadas parciales|esto]] y [[Integrales]]\r\n')
+    expect(disk.contents('Derivadas parciales.md')).toBe('hola')
+    expect(disk.writes).toHaveLength(1)
+  })
+
+  it('one thrown away comes back with Deshacer', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'hola')
+    await mount(disk)
+    await click('n')
+    append('!')
+    await choose('n.md', 'Eliminar n.md')
+    expect(disk.files.has('n.md')).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Cerrar n.md' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await settle(100)
+    expect(disk.contents('n.md')).toBe('hola!')
+    expect(viewOf().state.doc.toString()).toBe('hola!')
+  })
+})
+
+describe('moving through the notebook', () => {
+  it('back and forward go where one was; reading and writing are the same note', async () => {
+    const disk = new FakeDisk()
+    disk.put('a.md', 'A **fuerte**')
+    disk.put('b.md', 'B')
+    await mount(disk)
+    await click('a')
+    await click('b')
+    const back = screen.getByRole('button', { name: 'Atrás' })
+    const on = screen.getByRole('button', { name: 'Adelante' })
+    expect(on).toBeDisabled()
+    fireEvent.click(back)
+    await settle(50)
+    expect(viewOf().state.doc.toString()).toBe('A **fuerte**')
+    expect(back).toBeDisabled()
+    expect(on).toBeEnabled()
+
+    fireEvent.keyDown(document.body, { key: 'e', metaKey: true })
+    await settle(50)
+    expect(screen.getByRole('button', { name: 'Leer' })).toHaveAttribute('aria-pressed', 'true')
+    expect(viewOf().contentDOM).toHaveAttribute('contenteditable', 'false')
+    expect(viewOf().contentDOM).toHaveTextContent('A fuerte')
+    expect(screen.queryByRole('toolbar', { name: 'Formato' })).toBeNull()
+  })
+
+  it('keeps a file in Adjuntos and shows it in the note', async () => {
+    const disk = new FakeDisk()
+    disk.put('n.md', 'hola')
+    await mount(disk)
+    await click('n')
+    fireEvent.change(screen.getByLabelText('Archivos para adjuntar'), {
+      target: { files: [new File(['png'], 'pizarrón.png', { type: 'image/png' })] },
+    })
+    await settle(2_000)
+    expect(disk.contents('Adjuntos/pizarrón.png')).toBe('png')
+    expect(disk.contents('n.md')).toBe('hola\n\n![[pizarrón.png]]\n')
   })
 })
 
 describe('the first run', () => {
-  it('an empty vault says so once and offers one working "Escribir mi primera nota" action', async () => {
+  it('an empty vault offers one working "Escribir mi primera nota" action', async () => {
     const disk = new FakeDisk()
     await mount(disk)
 
-    // One sentence on the whole screen: not the explorer AND the pane saying it.
-    expect(screen.getAllByText('Todavía no escribiste ninguna nota.')).toHaveLength(1)
-    expect(screen.queryByText(/Tu Vault está vacío/)).toBeNull()
+    // A blank sheet, and nothing to read before writing on it.
+    expect(screen.queryByText(/vacío|Todavía no/)).toBeNull()
 
-    await click('Escribir mi primera nota')
-    const input = screen.getByRole('textbox', { name: 'Nombre de la nota nueva' })
-    expect(input).toHaveFocus()
-    fireEvent.change(input, { target: { value: 'Primera' } })
-    fireEvent.submit(input.closest('form')!)
-    await settle(100)
+    fireEvent.click(screen.getByRole('button', { name: 'Escribir mi primera nota' }))
+    await settle(50)
+    const title = screen.getByRole('textbox', { name: 'Título' })
+    expect(title).toHaveFocus()
+    await call(title, 'Primera')
 
     expect(disk.files.has('Primera.md')).toBe(true)
     expect(document.querySelector('.cm-editor')).not.toBeNull()
@@ -312,6 +459,50 @@ describe('the first run', () => {
   })
 })
 
+it('⌘B puts away the explorer with the rail, whoever of the two hears it first', async () => {
+  const disk = new FakeDisk()
+  disk.put('n.md', 'hola')
+  await mount(disk)
+  const rail = document.body.appendChild(document.createElement('div'))
+  rail.dataset.rail = 'shown'
+  // As in a browser: the rail has already changed on the page when the event goes on.
+  const answer = () => {
+    rail.dataset.rail = rail.dataset.rail === 'shown' ? 'hidden' : 'shown'
+  }
+  document.addEventListener('keydown', answer)
+  const explorer = () => screen.queryByRole('complementary', { name: /Explorador/ })
+  try {
+    fireEvent.keyDown(document.body, { key: 'b', metaKey: true })
+    await settle(50)
+    expect(explorer()).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'b', metaKey: true })
+    await settle(50)
+    expect(explorer()).not.toBeNull()
+  } finally {
+    document.removeEventListener('keydown', answer)
+    rail.remove()
+  }
+})
+
+describe('on a phone', () => {
+  it('arrives at the shelf, and Escape closes the explorer that lies over it', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      const disk = new FakeDisk()
+      disk.put('carp/n.md', 'hola')
+      await mount(disk)
+      const explorer = () => screen.queryByRole('complementary', { name: /Explorador/ })
+      expect(explorer()).toBeNull()
+      await click('Abrir explorador')
+      expect(explorer()).not.toBeNull()
+      fireEvent.keyDown(document.body, { key: 'Escape' })
+      expect(explorer()).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe('opening a note on request (global search)', () => {
   it('opens the requested note and reports it handled', async () => {
     const disk = new FakeDisk()
@@ -323,4 +514,104 @@ describe('opening a note on request (global search)', () => {
     expect(handled).toHaveBeenCalled()
     expect(within(document.body).getByRole('button', { name: 'Cerrar carp/n.md' })).toBeTruthy()
   })
+})
+
+describe('a document is never opened as a note', () => {
+  const PDF = '%PDF-1.7 \ufffd\ufffd'
+  const withPdf = () => {
+    const disk = new FakeDisk()
+    disk.put('Mat/Unidad.pdf', PDF)
+    disk.put('Mat/n.md', '[[Unidad.pdf]] [[Falta.docx]] [[Tema nuevo]]')
+    outside.mockReset().mockResolvedValue(true)
+    download.mockReset()
+    return disk
+  }
+  /** Not read, not shown, not written, and no tab for it. */
+  const untouched = async (disk: FakeDisk) => {
+    await settle(10_000)
+    expect(disk.reads.filter((path) => path.endsWith('.pdf'))).toEqual([])
+    expect(disk.contents('Mat/Unidad.pdf')).toBe(PDF)
+    expect(disk.writes).toEqual([])
+    expect(screen.queryByRole('button', { name: /Cerrar .*\.pdf/ })).toBeNull()
+  }
+  const follow = async (target: string) => {
+    const view = viewOf()
+    const pos = view.state.doc.toString().indexOf(target)
+    vi.spyOn(view, 'posAtCoords').mockReturnValue(pos)
+    fireEvent.click(view.contentDOM, { metaKey: true })
+    await settle(50)
+  }
+
+  it('from the explorer: it opens with its own program', async () => {
+    const disk = withPdf()
+    await mount(disk, { vaultId: 'v1' })
+    await click('Mat')
+    await click('Unidad.pdf')
+    expect(outside).toHaveBeenCalledWith('v1', 'Mat/Unidad.pdf')
+    await untouched(disk)
+  })
+
+  it('from a ?note= link, and where nobody can open it, it says so', async () => {
+    const disk = withPdf()
+    outside.mockResolvedValueOnce(false)
+    await mount(disk, { vaultId: 'v1', openRequest: 'Mat/Unidad.pdf' })
+    expect(
+      screen.getByText('Campus no puede abrir «Unidad.pdf». Abrilo desde la carpeta.'),
+    ).toBeInTheDocument()
+    await untouched(disk)
+  })
+
+  it('where there is no folder it is downloaded', async () => {
+    const disk = withPdf()
+    await mount(disk, { openRequest: 'Mat/Unidad.pdf' })
+    expect(outside).not.toHaveBeenCalled()
+    expect(download).toHaveBeenCalledWith('Unidad.pdf', expect.any(Blob), expect.any(String))
+    await untouched(disk)
+  })
+
+  it('from tabs kept from before', async () => {
+    const disk = withPdf()
+    const tab = 'Mat/Unidad.pdf'
+    localStorage.setItem(
+      workspaceStorageKey('/v'),
+      JSON.stringify({ panes: [{ id: 'p', tabs: [tab], activeTab: tab }], activePaneId: 'p' }),
+    )
+    await mount(disk, { vaultKey: '/v', vaultId: 'v1' })
+    expect(document.querySelector('.cm-editor')).toBeNull()
+    await untouched(disk)
+  })
+
+  it('from a wiki link, which makes no note of a document that is missing', async () => {
+    const disk = withPdf()
+    await mount(disk, { vaultId: 'v1', openRequest: 'Mat/n.md' })
+    await follow('Unidad.pdf')
+    expect(outside).toHaveBeenCalledWith('v1', 'Mat/Unidad.pdf')
+    await follow('Falta.docx')
+    expect(screen.getByText('No encontramos «Falta.docx» en tu cuaderno.')).toBeInTheDocument()
+    await untouched(disk)
+    await follow('Tema nuevo')
+    expect(disk.files.has('Tema nuevo.md')).toBe(true)
+  })
+})
+
+describe('renamedFile', () => {
+  it('keeps what the file is, whatever is typed', () => {
+    expect(renamedFile('Unidad.pdf', 'Unidad 9')).toBe('Unidad 9.pdf')
+    expect(renamedFile('Unidad.pdf', 'Unidad.md')).toBe('Unidad.md.pdf')
+    expect(renamedFile('n.md', 'n.pdf')).toBe('n.pdf.md')
+    expect(renamedFile('n.md', 'n.txt')).toBe('n.txt')
+    expect(renamedFile('Resumen', 'Otro')).toBe('Otro')
+  })
+})
+
+it('a file another program leaves in the folder reaches the search when the student is back', async () => {
+  const disk = new FakeDisk()
+  disk.put('n.md', 'hola')
+  await mount(disk)
+  disk.externalWrite('otra.md', 'x')
+  await settle(2_000)
+  disk.reads.length = 0
+  window.dispatchEvent(new Event('focus'))
+  await settle(50)
+  expect(disk.reads).toEqual(['otra.md'])
 })

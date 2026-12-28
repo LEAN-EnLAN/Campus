@@ -1,57 +1,291 @@
 /* Notas with nothing open (components/workspace/note-shelf): glass folders, real notes. */
 .shelf {
   height: 100%;
-  padding: 2rem clamp(1.25rem, 4vw, 3rem) 3rem;
+  --side: clamp(1.25rem, 4vw, 3rem);
+  padding: 1.25rem var(--side) 3rem;
   overflow-y: auto;
 }
 .shelf header {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  margin: -0.5rem 0 1.25rem -0.75rem;
+  margin-bottom: 1.5rem;
+
+  & > button {
+    margin-left: -0.75rem;
+  }
 }
-.shelf h2 {
-  font-size: var(--text-lg);
+.shelf h1 {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
   font-weight: var(--font-weight-title);
+  letter-spacing: var(--tracking-large);
 }
-.shelf ul {
+.shelf-sheets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 42%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 42%), 1fr));
+  gap: 1.25rem;
+}
+/* The last ones, on one line: the rest is a push away. */
+.shelf-sheets[data-row] {
+  display: flex;
+  margin: -1rem calc(var(--side) * -1) -2rem;
+  padding: 1rem var(--side) 2rem;
+  overflow-x: auto;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+
+  & > li {
+    flex: 0 0 10rem;
+  }
+}
+.shelf-folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 42%), 1fr));
   gap: 2rem 1.5rem;
+  margin: 2rem 0;
 }
+/* A folder (components/glass/glass-folder), in its own units: 340 by 272, scaled by --k. */
 .folder {
-  --lean-x: 0;
-  --lean-y: 0;
+  --k: 1;
+  --at-x: 0;
+  --at-y: 0;
+  --hinge: 0deg;
+  --lift: 42px;
+  --spread: 0px;
+  --fan: 0deg;
+  --stack: 15px;
   position: relative;
-  display: block;
   width: 100%;
-  aspect-ratio: 1.22;
-  border-radius: var(--radius-xl);
-  text-align: left;
-  perspective: 38rem;
+  /* 54 more on top, for the files to come out into. */
+  aspect-ratio: 340 / 326;
+  isolation: isolate;
 }
-.folder:focus-visible,
+.folder:is(:hover, :focus-within) {
+  --hinge: -11deg;
+  --lift: -34px;
+  --spread: 8px;
+  --fan: 1.4deg;
+  --stack: 10px;
+}
+.folder[data-open] {
+  z-index: 2;
+  --hinge: -24deg;
+  --lift: -96px;
+  --spread: 40px;
+  --fan: 5deg;
+  --stack: 30px;
+}
+.folder-stage {
+  position: absolute;
+  top: calc(54px * var(--k));
+  left: 0;
+  width: 340px;
+  height: 272px;
+  transform: scale(var(--k));
+  transform-origin: 0 0;
+}
+.folder-tilt,
+.folder-back,
+.folder-files {
+  position: absolute;
+  inset: 0;
+}
+.folder-shadow {
+  position: absolute;
+  right: 18px;
+  bottom: -6px;
+  left: 18px;
+  height: 60px;
+  border-radius: var(--radius-3xl);
+  background: rgb(var(--shadow-tint) / var(--folder-shade));
+  filter: blur(22px);
+}
+.folder-back {
+  background: color-mix(in srgb, var(--c-ink) 17%, var(--color-paper));
+
+  & canvas {
+    position: absolute;
+    inset: -12px;
+    max-width: none;
+    opacity: 0;
+    transform: translate(calc(var(--at-x) * -7px), calc(var(--at-y) * -6px)) scale(1.02);
+  }
+  & canvas[data-ready] {
+    opacity: 1;
+  }
+}
+.folder-files {
+  z-index: 1;
+  /* Nothing hangs out of the bottom, however tall the stack. */
+  clip-path: inset(-400px -400px 10px);
+  pointer-events: none;
+}
+.folder-file {
+  position: absolute;
+  top: 96px;
+  left: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 272px;
+  height: 184px;
+  padding: 0.75rem 0.875rem;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--shelf-paper);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / var(--shelf-shine)),
+    0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.1),
+    0 10px 26px -8px rgb(var(--shadow-tint) / 0.28);
+  color: var(--shelf-ink);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: left;
+  pointer-events: auto;
+  transform: translate(
+      calc(var(--off) + var(--slot) * var(--spread)),
+      calc(var(--lift) - var(--depth) * var(--stack))
+    )
+    rotate(calc(var(--turn) + var(--slot) * var(--fan)));
+  transform-origin: 50% 100%;
+
+  & b {
+    font-size: var(--folder-name, var(--text-base));
+    font-weight: var(--font-weight-title);
+    white-space: nowrap;
+  }
+  & span {
+    overflow: hidden;
+    opacity: 0.66;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & [data-level='3'] {
+    padding-left: 0.75rem;
+  }
+}
+/* Shut, all of them are behind the glass: what they say is a blur, in any browser, and
+ * never runs into the name. */
+.folder:not(:hover, :focus-within, [data-open]) .folder-file > * {
+  filter: blur(7px);
+}
+.folder[data-open] .folder-file:is(:hover, :focus-visible) {
+  transform: translate(
+      calc(var(--off) + var(--slot) * var(--spread)),
+      calc(var(--lift) - var(--depth) * var(--stack) - 18px)
+    )
+    rotate(calc(var(--slot) * var(--fan) * 0.6));
+}
+/* Frosted and hinged on its bottom edge. */
+.folder-front {
+  position: absolute;
+  top: 74px;
+  left: 0;
+  z-index: 2;
+  width: 340px;
+  height: 198px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--c-surface) 16%, transparent),
+    color-mix(in srgb, var(--c-surface) 54%, transparent) 42%,
+    color-mix(in srgb, var(--c-surface) 94%, transparent)
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  transform: perspective(760px) rotateX(var(--hinge));
+  transform-origin: 50% 100%;
+
+  /* The light on the glass, under the pointer. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      260px 200px at calc(50% + var(--at-x) * 46%) calc(30% + var(--at-y) * 40%),
+      rgb(255 255 255 / calc(var(--shelf-shine) * 0.5)),
+      transparent 70%
+    );
+    mix-blend-mode: soft-light;
+  }
+  & svg {
+    position: absolute;
+    inset: 0;
+    fill: none;
+    stroke: rgb(255 255 255 / calc(var(--shelf-shine) * 0.7));
+    stroke-width: 2.4;
+    mask: linear-gradient(rgb(0 0 0), rgb(0 0 0 / 0.15));
+  }
+  & p {
+    position: absolute;
+    bottom: 1.75rem;
+    left: 1.75rem;
+    display: grid;
+    gap: 0.125rem;
+    max-width: 205px;
+    pointer-events: none;
+  }
+  /* Two lines: "Análisis Matemático II" does not fit in one. */
+  & strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: clamp(var(--text-xl), var(--text-md) / var(--k), var(--text-3xl));
+    font-weight: var(--font-weight-title);
+    letter-spacing: var(--tracking-title);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  & small {
+    color: var(--c-ink-2);
+    font-size: clamp(var(--text-md), var(--text-sm) / var(--k), var(--text-2xl));
+  }
+}
+.folder-hit {
+  position: absolute;
+  inset: 0;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+.folder-front:has(.folder-hit:focus-visible) svg {
+  stroke: var(--color-focus);
+  stroke-width: 6;
+  mask: none;
+}
+.folder-key {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    color-mix(in srgb, var(--c-ink) 84%, var(--c-surface)),
+    var(--c-ink) 55%
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 14px 22px -8px rgb(var(--shadow-tint) / 0.55);
+  color: var(--color-paper);
+
+  & svg {
+    width: 1.625rem;
+    height: 1.625rem;
+    stroke-width: 1.6;
+  }
+}
+.folder-key:focus-visible,
+.folder-file:focus-visible,
 .sheet-of-paper:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 5px;
-}
-/* The back, with its tab. */
-.folder-back,
-.folder-back::before {
-  position: absolute;
-  background: color-mix(in srgb, var(--c-ink) 17%, var(--color-paper));
-}
-.folder-back {
-  inset: 13% 0 0;
-  border-radius: 0 var(--radius-xl) var(--radius-xl);
-}
-.folder-back::before {
-  content: '';
-  bottom: calc(100% - 1px);
-  left: 0;
-  width: 42%;
-  height: 0.95rem;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
 }
 .sheet-of-paper {
   display: flex;
@@ -69,116 +303,140 @@
   line-height: 1.3;
   text-align: left;
 }
-/* The rest of the page is still lined. */
-.sheet-of-paper::after {
-  content: '';
-  flex: 1;
-  margin-top: 0.25rem;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0 calc(0.875rem - var(--hairline)),
-    color-mix(in srgb, var(--shelf-ink) 14%, transparent) 0 0.875rem
-  );
-}
 .sheet-of-paper b {
   font-weight: var(--font-weight-display);
 }
-.sheet-of-paper span {
+/* Its first words, and the end of the sheet fades: there is more. */
+.sheet-of-paper > span {
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   opacity: 0.72;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  mask-image: linear-gradient(rgb(0 0 0) 60%, transparent);
+
+  & i {
+    display: block;
+    padding-bottom: 0.3rem;
+    font-style: normal;
+  }
 }
-.sheet-of-paper [data-level='3'] {
-  padding-left: 0.6rem;
-}
-.folder .sheet-of-paper {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 58%;
-  height: 78%;
-  transform: translate(var(--x), var(--y)) rotate(var(--turn));
-}
-.folder [data-at='0'] {
-  --x: 14%;
-  --y: 10%;
-  --turn: -5deg;
-}
-.folder [data-at='1'] {
-  --x: 52%;
-  --y: 7%;
-  --turn: 4deg;
-}
-.folder [data-at='2'] {
-  --x: 33%;
-  --y: 1%;
-  --turn: -1deg;
-}
-/* The front: frosted, so the paper shows through it as colour and not as words. */
-.folder-front {
-  position: absolute;
-  inset: 40% 0 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-xl);
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--c-surface) 62%, transparent),
-    color-mix(in srgb, var(--c-surface) 82%, transparent) 70%
-  );
-  -webkit-backdrop-filter: blur(7px) saturate(1.5);
-  backdrop-filter: blur(7px) saturate(1.5);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / var(--shelf-shine)),
-    inset 0 0 0 var(--hairline) rgb(255 255 255 / calc(var(--shelf-shine) * 0.35)),
-    0 14px 28px -16px rgb(var(--shadow-tint) / 0.45);
-  transform-origin: 50% 100%;
-}
-.folder-front strong {
-  overflow: hidden;
-  font-size: var(--text-base);
-  font-weight: var(--font-weight-title);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.folder-front small {
-  color: var(--c-ink-2);
-  font-size: var(--text-xs);
-}
-.shelf button.sheet-of-paper {
-  width: 78%;
-  aspect-ratio: 0.78;
-  margin: 0 auto;
+.shelf .sheet-of-paper {
+  width: 100%;
+  aspect-ratio: 0.8;
   padding: 1rem;
-  font-size: var(--text-2xs);
-}
-.shelf button.sheet-of-paper b {
-  font-size: var(--text-base);
-  line-height: 1.25;
+
+  & b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    margin-bottom: 0.25rem;
+    font-size: var(--text-base);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  &[data-new] {
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    background: var(--c-fill);
+    box-shadow: none;
+    color: var(--c-ink-2);
+    text-align: center;
+
+    & svg {
+      width: 1.5rem;
+      height: 1.5rem;
+      color: var(--c-accent);
+    }
+    &:hover {
+      background: var(--c-fill-2);
+      color: var(--c-ink);
+    }
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .folder-front,
-  .folder .sheet-of-paper,
-  .shelf button.sheet-of-paper {
+  .folder-tilt {
+    transform: perspective(1400px) rotateX(calc(var(--at-y) * -3deg))
+      rotateY(calc(var(--at-x) * 4deg));
+    transition: transform var(--spring-soft);
+  }
+  .folder-back canvas {
+    transition:
+      transform var(--spring-soft),
+      opacity var(--spring-soft);
+  }
+  .folder-front {
+    transition:
+      transform var(--spring-soft),
+      translate var(--spring-soft),
+      opacity var(--spring-soft);
+  }
+  .folder-front[data-gave='a'] {
+    animation: folder-give var(--spring-soft) calc(8 * var(--stagger));
+  }
+  .folder-front[data-gave='b'] {
+    animation: folder-give-again var(--spring-soft) calc(8 * var(--stagger));
+  }
+  .folder-front small {
+    animation: folder-roll var(--spring-glide);
+  }
+  .folder-file {
+    transition:
+      transform var(--spring-soft) calc(var(--depth) * var(--stagger)),
+      translate var(--spring-soft)
+        calc((4 + var(--delay) * 3 + var(--depth) * 2) * var(--stagger)),
+      opacity var(--spring-soft)
+        calc((4 + var(--delay) * 3 + var(--depth) * 2) * var(--stagger));
+  }
+  .folder-file > * {
+    transition: filter var(--duration-panel) var(--ease-out-quiet);
+  }
+  .folder-file[data-new] {
+    animation: folder-drop var(--spring-soft) backwards;
+  }
+  .folder-key {
+    transition: scale var(--spring-snap);
+  }
+  .folder-key:active {
+    scale: 0.93;
+  }
+  .folder-key svg {
+    animation: folder-turn var(--spring-glide);
+  }
+  /* It puts itself together the first time it is seen. */
+  .folder-back,
+  .folder-shadow {
+    transition:
+      translate var(--spring-soft) calc(var(--delay) * 3 * var(--stagger)),
+      opacity var(--spring-soft) calc(var(--delay) * 3 * var(--stagger));
+  }
+  .folder:not([data-here]) {
+    & .folder-back,
+    & .folder-shadow {
+      opacity: 0;
+      translate: 0 22px;
+    }
+    & .folder-file {
+      opacity: 0;
+      translate: 0 -120px;
+    }
+    & .folder-front,
+    & .folder-key {
+      opacity: 0;
+      translate: 0 46px;
+    }
+  }
+  .shelf .sheet-of-paper {
     transition: transform var(--duration-panel) var(--ease-out-expo);
   }
-  .folder:hover .folder-front {
-    transform: rotateX(calc(-20deg - var(--lean-y) * 12deg)) rotateY(calc(var(--lean-x) * 9deg));
-  }
-  .folder:hover .sheet-of-paper {
-    transform: translate(calc(var(--x) + var(--lean-x) * 7%), calc(var(--y) - 9%))
-      rotate(calc(var(--turn) * 1.7));
-  }
-  .folder:active .folder-front {
-    transform: rotateX(-34deg);
-  }
-  .shelf button.sheet-of-paper:hover {
+  .shelf .sheet-of-paper:not([data-new]):hover {
     transform: translateY(-5px) rotate(-1deg);
   }
-  .shelf button[data-fanned] {
+  .shelf .sheet-of-paper {
     animation: shelf-fan var(--duration-panel) var(--ease-out-expo) both;
     animation-delay: calc(min(var(--i), 10) * var(--stagger));
   }
@@ -187,5 +445,33 @@
   from {
     opacity: 0;
     transform: translate(calc(-2.5rem - var(--i) * 0.6rem), 3rem) rotate(-14deg);
+  }
+}
+@keyframes folder-drop {
+  from {
+    opacity: 0;
+    translate: 0 -190px;
+    rotate: -9deg;
+  }
+}
+@keyframes folder-give {
+  35% {
+    scale: 1.018 0.975;
+  }
+}
+@keyframes folder-give-again {
+  35% {
+    scale: 1.018 0.975;
+  }
+}
+@keyframes folder-roll {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+}
+@keyframes folder-turn {
+  from {
+    rotate: -90deg;
   }
 }

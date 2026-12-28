@@ -10,6 +10,7 @@ function request(fetchImpl: typeof fetch, extra: Partial<StreamRequest> = {}): S
   return {
     apiKey: KEY,
     model: 'claude-sonnet-5-5',
+    low: true,
     system: 'sistema',
     messages: [{ role: 'user', content: '¿Qué hago hoy?' }],
     fetchImpl,
@@ -189,6 +190,6 @@ describe('checkApiKey', () => {
       }),
     )
     expect(error.kind).toBe('invalid_key')
-    expect(error.message).toMatch(/clave no es válida/)
+    expect(error.message).toMatch(/clave de Anthropic no es válida/)
   })
 })

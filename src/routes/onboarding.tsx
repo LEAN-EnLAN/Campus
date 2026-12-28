@@ -18,6 +18,7 @@ import {
 } from '@/features/academic/queries'
 import { onboardingExit, parseOnboardingSearch } from '@/features/academic/onboarding-exit'
 import { useDocumentTitle } from '@/lib/hooks/use-document-title'
+import { useDemo } from '@/lib/runtime/demo'
 import { useRequiresAccount } from '@/lib/runtime/identity'
 import { useWorkspace } from '@/lib/runtime/workspace'
 import { useAuth } from '@/features/auth/auth-context'
@@ -29,6 +30,12 @@ export const Route = createFileRoute('/onboarding')({
 })
 
 const STEPS = ['Universidad', 'Facultad', 'Carrera', 'Plan'] as const
+const QUESTIONS = [
+  '¿En qué universidad estudiás?',
+  '¿En qué facultad o regional?',
+  '¿Qué carrera?',
+  '¿Con qué plan?',
+] as const
 
 /**
  * CAP-ONBOARD-001 / CAP-ONBOARD-002 — 60–120 seconds, four choices, no avatar,
@@ -42,6 +49,7 @@ function OnboardingScreen() {
   const { session, loading } = useAuth()
   const requiresAccount = useRequiresAccount()
   const workspace = useWorkspace()
+  const demo = useDemo()
   useDocumentTitle('Tu carrera · Campus')
   const navigate = useNavigate()
   const { from } = Route.useSearch()
@@ -130,7 +138,9 @@ function OnboardingScreen() {
   const exit = onboardingExit({ from, hasContext: Boolean(existing.data) || confirmed })
   const workspacePlace = workspace.folder
     ? `Se guarda en esta computadora, en ${workspace.folder.name}.`
-    : 'Se guarda en tu cuenta de Campus Cloud.'
+    : demo.active
+      ? 'En la demo no se guarda nada.'
+      : 'Se guarda en tu cuenta de Campus Cloud.'
 
   async function confirm() {
     try {
@@ -156,7 +166,7 @@ function OnboardingScreen() {
       <Backdrop full />
       <div className="blue-onboarding-container">
         <header className="blue-onboarding-top">
-          <CampusLogo wordmark className="blue-onboarding-brand" />
+          <CampusLogo wordmark />
           {exit ? (
             exit.to === '/settings' ? (
               // Back to the section they left from, not to Ajustes' index.
@@ -179,7 +189,7 @@ function OnboardingScreen() {
           <section className="blue-onboarding-complete glass" role="status">
             <GlassFill />
             <Illustration name="onboarding-ready" decorative size="lg" />
-            <h1 ref={stepHeading} tabIndex={-1}>
+            <h1 ref={stepHeading} tabIndex={-1} className="page-title">
               Tu plan ya está en Campus.
             </h1>
             <Button
@@ -194,7 +204,7 @@ function OnboardingScreen() {
           <div className="blue-onboarding-layout">
             <section className="blue-onboarding-primary" aria-labelledby="onboarding-title">
               <header className="blue-onboarding-intro">
-                <h1 id="onboarding-title">
+                <h1 id="onboarding-title" className="page-title">
                   {manual ? 'Empezá con tu propia carrera.' : 'Organicemos tu recorrido.'}
                 </h1>
                 {!manual && coverage ? (
@@ -241,29 +251,9 @@ function OnboardingScreen() {
                 }}
               >
                 <GlassFill />
-                {!manual ? (
-                  <div className="blue-onboarding-section-heading">
-                    <h2 ref={stepHeading} tabIndex={-1}>
-                      {STEPS[activeStep]}
-                    </h2>
-                    <p>
-                      {
-                        [
-                          '¿En qué universidad estudiás?',
-                          'Seleccioná tu facultad o regional.',
-                          'Elegí la carrera que estás cursando.',
-                          'Seleccioná la versión de tu plan de estudios.',
-                        ][activeStep]
-                      }
-                    </p>
-                  </div>
-                ) : (
-                  <div className="blue-onboarding-section-heading">
-                    <h2 ref={stepHeading} tabIndex={-1}>
-                      Tu carrera
-                    </h2>
-                  </div>
-                )}
+                <h2 ref={stepHeading} tabIndex={-1}>
+                  {manual ? 'Tu carrera' : QUESTIONS[activeStep]}
+                </h2>
 
                 {!manual && activeStep === 0 && (
                   <>
@@ -283,14 +273,16 @@ function OnboardingScreen() {
                         loading={institutions.isLoading}
                         value={institutionId}
                         onChange={(id) => {
+                          // Chosen by hand: what was saved before no longer replaces it.
+                          seeded.current = true
                           if (id !== institutionId) {
                             setInstitutionId(id)
                             setUnitId(null)
                             setProgramId(null)
                             setCurriculumId(null)
                           }
-                          setActiveStep(1)
                         }}
+                        onPick={() => setActiveStep(1)}
                       />
                     )}
                   </>
@@ -315,8 +307,8 @@ function OnboardingScreen() {
                             setProgramId(null)
                             setCurriculumId(null)
                           }
-                          setActiveStep(2)
                         }}
+                        onPick={() => setActiveStep(2)}
                       />
                     )}
                   </>
@@ -343,8 +335,8 @@ function OnboardingScreen() {
                             setProgramId(id)
                             setCurriculumId(null)
                           }
-                          setActiveStep(3)
                         }}
+                        onPick={() => setActiveStep(3)}
                       />
                     )}
                   </>
@@ -432,7 +424,10 @@ function OnboardingScreen() {
                 <button
                   type="button"
                   className="quiet-link mt-3"
-                  onClick={() => setManual((previous) => !previous)}
+                  onClick={() => {
+                    seeded.current = true
+                    setManual((previous) => !previous)
+                  }}
                 >
                   {manual ? 'Volver a elegir del catálogo' : 'No encuentro mi carrera'}
                 </button>
@@ -484,16 +479,33 @@ function Choice({
   options,
   value,
   onChange,
+  onPick,
   loading,
 }: {
   legend: string
   options: Option[]
   value: string | null
   onChange: (id: string) => void
+  /** Chosen for good: a click, a tap, Enter or the space bar. The arrows only go through them. */
+  onPick?: () => void
   loading?: boolean
 }) {
+  const byArrow = useRef(false)
+
   return (
-    <fieldset aria-busy={loading} className="blue-onboarding-options">
+    <fieldset
+      aria-busy={loading}
+      className="blue-onboarding-options"
+      onKeyDown={(event) => {
+        byArrow.current = event.key.startsWith('Arrow')
+        // A browser says nothing when the one already chosen is pressed again.
+        if (!value || !onPick || !['Enter', ' '].includes(event.key)) return
+        event.preventDefault()
+        onPick()
+      }}
+      // Let go of the arrow and it is over: a screen reader presses with neither key nor pointer.
+      onKeyUp={() => (byArrow.current = false)}
+    >
       <legend className="sr-only">{legend}</legend>
 
       {loading ? (
@@ -513,12 +525,15 @@ function Choice({
                 name={legend}
                 value={option.id}
                 checked={value === option.id}
-                onChange={() => onChange(option.id)}
+                onChange={() => {
+                  onChange(option.id)
+                  if (!byArrow.current) onPick?.()
+                }}
                 // The sole faculty/plan is preselected by the catalog. Clicking
                 // that already-checked radio does not fire change, but should
                 // still advance the wizard to the next step.
                 onClick={() => {
-                  if (value === option.id) onChange(option.id)
+                  if (value === option.id && !byArrow.current) onPick?.()
                 }}
               />
               <span className="min-w-0 flex-1">

@@ -1,12 +1,10 @@
-import { createFileRoute, Link, useBlocker, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useBlocker, useNavigate } from '@tanstack/react-router'
 import { useCallback, useRef } from 'react'
 
-import { buttonVariants } from '@/components/ui/button'
-import { Illustration } from '@/components/ui/illustration'
 import { WorkspaceShell } from '@/components/workspace/workspace-shell'
-import { useFiles } from '@/lib/files/context'
-import { cn } from '@/lib/utils'
-import { useRuntimeVaultKey } from '@/lib/runtime/vault-key'
+import { lookWithin } from '@/features/learn/use-sources'
+import { useFiles, useFilesPlace } from '@/lib/files/context'
+import { useWorkspace } from '@/lib/runtime/workspace'
 
 export const Route = createFileRoute('/_app/vault')({
   // `?note=<path>` is how the rest of the app (global search) asks the
@@ -17,13 +15,14 @@ export const Route = createFileRoute('/_app/vault')({
 })
 
 /**
- * The workspace route. Everything interesting lives in WorkspaceShell; this
- * screen only answers the one question a route may ask: "is there a vault?" —
- * through the files CAPABILITY, never through the runtime mode.
+ * The workspace route. Everything interesting lives in WorkspaceShell, over the files
+ * CAPABILITY: whether they are in a folder or in an account is not asked here.
  */
 function VaultScreen() {
   const files = useFiles()
-  const vaultKey = useRuntimeVaultKey()
+  // Null in the demo: its notes are real ones, in memory, and nothing of them is kept.
+  const vaultKey = useFilesPlace()
+  const { vaultId } = useWorkspace()
   const { note } = Route.useSearch()
   const navigate = useNavigate()
 
@@ -47,33 +46,20 @@ function VaultScreen() {
     void navigate({ to: '/vault', search: {}, replace: true })
   }, [navigate])
 
-  if (!files || !vaultKey) {
-    return (
-      <div className="grid h-full place-items-center overflow-y-auto px-5 py-8">
-        <div className="blue-panel w-full max-w-xl p-6 text-center sm:p-9">
-          <Illustration name="vault-cloud-unavailable" decorative className="mx-auto mb-4" />
-          <h1 className="text-ink tracking-title text-2xl font-semibold">
-            Las notas viven en tu computadora
-          </h1>
-          <p className="text-ink-muted mt-2 text-sm">Abrí Campus ahí y elegí una carpeta.</p>
-          <Link
-            to="/settings"
-            search={{ seccion: 'cuenta' }}
-            className={cn(buttonVariants({ variant: 'primary' }), 'mt-5')}
-          >
-            Cambiar de espacio de trabajo
-          </Link>
-        </div>
-      </div>
-    )
-  }
+  // Nobody is signed in: the layout is already on its way to the door.
+  if (!files) return null
 
   return (
     <WorkspaceShell
       vaultKey={vaultKey}
+      vaultId={vaultId}
       openRequest={note ?? null}
       onOpenRequestHandled={clearRequest}
       onGuard={onGuard}
+      onStudy={(paths) => {
+        lookWithin(paths)
+        void navigate({ to: '/aprender' })
+      }}
     />
   )
 }

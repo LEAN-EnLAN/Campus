@@ -1,5 +1,5 @@
 import { Check, ChevronDown, LoaderCircle } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 import { StatusGlyph, statusLabel } from '@/components/academic-status'
@@ -30,13 +30,15 @@ export function StatusControl({
   subjectName: string
   status: SubjectStatus
   onChange: (value: StoredSubjectStatus | null) => Promise<unknown> | void
-  variant?: 'full' | 'compact'
+  /** `pill`: it stands alone beside a title, with its mark. */
+  variant?: 'full' | 'compact' | 'pill'
   /** What the live region says after a change. The simulator does not save. */
   savedLabel?: string
   className?: string
 }) {
   const current = entryValueOf(status)
-  const options = current === 'failed' ? [...ENTRY_OPTIONS, FAILED] : ENTRY_OPTIONS
+  const pill = variant === 'pill'
+  const options = pill || current === 'failed' ? [...ENTRY_OPTIONS, FAILED] : ENTRY_OPTIONS
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -45,7 +47,7 @@ export function StatusControl({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [position, setPosition] = useState({ top: 0, left: 0, width: 238 })
+  const [position, setPosition] = useState({ top: 0, left: 0 })
   const [host, setHost] = useState<Element | null>(null)
 
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -60,9 +62,13 @@ export function StatusControl({
       setOpen(false)
     }
     function onKey(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
+      if (event.key === 'Escape') {
+        // Only the menu closes: the card or the dialog it opened from stays.
+        event.preventDefault()
+        event.stopPropagation()
+      } else if (event.key !== 'Tab') return
       setOpen(false)
+      // Tab goes on from the button, not from the end of the page where the menu lives.
       triggerRef.current?.focus()
     }
     // Scrolling/re-sizing changes the anchor's geometry: close rather than
@@ -82,12 +88,12 @@ export function StatusControl({
     // A resize re-flows the page; the menu's place was computed for the old one.
     const dismissOnResize = () => setOpen(false)
     document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
     window.addEventListener('resize', dismissOnResize)
     window.addEventListener('scroll', dismissOnScroll, true)
     return () => {
       document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
       window.removeEventListener('resize', dismissOnResize)
       window.removeEventListener('scroll', dismissOnScroll, true)
     }
@@ -98,21 +104,27 @@ export function StatusControl({
       setOpen(false)
       return
     }
+    setHost(portalHost(triggerRef.current))
+    setOpen(true)
+  }
+
+  // Under the button, or over it when there is no room, by the height it really has.
+  useLayoutEffect(() => {
     const rect = triggerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    const width = Math.min(238, window.innerWidth - 16)
-    const height = Math.min(options.length * 49 + 16, 310)
+    if (!open || !rect || !menuRef.current) return
+    // Not the rect: the menu is still growing into its place.
+    const { offsetWidth: width, offsetHeight: height } = menuRef.current
     const above = window.innerHeight - rect.bottom < height + 12 && rect.top > height + 12
     setPosition({
       top: above
         ? Math.max(8, rect.top - height - 6)
         : Math.min(rect.bottom + 6, window.innerHeight - height - 8),
-      left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
-      width,
+      left: Math.max(
+        8,
+        Math.min(pill ? rect.left : rect.right - width, window.innerWidth - width - 8),
+      ),
     })
-    setHost(portalHost(triggerRef.current))
-    setOpen(true)
-  }
+  }, [open, pill])
 
   async function choose(value: StoredSubjectStatus | null) {
     setOpen(false)
@@ -166,12 +178,19 @@ export function StatusControl({
           aria-expanded={open}
           aria-controls={open ? menuId : undefined}
           aria-haspopup="true"
-          disabled={saving}
+          // Not `disabled`: that would take the focus from whoever just chose.
+          aria-disabled={saving || undefined}
+          aria-busy={saving || undefined}
           onClick={toggle}
-          className={cn('status-trigger', variant === 'compact' ? 'min-w-28' : 'min-w-32')}
+          className={cn(
+            'status-trigger',
+            pill ? 'is-pill btn-quiet' : variant === 'compact' ? 'min-w-28' : 'min-w-32',
+          )}
         >
           {saving ? (
             <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />
+          ) : pill ? (
+            <StatusGlyph status={displayStatus ?? 'pending'} />
           ) : null}
           <span className="flex-1 text-left">{displayLabel}</span>
           {saved ? (
@@ -198,7 +217,7 @@ export function StatusControl({
             role="group"
             aria-label={`Elegir estado de ${subjectName}`}
             className="campus-status-menu"
-            style={{ top: position.top, left: position.left, width: position.width }}
+            style={position}
           >
             {options.map((option, index) => (
               <button

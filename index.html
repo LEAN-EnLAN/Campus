@@ -13,7 +13,7 @@
       content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f5f5f3" />
+    <meta name="theme-color" content="#f4f5f7" />
 
     <!--
       Resolve the palette BEFORE the first paint.
@@ -48,6 +48,9 @@
         }
         root.setAttribute('data-theme', theme)
         root.setAttribute('data-accent', accent)
+        // The browser's own bar, in the colour of the page (--color-paper).
+        if (theme === 'dark')
+          document.querySelector('meta[name="theme-color"]').content = '#0b0b0d'
       })()
     </script>
     <meta
@@ -65,23 +68,23 @@
     <meta property="og:locale" content="es_AR" />
     <meta
       property="og:title"
-      content="Campus — tu plan de estudios, convertido en qué hacer hoy"
+      content="Campus — son cinco, laburan tres. ¿Cuánto te toca hoy?"
     />
     <meta
       property="og:description"
-      content="Gratis para estudiantes. Plan, correlativas, finales y fechas en un solo lugar, en la web, el celu y Windows."
+      content="Tu parte del proyecto final, repartida día por día, con los días libres que quieras. Gratis, de estudiantes para estudiantes."
     />
     <!-- Rendered from src/features/landing/og-card.html; see the note there. -->
-    <meta property="og:image" content="/landing/og.png" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image" content="/landing/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Campus: tu plan de estudios, convertido en qué hacer hoy. Aprobada, Cursando, Regularizada, Disponible para cursar."
+      content="Son cinco. Laburás vos. Una pila de hojas naranja, muy alta, y tres excusas."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="/landing/og.png" />
+    <meta name="twitter:image" content="/landing/og.jpg" />
     <title>Campus</title>
   </head>
   <body>

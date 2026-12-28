@@ -55,6 +55,7 @@ export function FolderPicker({
   const titleId = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const opener = useRef(document.activeElement)
   const request = useRef(0)
   const lastPath = useRef<string | undefined>(undefined)
 
@@ -103,6 +104,11 @@ export function FolderPicker({
     }
     inputRef.current?.focus()
     void go()
+    // Unmounted, not closed, so the browser does not give the focus back by itself.
+    const cameFrom = opener.current
+    return () => {
+      if (cameFrom instanceof HTMLElement) cameFrom.focus()
+    }
     // Opened once per mount: the parent mounts a fresh picker each time.
   }, [go])
 

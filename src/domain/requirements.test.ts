@@ -4,12 +4,10 @@ import { computeSubjectViews } from './availability'
 import {
   distinctMissing,
   finalBlockers,
-  finalBlockedSentence,
   isFinalBlocked,
   missingSummary,
   joinNames,
   requirementGroups,
-  takeBlockedSentence,
 } from './requirements'
 import { edge, state, subject } from './test-fixtures'
 
@@ -54,9 +52,6 @@ describe('cursar vs rendir el final', () => {
       'Análisis Matemático I',
       'Álgebra y Geometría Analítica',
     ])
-    expect(finalBlockedSentence(v)).toBe(
-      'Todavía no podés rendir el final: te falta aprobar Análisis Matemático I y Álgebra y Geometría Analítica.',
-    )
   })
 
   it('groups never repeat a subject and mark each item met or unmet', () => {
@@ -70,15 +65,11 @@ describe('cursar vs rendir el final', () => {
       ['am1', false],
       ['alg', true],
     ])
-    expect(finalBlockedSentence(v)).toBe(
-      'Todavía no podés rendir el final: te falta aprobar Análisis Matemático I.',
-    )
   })
 
-  it('has no second line when the final is open, or when nothing is known', () => {
+  it('is not blocked once the final is open', () => {
     const open = viewOf(['passed', 'equivalent'], ['am1', 'alg'])
     expect(isFinalBlocked(open)).toBe(false)
-    expect(finalBlockedSentence(open)).toBeNull()
   })
 
   it('does not call a blocked subject "final bloqueado": it cannot even be taken yet', () => {
@@ -118,21 +109,5 @@ describe('missingSummary — the plan-row phrase', () => {
 
   it('says nothing when nothing is missing', () => {
     expect(missingSummary(viewOf(['passed', 'passed'], ['am1', 'alg']))).toBeNull()
-  })
-})
-
-describe('takeBlockedSentence', () => {
-  it('names what is missing to take a blocked subject', () => {
-    const v = viewOf(['regularized'], ['am1'])
-    expect(v.status).toBe('blocked')
-    expect(takeBlockedSentence(v)).toBe(
-      'Para cursarla te falta cursar Álgebra y Geometría Analítica.',
-    )
-  })
-
-  it('says nothing once the subject can be taken', () => {
-    expect(
-      takeBlockedSentence(viewOf(['regularized', 'regularized'], ['am1', 'alg'])),
-    ).toBeNull()
   })
 })

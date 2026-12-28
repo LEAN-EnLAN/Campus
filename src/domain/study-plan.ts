@@ -124,6 +124,19 @@ export function amountOnDay(
   return upTo(index + 1) - upTo(index)
 }
 
+/**
+ * What a study day asks for with `done` things behind it. How many days in goes by what
+ * is done, so a skipped day repeats its amount.
+ */
+export function amountAfter(
+  goal: Pick<StudyGoal, 'total' | 'studyDays'>,
+  done: number,
+): number {
+  const quota = quotaOf(goal)
+  const index = Math.floor(done / quota + 1e-6)
+  return Math.min(Math.max(0, goal.total - done), amountOnDay(goal, index) || Math.ceil(quota))
+}
+
 export type GoalState =
   /** Not started yet. */
   | 'upcoming'
@@ -171,12 +184,7 @@ export function goalToday(
   const from = today < goal.startsOn ? goal.startsOn : today
   const daysLeft = studyDaysBetween(from, goal.dueOn, weekdays)
   const remainingAtDawn = Math.max(0, goal.total - doneBefore)
-  // How many days in: by what is done, so a skipped day repeats its amount.
-  const index = Math.floor(doneBefore / quota + 1e-6)
-  const target =
-    today < goal.startsOn
-      ? 0
-      : Math.min(remainingAtDawn, amountOnDay(goal, index) || Math.ceil(quota))
+  const target = today < goal.startsOn ? 0 : amountAfter(goal, doneBefore)
   // Tolerates the rounding of one unit spread over the days.
   const daysNeeded = Math.ceil(remainingAtDawn / quota - 0.05)
   const cushion = daysLeft - daysNeeded

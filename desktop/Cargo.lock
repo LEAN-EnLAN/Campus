@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "campus-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "dunce",
@@ -259,18 +259,23 @@ dependencies = [
 
 [[package]]
 name = "campus-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "campus-core",
  "campus-server",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "serde_json",
  "tauri",
  "tauri-build",
 ]
 
 [[package]]
 name = "campus-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
+ "base64 0.22.1",
  "campus-core",
  "junction",
  "libc",

@@ -23,6 +23,8 @@ export type PlanValues = Pick<
   'title' | 'unit' | 'subjectId' | 'total' | 'dueOn' | 'studyDays'
 >
 
+const MOST = 99_999
+
 /**
  * The number, before saying yes to it: what, how much, by when, and how many of
  * the days are for studying. Moving the slider trades nights for amount, so the
@@ -55,15 +57,17 @@ export function PlanCard({
   const [chosen, setChosen] = useState<number | null>(draft.studyDays ?? null)
 
   const available = dueOn > startsOn ? studyDaysBetween(startsOn, dueOn) : 0
+  // Not rounded: a plan that was raised keeps its exact number when only its name changes.
   const studyDays =
     available === 0
       ? 0
-      : Math.min(available, Math.max(1, Math.round(chosen ?? suggestStudyDays(available))))
-  const amount = Number(total)
+      : Math.min(available, Math.max(1, chosen ?? suggestStudyDays(available)))
+  const shownDays = Math.round(studyDays)
+  const amount = Number.isInteger(Number(total)) && Number(total) <= MOST ? Number(total) : 0
   const ready = title.trim() !== '' && amount > 0 && studyDays > 0
   const quota =
     ready || (amount > 0 && studyDays > 0) ? quotaOf({ total: amount, studyDays }) : null
-  const cushion = available - studyDays
+  const cushion = available - shownDays
   // Enter writes it, Enter again accepts it; if something is missing, start there.
   const [startAt] = useState(() =>
     ready ? 'submit' : !draft.title ? 'title' : !draft.total ? 'total' : 'due',
@@ -113,7 +117,7 @@ export function PlanCard({
             type="number"
             inputMode="numeric"
             min={1}
-            max={99999}
+            max={MOST}
             value={total}
             onChange={(e) => setTotal(e.target.value)}
             autoFocus={startAt === 'total'}
@@ -149,7 +153,7 @@ export function PlanCard({
         <div className="plan-slider">
           <label htmlFor={`${id}-days`}>
             <strong>
-              {studyDays} {plural(studyDays, one, many)}
+              {shownDays} {plural(shownDays, one, many)}
             </strong>{' '}
             {cushion > 0 ? `y ${cushion} de colchón` : 'sin colchón'}
           </label>
@@ -158,8 +162,8 @@ export function PlanCard({
             type="range"
             min={1}
             max={available}
-            value={studyDays}
-            style={{ '--fill': (studyDays - 1) / (available - 1) } as CSSProperties}
+            value={shownDays}
+            style={{ '--fill': (shownDays - 1) / (available - 1) } as CSSProperties}
             onChange={(e) => setChosen(Number(e.target.value))}
           />
         </div>

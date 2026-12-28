@@ -2,10 +2,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useAuth } from '@/features/auth/auth-context'
+import { useFiles } from '@/lib/files/context'
 import { mirrorFiles, readMirrorSnapshot, writeMirror } from '@/lib/runtime/cloud-mirror'
 import { useRuntime } from '@/lib/runtime/context'
 import { readDeviceConfig, setLocalCopy, writeDeviceConfig } from '@/lib/runtime/device-config'
 import { LocalCopyContext, type LocalCopyValue } from '@/lib/runtime/local-copy'
+import { mirrorNotes } from '@/lib/runtime/notes-mirror'
 import type { RuntimeCapabilities } from '@/lib/runtime/resolve'
 import { vaultErrorMessage } from '@/lib/vault/error-messages'
 import type { VaultAccess } from '@/lib/vault/vault-access'
@@ -31,8 +33,9 @@ export function LocalCopySync({
   children: ReactNode
 }) {
   const { state } = useRuntime()
-  const { session } = useAuth()
+  const { session, userId } = useAuth()
   const queryClient = useQueryClient()
+  const files = useFiles()
 
   const cloud =
     state.status === 'ready' && state.runtime.mode === 'cloud' ? state.runtime : null
@@ -41,26 +44,28 @@ export function LocalCopySync({
   const signedIn = session !== null
   const email = session?.user.email ?? null
 
-  const [choice, setChoice] = useState(
+  const [answered, setAnswered] = useState(
     () => readDeviceConfig(capabilities.store).localCopy ?? null,
   )
+  const choice = answered && (answered.account ?? userId) === userId ? answered : null
   const [status, setStatus] = useState<LocalCopyValue['status']>('idle')
   const [lastCopiedAt, setLastCopiedAt] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
   const folderAccess = useRef<{ path: string; access: VaultAccess } | null>(null)
 
   const remember = useCallback(
-    (next: { enabled: boolean; path: string | null }) => {
+    (answer: { enabled: boolean; path: string | null }) => {
+      const next = { ...answer, ...(userId ? { account: userId } : {}) }
       writeDeviceConfig(
         capabilities.store,
         setLocalCopy(readDeviceConfig(capabilities.store), next),
       )
-      setChoice(next)
+      setAnswered(next)
     },
-    [capabilities.store],
+    [capabilities.store, userId],
   )
 
-  const copyTo = useCallback(
+  const copyOnce = useCallback(
     async (path: string) => {
       if (!cloud || !openCopyFolder) return
       setStatus('copying')
@@ -72,6 +77,7 @@ export function LocalCopySync({
         const now = new Date()
         const snapshot = await readMirrorSnapshot(cloud.backend, email, now)
         await writeMirror(folderAccess.current.access, mirrorFiles(snapshot))
+        if (files) await mirrorNotes(files, folderAccess.current.access)
         setLastCopiedAt(now)
         setStatus('copied')
       } catch (cause) {
@@ -80,7 +86,23 @@ export function LocalCopySync({
         setStatus('error')
       }
     },
-    [cloud, openCopyFolder, email],
+    [cloud, openCopyFolder, email, files],
+  )
+
+  // One copy at a time: a change that arrives during one is taken by the next.
+  const last = useRef<Promise<void>>(Promise.resolve())
+  const waiting = useRef<typeof copyOnce | null>(null)
+  const copyTo = useCallback(
+    (path: string) => {
+      if (waiting.current === copyOnce) return last.current
+      waiting.current = copyOnce
+      last.current = last.current.then(() => {
+        if (waiting.current === copyOnce) waiting.current = null
+        return copyOnce(path)
+      })
+      return last.current
+    },
+    [copyOnce],
   )
 
   const active = available && signedIn && choice?.enabled === true && choice.path !== null
@@ -95,16 +117,20 @@ export function LocalCopySync({
   useEffect(() => {
     if (!activePath) return
     let timer: ReturnType<typeof setTimeout> | null = null
-    const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
-      if (event.type !== 'updated' || event.action.type !== 'success') return
+    const soon = () => {
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => void copyTo(activePath), DEBOUNCE_MS)
+    }
+    const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'success') soon()
     })
+    const unfollow = files?.onChange?.(soon)
     return () => {
       unsubscribe()
+      unfollow?.()
       if (timer) clearTimeout(timer)
     }
-  }, [activePath, queryClient, copyTo])
+  }, [activePath, queryClient, copyTo, files])
 
   const enable = useCallback(
     async (folder?: string) => {
@@ -113,6 +139,8 @@ export function LocalCopySync({
       if (!path && capabilities.listFolders) {
         try {
           path = suggestCopyFolder(await capabilities.listFolders()).path
+          // Never into the folder that holds somebody else's.
+          if (answered?.path === path) path += ' 2'
         } catch (cause) {
           setError(vaultErrorMessage(cause))
           setStatus('error')
@@ -122,7 +150,7 @@ export function LocalCopySync({
       if (!path) return
       remember({ enabled: true, path })
     },
-    [openCopyFolder, choice, capabilities, remember],
+    [openCopyFolder, choice, answered, capabilities, remember],
   )
 
   const disable = useCallback(() => {

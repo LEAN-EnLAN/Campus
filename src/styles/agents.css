@@ -1,0 +1,246 @@
+/* Ajustes → Agentes: who answers, as discs, and the one that is open below. */
+.providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 0;
+
+  & > ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+    gap: 0.75rem 0.25rem;
+    flex: 1 1 100%;
+  }
+}
+.provider {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.625rem 0 0.5rem;
+  border-radius: var(--radius-xl);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-label);
+  transition:
+    background-color var(--duration-quick) var(--ease-out-quiet),
+    color var(--duration-quick) var(--ease-out-quiet);
+
+  &:hover {
+    color: var(--color-ink);
+  }
+  &[aria-pressed='true'] {
+    background: var(--c-glass);
+    box-shadow: var(--glass-edge);
+    color: var(--color-ink);
+  }
+}
+.provider-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--c-fill);
+  transition: scale var(--spring-snap);
+
+  .provider:hover & {
+    scale: 1.05;
+  }
+  .provider:active & {
+    scale: 0.96;
+  }
+  .provider[data-state] & {
+    background: var(--color-paper-elevated);
+    box-shadow: var(--thumb-shadow);
+    color: var(--color-ink);
+  }
+  .provider[data-state='answers'] & {
+    background: var(--color-accent);
+    color: var(--color-on-tint);
+  }
+}
+.provider-mark {
+  width: 1.75rem;
+  height: 1.75rem;
+  background: currentColor;
+  mask: var(--mark-image) center / contain no-repeat;
+}
+.provider-badge {
+  position: absolute;
+  right: -0.125rem;
+  bottom: -0.125rem;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-paper);
+
+  & svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    stroke-width: 3;
+  }
+}
+/* As tall for one as for another: looking around moves nothing below. */
+.provider-pane {
+  min-height: 13.5rem;
+  outline: none;
+
+  & .settings-row {
+    min-height: 3.75rem;
+  }
+  & > .settings-error {
+    min-height: 1.5rem;
+    padding: 0.5rem 1.25rem 0;
+
+    &:empty {
+      display: block;
+    }
+  }
+}
+@media (max-width: 639px) {
+  /* The key goes under its name there, and an error takes two lines. */
+  .provider-pane {
+    min-height: 20rem;
+
+    & > .settings-error {
+      min-height: 2.75rem;
+    }
+  }
+}
+.provider-answers {
+  color: var(--color-accent-ink);
+  font-weight: var(--font-weight-label);
+}
+
+/* The model in use: a quiet pill that opens the list. */
+.model-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control);
+  padding: 0 0.75rem 0 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--button-quiet);
+  box-shadow: var(--button-quiet-shadow);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-label);
+
+  &:hover {
+    background: var(--button-quiet-hover);
+  }
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-ink-muted);
+  }
+}
+.models {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.5rem;
+
+  & ul {
+    height: 20rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  & :is(ul button, .models-head) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3rem;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0 0.75rem;
+  }
+  & :is(ul[data-priced] button, .models-head:has(> :nth-child(3))) {
+    grid-template-columns: minmax(0, 1fr) 3rem 3rem 3rem;
+  }
+  & ul button {
+    min-height: 2.5rem;
+    border-radius: var(--radius-md);
+    text-align: left;
+    /* The row cuts what goes past it, so the ring goes inside. */
+    outline-offset: -2px;
+
+    &:is(:hover, :focus-visible) {
+      background: var(--c-fill);
+    }
+    & > span + span {
+      color: var(--color-ink-muted);
+      font-size: var(--text-sm);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+  }
+  & li {
+    content-visibility: auto;
+    contain-intrinsic-height: 2.5rem;
+  }
+}
+.models-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+
+  & svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--color-ink-muted);
+  }
+  & input {
+    flex: 1;
+    min-width: 0;
+    background: none;
+    outline: none;
+  }
+}
+.models-head {
+  height: 2rem;
+  border-top: var(--hairline) solid var(--color-rule);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+
+  & > span + span {
+    text-align: right;
+  }
+}
+.models-name {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  overflow: hidden;
+  font-size: var(--text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  [aria-current] > & {
+    color: var(--color-accent-ink);
+    font-weight: var(--font-weight-label);
+  }
+  & svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+}
+.models-none {
+  position: absolute;
+  inset: 9rem 0 auto;
+  color: var(--color-ink-muted);
+  text-align: center;
+}

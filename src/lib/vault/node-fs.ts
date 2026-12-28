@@ -51,9 +51,9 @@ export const nodeFileSystem: FileSystemPort = {
   },
 
   readlink: (absolute) => readlink(absolute),
-  readFile: (absolute) => readFile(absolute, 'utf8'),
+  readFile: (absolute) => readFile(absolute),
 
-  async writeFileAtomic(absolute, contents): Promise<void> {
+  async writeFileAtomic(absolute, contents): Promise<number> {
     const dir = dirname(absolute)
     // Same directory, so the rename below is a true rename and not a
     // cross-filesystem copy. The pid/time suffix only avoids collisions between
@@ -64,12 +64,18 @@ export const nodeFileSystem: FileSystemPort = {
     )
 
     const handle = await open(tmp, 'wx')
+    let mtimeMs: number
     try {
       await handle.writeFile(contents, 'utf8')
       // fsync BEFORE the rename. Without it the rename can land while the data
       // is still in the page cache, and a crash leaves a correctly-named file
       // with no contents — exactly the truncation VAULT-002 forbids.
       await handle.sync()
+      mtimeMs = (await handle.stat()).mtimeMs
+    } catch (error) {
+      // A full disk: the note is untouched, and so is the folder it is in.
+      await rm(tmp, { force: true })
+      throw error
     } finally {
       await handle.close()
     }
@@ -80,6 +86,7 @@ export const nodeFileSystem: FileSystemPort = {
       await rm(tmp, { force: true })
       throw error
     }
+    return mtimeMs
   },
 
   async mkdirp(absolute): Promise<void> {

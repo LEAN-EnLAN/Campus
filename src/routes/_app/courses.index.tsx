@@ -1,10 +1,11 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Columns3, Layers, List, type LucideIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { StatusGlyph } from '@/components/academic-status'
 import { GROUP_STATUS } from '@/components/academic-status-vocabulary'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
+import { Button, buttonVariants } from '@/components/ui/button'
 import type { IllustrationName } from '@/components/ui/illustrations'
 import { SearchField } from '@/components/ui/field'
 import { PageHeader, SectionHeading } from '@/components/page-header'
@@ -23,6 +24,7 @@ import {
 } from '@/domain/status-groups'
 import type { SubjectView } from '@/domain/types'
 import { useAcademicPlan } from '@/features/academic/queries'
+import { CursadaReview } from '@/features/courses/cursada-review'
 import { SubjectBoardView } from '@/features/courses/subject-board-view'
 
 function searchKey(text: string): string {
@@ -32,11 +34,30 @@ function searchKey(text: string): string {
     .toLocaleLowerCase('es-AR')
 }
 
+type Filter = StatusGroupId | 'todas'
+
+/** What the student chose, in the address: Back from a materia finds the same list. */
+interface CoursesSearch {
+  estado?: Filter
+  buscar?: string
+  vista?: 'tablero'
+}
+
 export const Route = createFileRoute('/_app/courses/')({
+  validateSearch: (search: Record<string, unknown>): CoursesSearch => {
+    const estado = FILTERS.find((filter) => filter.value === search.estado)?.value
+    // A search for "2" comes back from the address as a number.
+    const buscar = ['string', 'number'].includes(typeof search.buscar)
+      ? String(search.buscar)
+      : ''
+    return {
+      ...(estado ? { estado } : {}),
+      ...(buscar ? { buscar } : {}),
+      ...(search.vista === 'tablero' ? { vista: 'tablero' as const } : {}),
+    }
+  },
   component: CoursesScreen,
 })
-
-type Filter = StatusGroupId | 'todas'
 
 type View = 'list' | 'board'
 
@@ -71,9 +92,32 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 function CoursesScreen() {
   const plan = useAcademicPlan()
-  const [chosen, setChosen] = useState<Filter | null>(null)
-  const [view, setView] = useState<View>('list')
-  const [query, setQuery] = useState('')
+  const search = Route.useSearch()
+  const navigate = useNavigate()
+  const [chosen, setChosen] = useState<Filter | null>(search.estado ?? null)
+  const [view, setView] = useState<View>(search.vista ? 'board' : 'list')
+  const [query, setQuery] = useState(search.buscar ?? '')
+  const words = query.trim()
+  // The address follows the screen, never the other way round: typing waits for nobody.
+  useEffect(() => {
+    if (
+      search.estado === (chosen ?? undefined) &&
+      (search.buscar ?? '') === words &&
+      (search.vista === 'tablero') === (view === 'board')
+    )
+      return
+    void navigate({
+      to: '/courses',
+      search: {
+        ...(chosen ? { estado: chosen } : {}),
+        ...(words ? { buscar: words } : {}),
+        ...(view === 'board' ? { vista: 'tablero' as const } : {}),
+      },
+      replace: true,
+      resetScroll: false,
+      viewTransition: false,
+    })
+  }, [chosen, words, view, search.estado, search.buscar, search.vista, navigate])
   // Subjects whose status the student changed while on this filter. They stay in
   // place until the filter changes: a row that vanishes the moment it is marked
   // takes its "Guardado" with it, and looks like the tap did nothing.
@@ -108,6 +152,7 @@ function CoursesScreen() {
 
   const spec = filters.find((f) => f.value === filter) ?? FILTERS[FILTERS.length - 1]!
   const showBoard = view === 'board'
+  const searching = query.trim() !== ''
 
   const visible = useMemo(
     () =>
@@ -148,7 +193,7 @@ function CoursesScreen() {
     return (
       <div className="flex flex-col gap-8">
         <PageHeader title="Materias" />
-        <ErrorState error={plan.error} illustration="gentle-error" />
+        <ErrorState error={plan.error} onRetry={plan.refetch} illustration="gentle-error" />
       </div>
     )
   }
@@ -161,10 +206,7 @@ function CoursesScreen() {
           illustration="plan-unselected"
           title="Todavía no elegiste tu carrera"
           action={
-            <Link
-              to="/onboarding"
-              className="text-accent-ink text-sm font-medium underline-offset-4 hover:underline"
-            >
+            <Link to="/onboarding" className={buttonVariants({ variant: 'primary' })}>
               Elegir mi carrera
             </Link>
           }
@@ -176,6 +218,7 @@ function CoursesScreen() {
   return (
     <div className="blue-screen">
       <PageHeader title="Materias" />
+      <CursadaReview subjects={plan.views} />
       <div className="grid grid-cols-1 gap-6">
         <div className="grid grid-cols-1 gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -238,32 +281,41 @@ function CoursesScreen() {
             </h2>
             {showBoard ? (
               <div className="mt-2 min-w-0 overflow-x-auto">
-                <SubjectBoardView subjects={boardSubjects} />
+                <SubjectBoardView subjects={boardSubjects} searching={searching} />
               </div>
             ) : visible.length === 0 ? (
               <EmptyState
                 className="mt-2"
                 illustration={emptyArt(
                   plan.isUnmapped && plan.views.length === 0,
-                  query.trim() !== '',
+                  searching,
                   filter,
                 )}
                 title={
                   plan.isUnmapped && plan.views.length === 0
                     ? 'Todavía no cargaste materias'
-                    : filter === 'cursando'
-                      ? 'No estás cursando nada todavía'
-                      : filter === 'final_pendiente'
-                        ? 'No tenés finales pendientes'
-                        : filter === 'aprobadas'
-                          ? 'Todavía no tenés materias aprobadas'
-                          : 'No hay materias acá'
+                    : searching
+                      ? 'Ninguna se llama así'
+                      : filter === 'cursando'
+                        ? 'No estás cursando nada todavía'
+                        : filter === 'final_pendiente'
+                          ? 'No tenés finales pendientes'
+                          : filter === 'aprobadas'
+                            ? 'Todavía no tenés materias aprobadas'
+                            : 'No hay materias acá'
                 }
                 action={
-                  filter === 'cursando' && plan.views.length > 0 ? (
+                  searching ? (
+                    // It exists, only not under the pressed filter.
+                    filter !== 'todas' && boardSubjects.length > 0 ? (
+                      <Button variant="primary" onClick={() => chooseFilter('todas')}>
+                        Buscar en todas
+                      </Button>
+                    ) : undefined
+                  ) : filter === 'cursando' && plan.views.length > 0 ? (
                     <Link
                       to="/plan/progress"
-                      className="text-accent-ink text-sm font-medium underline-offset-4 hover:underline"
+                      className={buttonVariants({ variant: 'primary' })}
                     >
                       Cargar mi avance
                     </Link>

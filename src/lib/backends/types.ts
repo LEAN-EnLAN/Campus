@@ -95,10 +95,10 @@ export interface CampusBackend {
 
   /**
    * The study plan: goals, sittings and how the student studies. One document,
-   * replaced whole by a pure function of the previous one. Local only for now:
-   * Cloud has no table for it, so it leaves this out and the screens say so.
+   * replaced whole by a pure function of the previous one. That function may run more
+   * than once: when another device wrote in between, it is repeated over what it left.
    */
-  study?: {
+  study: {
     get(): Promise<StudyData>
     update(change: (current: StudyData) => StudyData): Promise<StudyData>
   }

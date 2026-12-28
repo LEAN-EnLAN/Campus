@@ -240,7 +240,7 @@ export function matchSubject<T extends { id: string; name: string }>(
   return first.subject
 }
 
-const ROMAN: Record<string, string> = { i: '1', ii: '2', iii: '3', iv: '4' }
+const ROMAN: Record<string, string> = { i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6' }
 const FILLER = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'a', 'en'])
 
 export function tokens(text: string): string[] {
@@ -248,6 +248,11 @@ export function tokens(text: string): string[] {
     .split(/[^a-z0-9]+/)
     .filter((w) => w && !FILLER.has(w))
     .map((w) => ROMAN[w] ?? w)
+}
+
+/** What people call it: "am2" for Análisis Matemático II, "so" for Sistemas Operativos. */
+export function acronym(name: readonly string[]): string {
+  return name.map((word) => (/^\d+$/.test(word) ? word : word[0])).join('')
 }
 
 /** The date in the examples: always ahead, never a day that already went by. */

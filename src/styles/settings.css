@@ -7,6 +7,7 @@
  *   ◻ Cuenta       ╰──────────────────────────────╯
  *
  * The list lies straight on the background, like the rail; the rows share a pane.
+ * In a narrow window the list lies across the top, so the rows keep their width.
  * On a phone the list IS the page until a section is picked (`data-view`). */
 .settings-layout {
   display: grid;
@@ -60,23 +61,25 @@
   min-width: 0;
   max-width: 44rem;
 }
+/* The list beside it already says which one this is. */
+.settings-title {
+  margin-bottom: 1.25rem;
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-title);
+  letter-spacing: var(--tracking-large);
+}
 .settings-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   overflow-wrap: anywhere;
 
-  /* The list beside it already says which one this is. */
-  & > h2 {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-title);
-    letter-spacing: var(--tracking-large);
-  }
   & > form {
     display: contents;
   }
 }
 @media (min-width: 768px) {
-  .settings-panel > h2 {
+  .settings-title {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -84,17 +87,8 @@
     clip-path: inset(50%);
   }
 }
-.settings-group {
-  min-width: 0;
-
-  & > h3 {
-    padding: 0 1.25rem 0.5rem;
-    color: var(--color-ink-muted);
-    font-size: var(--text-sm);
-    font-weight: var(--font-weight-label);
-  }
-}
 .settings-pane {
+  min-width: 0;
   padding: 0 1.25rem;
   border-radius: var(--radius-2xl);
   background: var(--c-glass);
@@ -131,24 +125,32 @@
   & > :is(input, select) {
     width: min(100%, 18rem);
   }
-}
-.settings-row-wide {
-  padding: 1.25rem 0;
-
-  & .settings-row-control {
-    display: block;
-    flex-basis: 100%;
+  /* A long name takes a second line before leaving the page. */
+  & > button {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--control-lg);
+    white-space: normal;
+  }
+  /* Beside its name while there is room for the key itself to shrink. */
+  &:has(> .settings-key) {
+    flex-basis: 21.5rem;
   }
 }
 .settings-key {
   display: flex;
+  flex: 1 1 15rem;
   gap: 0.5rem;
-  width: min(100%, 22rem);
+  max-width: 22rem;
 
   & input {
     flex: 1;
     min-width: 0;
   }
+}
+/* Its words change while it works ("Buscar", "Buscando…"); its size does not. */
+.settings-steady {
+  min-width: 7.25rem;
 }
 .settings-value {
   color: var(--color-ink-muted);
@@ -176,6 +178,8 @@
 /* The accents, as they look in this theme. */
 .swatches {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.25rem;
   margin-right: -0.375rem;
 
@@ -283,6 +287,43 @@
   }
 }
 
+/* A narrow window: the sections across the top, icon over name. */
+@media (min-width: 768px) {
+  .settings {
+    container: settings / inline-size;
+  }
+  @container settings (width < 48rem) {
+    .settings-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+    }
+    .settings-nav {
+      position: static;
+      margin: 0;
+    }
+    .settings-nav ul {
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+    }
+    .settings-nav-item {
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.25rem;
+      min-height: 3.5rem;
+      padding: 0.375rem 0.25rem;
+      font-size: var(--text-sm);
+      text-align: center;
+
+      & > span {
+        flex: none;
+      }
+    }
+    .settings-main {
+      max-width: none;
+    }
+  }
+}
+
 /* Phones: the list is the page until a section is picked. */
 @media (max-width: 767px) {
   .settings-layout {
@@ -329,281 +370,25 @@
     align-items: center;
     gap: 0.25rem;
     min-height: 2.75rem;
-    margin: -0.75rem 0 0 -0.25rem;
-    color: var(--color-accent-ink);
-    font-size: var(--text-base);
+    margin: -0.75rem 0 0 -0.3rem;
+    color: var(--color-ink-muted);
+    font-size: var(--text-sm);
     font-weight: var(--font-weight-label);
 
+    &:hover {
+      color: var(--color-ink);
+    }
     & svg {
-      width: 1.125rem;
-      height: 1.125rem;
+      width: 1rem;
+      height: 1rem;
     }
   }
-}
-
-/* A section arrives one pane after the other. */
-@media (prefers-reduced-motion: no-preference) {
-  .settings-panel > :not(h2) {
-    animation: rise var(--spring-glide) backwards;
-
-    &:nth-child(3) {
-      animation-delay: calc(2 * var(--stagger));
-    }
-    &:nth-child(n + 4) {
-      animation-delay: calc(4 * var(--stagger));
-    }
+  /* Its name and where to get one share a line; the key has the next to itself. */
+  .settings-row-control:has(> .settings-key) {
+    display: contents;
   }
-}
-
-/* Tu semana (features/settings/week-board): say it, paint it, or type it. */
-.week-board {
-  --plot-left: 2.5rem;
-  display: grid;
-  gap: 1rem;
-  container-type: inline-size;
-}
-.week-say {
-  display: flex;
-  align-items: center;
-  height: var(--control-lg);
-  padding: 0 0.1875rem 0 0.875rem;
-  border-radius: var(--radius-md);
-  background: var(--control-bg);
-  box-shadow: var(--control-ring);
-  transition: box-shadow var(--duration-quick) var(--ease-out-quiet);
-}
-.week-say:focus-within {
-  background: var(--color-paper-elevated);
-  box-shadow: var(--focus-ring);
-}
-.week-say input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  background: none;
-  font-size: var(--text-base);
-  outline: none;
-}
-.week-say input::placeholder {
-  color: var(--c-ink-2);
-}
-.week-say button {
-  display: grid;
-  place-items: center;
-  width: calc(var(--control-lg) - 0.375rem);
-  height: calc(var(--control-lg) - 0.375rem);
-  border-radius: calc(var(--radius-md) - 0.1875rem);
-  color: var(--c-ink-2);
-}
-.week-say button:hover {
-  background: var(--color-fill-strong);
-  color: var(--c-ink);
-}
-.week-note {
-  flex: none;
-  max-width: 55%;
-  overflow: hidden;
-  padding-inline: 0.75rem;
-  color: var(--c-ink-2);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.week-grid {
-  display: grid;
-  grid-template-columns: var(--plot-left) minmax(0, 1fr);
-  user-select: none;
-  -webkit-user-select: none;
-}
-.week-hours {
-  position: relative;
-  grid-column: 2;
-  height: 1.4rem;
-  color: var(--c-ink-2);
-  font-size: var(--text-2xs);
-  font-variant-numeric: tabular-nums;
-}
-.week-hours span {
-  position: absolute;
-  left: var(--at);
-  transform: translateX(-50%);
-}
-.week-names,
-.week-plot {
-  display: grid;
-  grid-template-rows: repeat(var(--days, 5), 2.5rem);
-}
-.week-names span {
-  align-self: center;
-  color: var(--c-ink-2);
-  font-size: var(--text-sm);
-}
-.week-plot {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--color-fill);
-  cursor: crosshair;
-  touch-action: pan-y;
-}
-.week-plot em {
-  position: absolute;
-  inset: 0 auto 0 var(--at);
-  width: 1px;
-  background: var(--color-rule-soft);
-}
-.week-day {
-  position: relative;
-}
-.week-bar {
-  position: absolute;
-  top: 0.19rem;
-  bottom: 0.19rem;
-  left: var(--at);
-  display: flex;
-  align-items: center;
-  width: var(--long);
-  border-radius: calc(var(--radius-lg) - 0.19rem);
-  background: color-mix(in srgb, var(--c-ink) 15%, var(--color-paper-elevated));
-  color: var(--c-ink);
-  cursor: grab;
-  /* The two ends stretch it. */
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 10px;
-    cursor: ew-resize;
-  }
-  &::after {
-    inset: 0 0 0 auto;
-  }
-}
-.week-bar[data-kind='class'] {
-  background: var(--c-accent);
-  color: var(--color-on-tint);
-}
-.week-bar b {
-  overflow: hidden;
-  padding: 0 0.7rem;
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-title);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-/* The way there. */
-.week-bar i {
-  position: absolute;
-  top: 50%;
-  right: calc(100% + 3px);
-  width: var(--way);
-  height: 0;
-  border-top: 2px dotted color-mix(in srgb, var(--c-ink) 35%, transparent);
-}
-.week-bar[data-ghost] {
-  opacity: 0.55;
-  pointer-events: none;
-}
-.week-bar[data-picked] {
-  box-shadow:
-    0 0 0 1.5px var(--color-paper),
-    0 0 0 3px var(--c-ink);
-}
-.week-grid[data-dragging] :is(.week-plot, .week-bar) {
-  cursor: grabbing;
-}
-
-.week-list li {
-  display: grid;
-  grid-template-columns: 5.75rem auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-  padding: 0.3rem 0 0.3rem 0.15rem;
-}
-.week-list li + li {
-  border-top: var(--hairline) solid var(--color-rule-soft);
-}
-.week-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  color: var(--c-ink);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-label);
-}
-.week-kind::before {
-  content: '';
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--c-ink) 32%, var(--color-paper));
-}
-.week-kind[data-kind='class']::before {
-  background: var(--c-accent);
-}
-.week-days {
-  display: flex;
-}
-.week-days button {
-  position: relative;
-  z-index: 0;
-  width: 2.1rem;
-  height: 2.75rem;
-  color: var(--c-ink-2);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-title);
-}
-.week-days button::before {
-  content: '';
-  position: absolute;
-  inset: 50% auto auto 50%;
-  z-index: -1;
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-}
-.week-days button:hover::before {
-  background: var(--color-fill);
-}
-.week-days button[aria-pressed='true'] {
-  color: var(--c-ink);
-}
-.week-days button[aria-pressed='true']::before {
-  background: var(--color-fill-strong);
-}
-.week-times {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-  color: var(--c-ink-2);
-  font-size: var(--text-sm);
-}
-.week-times input {
-  width: 3.75rem;
-  min-height: var(--control-sm);
-  padding: 0;
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-@container (max-width: 33rem) {
-  .week-list li {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-  .week-days {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
-}
-@container (max-width: 25rem) {
-  .week-bar b {
-    padding: 0 0.25rem;
-    font-size: var(--text-2xs);
-    letter-spacing: -0.02em;
+  .settings-key {
+    flex-basis: 100%;
+    max-width: none;
   }
 }

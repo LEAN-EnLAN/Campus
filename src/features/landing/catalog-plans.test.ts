@@ -11,6 +11,7 @@ function curriculum(file: string) {
     id: string
     version: string
     prerequisitesKnown: boolean
+    sourceUrl: string | null
     subjects: unknown[]
   }
 }
@@ -29,6 +30,7 @@ describe('the plans the landing shows', () => {
       expect(shown?.subjectCount).toBe(plan.subjects.length)
       expect(shown?.version).toBe(plan.version)
       expect(shown?.prerequisitesKnown).toBe(plan.prerequisitesKnown)
+      expect(shown?.sourceUrl).toBe(plan.sourceUrl)
     }
   })
 

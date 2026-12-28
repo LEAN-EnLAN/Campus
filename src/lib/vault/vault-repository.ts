@@ -1,12 +1,14 @@
 import { VaultConflictError, VaultError, type VaultErrorCode } from './errors'
 import type { FileSystemPort } from './fs-port'
 import { validateVaultPath } from './path-resolver'
+import { decodeText, isTextName } from './text-file'
 import type {
   LoadedNote,
   TrashedEntry,
   VaultAccess,
   VaultEntry,
   VaultStat,
+  WrittenNote,
 } from './vault-access'
 
 /**
@@ -32,7 +34,7 @@ function writeKey(absolute: string): string {
     : absolute
 }
 
-async function withWriteLock(absolute: string, write: () => Promise<void>): Promise<void> {
+async function withWriteLock<T>(absolute: string, write: () => Promise<T>): Promise<T> {
   const key = writeKey(absolute)
   const previous = pendingWrites.get(key)
   let release!: () => void
@@ -42,7 +44,7 @@ async function withWriteLock(absolute: string, write: () => Promise<void>): Prom
   pendingWrites.set(key, finished)
   try {
     await previous
-    await write()
+    return await write()
   } finally {
     // The queue never rejects, even when a write does. Drop idle keys, but do
     // not remove a successor's entry and let a third caller bypass that waiter.
@@ -217,8 +219,14 @@ export class VaultRepository implements VaultAccess {
     const absolute = await this.require(relative)
     const stat = await this.fs.lstat(absolute)
     if (stat === null) throw new VaultError('not_found', 'not found')
-    const contents = await this.fs.readFile(absolute)
-    return { contents, mtimeMs: stat.mtimeMs }
+    return { contents: await this.readText(absolute), mtimeMs: stat.mtimeMs }
+  }
+
+  /** The file's exact text. Never a guess: what is read here can be written back. */
+  private async readText(absolute: string): Promise<string> {
+    const contents = decodeText(await this.fs.readFile(absolute))
+    if (contents === null) throw new VaultError('not_text', 'not a text file')
+    return contents
   }
 
   /**
@@ -234,9 +242,14 @@ export class VaultRepository implements VaultAccess {
     relative: string,
     contents: string,
     expectedMtimeMs: number | null,
-  ): Promise<void> {
+  ): Promise<WrittenNote> {
     const absolute = await this.require(relative)
-    await withWriteLock(absolute, async () => {
+    // By the name asked for and by the file it really is: `nota.md` may be a link.
+    // And never a note that could not be read back.
+    if (!isTextName(relative) || !isTextName(absolute) || contents.includes('\0')) {
+      throw new VaultError('not_text', 'not a text file')
+    }
+    return withWriteLock(absolute, async () => {
       // Waiting can outlive a root/link retarget. Revalidate containment and
       // identity before checking mtime; never write a newly resolved target
       // while holding the old target's lock.
@@ -273,23 +286,55 @@ export class VaultRepository implements VaultAccess {
             'conflict_changed',
           )
         }
+        // The belief was right, but about what? A document read as text and saved
+        // back is a document lost, so what is there has to be text too.
+        await this.readText(checked)
       }
 
-      const parent = this.fs.dirname(checked)
-      try {
-        await this.fs.mkdirp(parent)
-      } catch (error) {
-        // Node's recursive mkdir reports ENOTDIR on POSIX but EEXIST on Windows
-        // when a parent is a regular file. A missing directory is not a rename
-        // conflict. Check the *specific parent* before translating that errno.
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-          const parentEntry = await this.fs.lstat(parent)
-          if (parentEntry !== null && parentEntry.kind !== 'dir') {
-            throw new VaultError('not_found', 'not found')
-          }
+      await this.makeParent(checked)
+      return { mtimeMs: await this.fs.writeFileAtomic(checked, contents) }
+    })
+  }
+
+  private async makeParent(absolute: string): Promise<void> {
+    const parent = this.fs.dirname(absolute)
+    try {
+      await this.fs.mkdirp(parent)
+    } catch (error) {
+      // Node's recursive mkdir reports ENOTDIR on POSIX but EEXIST on Windows
+      // when a parent is a regular file. A missing directory is not a rename
+      // conflict. Check the *specific parent* before translating that errno.
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        const parentEntry = await this.fs.lstat(parent)
+        if (parentEntry !== null && parentEntry.kind !== 'dir') {
+          throw new VaultError('not_found', 'not found')
         }
-        throw error
       }
+      throw error
+    }
+  }
+
+  async readFile(relative: string): Promise<Blob> {
+    const absolute = await this.require(relative)
+    const stat = await this.fs.lstat(absolute)
+    if (stat?.kind !== 'file') throw new VaultError('not_found', 'not found')
+    return new Blob([new Uint8Array(await this.fs.readFile(absolute))])
+  }
+
+  async addFile(relative: string, bytes: Blob): Promise<void> {
+    const contents = new Uint8Array(await bytes.arrayBuffer())
+    const absolute = await this.require(relative)
+    await withWriteLock(absolute, async () => {
+      // Waiting can outlive a link that now leads somewhere else.
+      const checked = await this.require(relative)
+      if (checked !== absolute || (await this.fs.lstat(checked)) !== null) {
+        throw new VaultConflictError(
+          relative,
+          'expected a new file, but one already exists on disk',
+          'already_exists',
+        )
+      }
+      await this.makeParent(checked)
       await this.fs.writeFileAtomic(checked, contents)
     })
   }
@@ -300,6 +345,11 @@ export class VaultRepository implements VaultAccess {
     const source = await this.require(from)
     const destination = await this.require(to)
 
+    // Under the destination's lock: a note being written there is there.
+    await withWriteLock(destination, () => this.move(source, destination, to))
+  }
+
+  private async move(source: string, destination: string, to: string): Promise<void> {
     if ((await this.fs.lstat(source)) === null) throw new VaultError('not_found', 'not found')
 
     // POSIX rename replaces the destination atomically. For a student that is

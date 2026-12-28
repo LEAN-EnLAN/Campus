@@ -32,20 +32,32 @@ export function DictateButton({
   const recording = useRef<Dictation | null>(null)
   const level = useRef(0)
 
-  // Leaving the screen lets go of the microphone.
-  useEffect(() => () => void recording.current?.cancel(), [])
+  /** What was asked for while the microphone was still opening. */
+  const wanted = useRef<'on' | 'stop' | 'gone'>('on')
+  const want = () => wanted.current
+
+  // Leaving the screen lets go of the microphone, also the one that is still opening.
+  useEffect(() => {
+    wanted.current = 'on'
+    return () => {
+      wanted.current = 'gone'
+      void recording.current?.cancel()
+    }
+  }, [])
 
   async function start() {
     onStart()
+    wanted.current = 'on'
     setState('starting')
     level.current = 0
     try {
       const dictation = await startDictation({
         engine,
         onEvent: (event) => {
+          if (want() === 'gone') return
           if (event.type === 'preparing') setState('preparing')
           else if (event.type === 'level') {
-            setState((now) => (now === 'writing' ? now : 'listening'))
+            setState((now) => (now === 'idle' || now === 'writing' ? now : 'listening'))
             level.current = event.level
           } else if (event.type === 'partial' || event.type === 'final') onText(event.text)
           else if (event.type === 'error') onError(agentErrorText(event.code))
@@ -55,9 +67,12 @@ export function DictateButton({
           }
         },
       })
+      if (want() === 'gone') return void dictation?.cancel()
+      if (!dictation) return setState('idle')
       recording.current = dictation
-      if (!dictation) setState('idle')
+      if (want() === 'stop') void dictation.stop()
     } catch (cause) {
+      if (want() === 'gone') return
       setState('idle')
       onError(cause instanceof Error ? cause.message : agentErrorText('dictation_failed'))
     }
@@ -81,6 +96,7 @@ export function DictateButton({
           if (!listening) void start()
           else {
             setState('writing')
+            wanted.current = 'stop'
             void recording.current?.stop()
           }
         }}

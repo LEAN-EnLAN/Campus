@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { AIR, LAMPS, partAt, TONES } from './scene'
+import { AIR, CLOUDS, LAMPS, partAt, TONES } from './scene'
 
 const css = readFileSync('src/styles/tokens.css', 'utf8')
 
@@ -39,6 +39,14 @@ describe('text over the scene', () => {
     ).toBeGreaterThanOrEqual(4.5)
   })
   it.each([
+    ['light', CLOUDS.light[0], mutedInk(0)],
+    ['dark', CLOUDS.dark[1], mutedInk(1)],
+  ] as const)('keeps it on the hardest %s cloud', (_, tone, ink) => {
+    const spare = 0.6 * Math.max(...Object.values(LAMPS).flatMap((l) => l.tint.map(Math.abs)))
+    const worst = (tone > 0.5 ? tone - spare : tone + spare) * 255
+    expect(ratio(ink, [worst, worst, worst])).toBeGreaterThanOrEqual(4.5)
+  })
+  it.each([
     ['light', AIR.light, mutedInk(0)],
     ['dark', AIR.dark, mutedInk(1)],
   ] as const)('keeps it on a clear %s sky', (_, air, ink) => {
@@ -48,6 +56,31 @@ describe('text over the scene', () => {
         air.map((v) => v * 255),
       ),
     ).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+/** The plain panes of the night: --glass-body over whatever part of the sky is behind. */
+describe('a pane at night', () => {
+  const night = css.slice(css.indexOf(":root[data-theme='dark'] {"))
+  const [, hex] = /--glass-body: #([0-9a-f]{6})/.exec(night)!
+  const [, share] = /--c-glass: color-mix\(in srgb, var\(--glass-body\) (\d+)%/.exec(night)!
+  const body = [0, 2, 4].map((i) => parseInt(hex!.slice(i, i + 2), 16))
+  const over = (sky: readonly number[]) =>
+    body.map((v, i) => (v * +share!) / 100 + sky[i]! * 255 * (1 - +share! / 100))
+
+  it('stands out from a clear sky', () => {
+    expect(
+      ratio(
+        over(AIR.dark),
+        AIR.dark.map((v) => v * 255),
+      ),
+    ).toBeGreaterThanOrEqual(1.15)
+  })
+  it.each([
+    ['a clear sky', AIR.dark],
+    ['the brightest cloud', [CLOUDS.dark[1], CLOUDS.dark[1], CLOUDS.dark[1]]],
+  ] as const)('keeps muted text at 4.5:1 over %s', (_, sky) => {
+    expect(ratio(mutedInk(1), over(sky))).toBeGreaterThanOrEqual(4.5)
   })
 })
 

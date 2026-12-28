@@ -39,6 +39,10 @@ in `pnpm-lock.yaml` at the date above; licence values were read from each packag
 | `date-fns`                 | 4.4.0    | MIT            | Sasha Koss and contributors                                         |
 | `class-variance-authority` | 0.7.1    | **Apache-2.0** | Joe Bell                                                            |
 | `lucide-react`             | 0.544.0  | ISC            | Lucide Contributors (icon set forked from Feather, Cole Bemis, MIT) |
+| `temml`                    | 0.14.1   | MIT            | Ron Kok                                                             |
+| `@openuidev/react-lang`    | 1.4.2    | MIT            | Thesys Inc.                                                         |
+| `@openuidev/lang-core`     | 1.4.2    | MIT            | Thesys Inc.                                                         |
+| `zod`                      | 4.6.7    | MIT            | Colin McDonnell                                                     |
 | `tailwindcss` (build-time) | 4.1.x    | MIT            | Tailwind Labs, Inc.                                                 |
 
 **Apache-2.0 note.** `class-variance-authority` is the only Apache-2.0 runtime dependency.
@@ -47,6 +51,10 @@ in redistributions. The package ships no `NOTICE` file, so retaining the licence
 table entry satisfies the obligation. Apache-2.0 also carries an explicit patent grant, which
 is a benefit, not a burden — but it does mean CVA cannot be silently vendored without this
 notice.
+
+**OpenUI note.** `@openuidev/lang-core` can report its use to its makers at install time. Its
+install script is not allowed to run (`pnpm-workspace.yaml`), and `noTelemetry()` in
+`vite.config.ts` takes the address and the key out of the bundle; the build fails if they are left.
 
 **Lucide note.** Lucide is ISC-licensed and derives from Feather Icons (MIT, Cole Bemis). Both
 notices are reproduced inside `node_modules/lucide-react/LICENSE`; the attribution above is the
@@ -88,10 +96,11 @@ When code is genuinely copied or ported, add a row and do all three of these:
 | `src/features/study/composer.tsx`                    | [T3 Code](https://github.com/pingdotgg/t3code)                                                                                           | chat composer (`apps/web/src`)                | `6994b011d2b8fb8ef7d2004925aa4c2d231269c1` | MIT     | Shape and behaviour of the box: text on top, controls below, send that turns into stop. Rewritten on Campus's state.                                                                           |
 | `src/styles/shell.css`, `src/styles/tokens.css`      | [T3 Code](https://github.com/pingdotgg/t3code)                                                                                           | surface and button styles (`apps/web/src`)    | `6994b011d2b8fb8ef7d2004925aa4c2d231269c1` | MIT     | CSS fallback of the glass and the lit top edge of solid buttons.                                                                                                                               |
 | `src/components/glass/shaders.ts`                    | [LiquidGlass](https://github.com/ybouane/liquidglass) by ybouane                                                                         | fragment shader (`src`)                       | `59af227103795f06421a96e2c7d3dceb081decd2` | MIT     | The model: rounded-rect distance field, bevel refraction, per-channel bend, rim light. Changed: refracts Campus's own scene instead of a capture of the page; the ball and its liquid are new. |
-| `src/components/glass/shaders.ts` (edge of the pane) | [Glass Icon Reveal](https://github.com/zanwei/glass-icon-reveal) by zanwei, through the 21st.dev component the student provided          | fragment shader                               | as provided on 2026-12-24                  | MIT     | Snell refraction over a quarter-round rim, spectrum sampling, corner reach, double bevel. Rewritten for WebGL 1 and for Campus's own scene; none of the logo, field or timeline code is used.  |
+| `src/components/glass/shaders.ts` (edge of the pane) | [Glass Icon Reveal](https://github.com/zanwei/glass-icon-reveal) by zanwei, through the 21st.dev component the student provided          | fragment shader                               | as provided on 2026-12-24                  | MIT     | Snell refraction over a quarter-round rim. Rewritten for WebGL 1 and for Campus's own scene; none of the logo, field or timeline code is used.                                                 |
 
 The rest of `desktop/native/dictation/` (recorder, Groq request, Keychain, command line) was
-written for Campus. No name, logo or artwork of either project is used.
+written for Campus. No name, logo or artwork of either project is used; `claude.svg` (below) is
+Anthropic's mark, taken from T3 Code's copy.
 
 #### T3 Code
 
@@ -134,6 +143,55 @@ The MIT terms are the ones reproduced above for T3 Code; copyright its author, z
 
 Siri Wave, Glassmorphism Folder Cards and Cloud Shader (Aceternity), all on 21st.dev, gave the idea
 for the voice wave, the note folders and the clouds. Their source was not read or copied.
+
+#### Feynman
+
+The way `src/features/learn/researcher.ts` and `research.ts` investigate (a plan, evidence before
+writing, a check of every citation, sources only with an address that was opened) follows the
+prompts of [Feynman](https://github.com/companion-inc/feynman), copyright (c) 2026 Companion, Inc.,
+MIT. Rewritten in Spanish and cut down; no code was copied. The MIT terms are the ones reproduced
+above for T3 Code.
+
+#### Open Notebook
+
+The way `src/features/learn/answerer.ts` answers over the student's material (look up, ask for
+more searches, answer with numbered sources) follows
+[Open Notebook](https://github.com/lfnovo/open-notebook), copyright (c) 2024 Luis Novo, MIT. No code
+was copied. The MIT terms are the ones reproduced above for T3 Code. `scriptwriter.ts` follows its
+podcasts the same way: an outline first, then who says what.
+
+#### llama.cpp and Chatterbox
+
+Not in the app: "Ana y Leo" are downloaded when the student asks for them.
+[llama.cpp](https://github.com/ggml-org/llama.cpp), copyright (c) 2023-2026 The ggml authors, MIT,
+and [Chatterbox Multilingual](https://huggingface.co/ResembleAI/chatterbox), copyright (c) 2025
+Resemble AI, MIT, as converted in
+[ggml-org/chatterbox-GGUF](https://huggingface.co/ggml-org/chatterbox-GGUF).
+
+#### Argentinian Spanish recordings
+
+`desktop/native/voice/people/*.wav` come from
+[OpenSLR 61](https://www.openslr.org/61/), © 2018, 2019 Google, Inc., CC BY-SA 4.0, and keep that
+licence. What was changed is in the `LICENSE.md` beside them.
+
+#### Crossref, Europe PMC and Wikipedia
+
+"Investigar" asks their open APIs from the student's computer. Abstracts and extracts are shown as
+quotes with a link to where they come from; Wikipedia's text is CC BY-SA 4.0.
+
+#### Models, prices and company marks
+
+`src/lib/ai/catalogue.json` and the list Campus asks for while a model is being chosen come from
+[models.dev](https://models.dev) (MIT, copyright its contributors), trimmed by
+`src/lib/ai/catalogue.ts`. `src/assets/providers/*.svg` are its logos, except `claude.svg`, from
+T3 Code. The MIT terms are the ones reproduced above for T3 Code. The marks belong to their
+companies and only say which one an option is.
+
+#### Moon and Sun
+
+The sun that sets into a moon in `src/styles/settings.css` (`.sky-*`) follows
+[Moon and Sun](https://codepen.io/RefractedColor/pen/mdWZRPQ), copyright (c) 2026 Refracted Color,
+MIT. The MIT terms are the ones reproduced above for T3 Code.
 
 #### Weather data
 

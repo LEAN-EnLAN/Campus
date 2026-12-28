@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { cloudUnreachableMessage, isCloudUnreachable, translateAuthError } from './auth-errors'
+import {
+  cloudUnreachableMessage,
+  isCloudUnreachable,
+  linkError,
+  translateAuthError,
+} from './auth-errors'
 
 describe('translateAuthError', () => {
   it('says there is no connection when the device is offline', () => {
@@ -41,10 +46,29 @@ describe('translateAuthError', () => {
     )
   })
 
+  it('tells what to do about an email without confirming, and a password again', () => {
+    expect(translateAuthError('Email not confirmed', true)).toMatch(/no confirmaste tu email/)
+    expect(
+      translateAuthError('New password should be different from the old password.', true),
+    ).toMatch(/distinta/)
+    expect(translateAuthError('Auth session missing!', true)).toMatch(/enlace ya no sirve/)
+  })
+
   it('never lets an English message through', () => {
     expect(translateAuthError('something exploded', true)).toBe(
       'No pudimos completar la operación. Probá de nuevo.',
     )
+  })
+})
+
+describe('linkError', () => {
+  it('finds the error an email link came back with, in the hash or the query', () => {
+    expect(
+      linkError({ hash: '#error=access_denied&error_code=otp_expired', search: '' }),
+    ).toMatch(/ya no sirve/)
+    expect(linkError({ hash: '', search: '?error_code=otp_expired' })).toMatch(/ya no sirve/)
+    expect(linkError({ hash: '#access_token=t&type=recovery', search: '' })).toBeNull()
+    expect(linkError({ hash: '', search: '?modo=entrar' })).toBeNull()
   })
 })
 

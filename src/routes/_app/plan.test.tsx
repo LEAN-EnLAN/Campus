@@ -96,6 +96,50 @@ describe('Plan: simulador', () => {
     expect(spies.create).not.toHaveBeenCalled()
   })
 
+  it('says by name what losing one would close, and a tap brings it back', async () => {
+    const s = emptyStore({
+      subjects: [
+        subject('am1', 'Análisis Matemático I', { displayOrder: 1, term: '1c' }),
+        subject('am2', 'Análisis Matemático II', { displayOrder: 2, term: '2c' }),
+      ],
+      prerequisites: twice('am2', 'am1'),
+      states: [state('am1', 'regularized')],
+    })
+    await renderScreen(<Plan />, backendFor(s).backend)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Simular' }))
+    const bar = screen.getByRole('region', { name: /^Simulación/ })
+
+    // Regularizada: passed, then lost, then as it is.
+    await user.click(node('Análisis Matemático I'))
+    expect(bar).toHaveTextContent('No cambia nada más')
+    await user.click(node('Análisis Matemático I'))
+    expect(bar).toHaveTextContent('1 se cierra: Análisis Matemático II.')
+    expect(node('Análisis Matemático II')).toHaveAccessibleName(/Bloqueada/)
+    await user.click(within(bar).getByRole('button', { name: 'Análisis Matemático II' }))
+    expect(node('Análisis Matemático II')).toHaveFocus()
+
+    await user.click(node('Análisis Matemático I'))
+    expect(bar).toHaveTextContent('Tocá lo que vas a meter')
+    expect(s.writes).toEqual([])
+  })
+
+  it('the total counts what is imagined, and goes back with it', async () => {
+    await renderScreen(<Plan />, backendFor(store()).backend)
+    const user = userEvent.setup()
+    const toggle = await screen.findByRole('button', { name: 'Simular' })
+    const total = () => screen.getByRole('progressbar', { name: /materias aprobadas/ })
+    expect(total()).toHaveAttribute('aria-valuenow', '0')
+
+    await user.click(toggle)
+    await user.click(node('Álgebra'))
+    await user.click(node('Álgebra'))
+    expect(total()).toHaveAttribute('aria-valuenow', '1')
+
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
+    expect(total()).toHaveAttribute('aria-valuenow', '0')
+  })
+
   it('leaving the simulation brings the real plan back', async () => {
     const s = store()
     await renderScreen(<Plan />, backendFor(s).backend)
@@ -139,5 +183,21 @@ describe('Plan: simulador', () => {
       await screen.findByText(/no publicó las correlatividades de este plan/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Simular' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Plan: lo que no cargó', () => {
+  it('asks again for what failed, and shows the plan once it answers', async () => {
+    const { backend } = backendFor(emptyStore({ subjects: [subject('am1', 'Análisis I')] }))
+    const states = vi
+      .spyOn(backend.academic, 'subjectStates')
+      .mockRejectedValueOnce(new Error('Sin respuesta'))
+    const context = vi.spyOn(backend.academic, 'context')
+    await renderScreen(<Plan />, backend)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('button', { name: 'Simular' })).toBeInTheDocument()
+    expect(states).toHaveBeenCalledTimes(2)
+    expect(context).toHaveBeenCalledTimes(1)
   })
 })

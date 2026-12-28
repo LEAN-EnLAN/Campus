@@ -59,13 +59,13 @@ export function MaterialFileLink({ resource }: { resource: Resource }) {
           <span className="truncate">{resource.title}</span>
         </span>
       )}
-      <span className="text-ink-muted text-xs">
+      <span className="text-ink-muted pl-5.5 text-xs">
         {files
           ? ['Archivo', meta].filter(Boolean).join(' · ')
           : 'Archivo guardado en Campus Cloud'}
       </span>
       {error ? (
-        <span role="alert" className="text-danger text-xs font-medium">
+        <span role="alert" className="text-danger pl-5.5 text-xs font-medium">
           {error}
         </span>
       ) : null}

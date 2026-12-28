@@ -38,7 +38,7 @@ const scheduledDisk: FileSystemPort = {
   ...nodeFileSystem,
   realpath: async (path) => realpathSync(path),
   readlink: async (path) => readlinkSync(path),
-  readFile: async (path) => readFileSync(path, 'utf8'),
+  readFile: async (path) => readFileSync(path),
   mkdirp: async (path) => {
     mkdirSync(path, { recursive: true })
   },
@@ -81,7 +81,7 @@ function holdFirstWrite(target: string) {
         entered.resolve()
         await release.promise
         try {
-          await nodeFileSystem.writeFileAtomic(path, contents)
+          return await nodeFileSystem.writeFileAtomic(path, contents)
         } finally {
           written.resolve()
         }
@@ -89,7 +89,7 @@ function holdFirstWrite(target: string) {
         // On the unsafe implementation B has already passed its mtime check.
         // Force A then B replacement so the lost update is deterministic.
         await written.promise
-        await nodeFileSystem.writeFileAtomic(path, contents)
+        return nodeFileSystem.writeFileAtomic(path, contents)
       }
     },
   }
@@ -207,7 +207,7 @@ describe('F09: distinct repositories writing the same physical vault', () => {
           nextEntered.resolve()
           await nextRelease.promise
         }
-        await nodeFileSystem.writeFileAtomic(path, contents)
+        return nodeFileSystem.writeFileAtomic(path, contents)
       },
     }
     const fresh = () => new VaultRepository({ ...fs }, root)

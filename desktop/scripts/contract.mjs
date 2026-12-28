@@ -13,7 +13,15 @@
  * status, the contract headers and the JSON body.
  */
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -46,6 +54,23 @@ const REPORT = opt('--report', null)
 
 // ------------------------------------------------------------------ fixtures
 
+/** What is not a note, or is one written elsewhere. By bytes: nothing may change in them. */
+const FILES = {
+  'falso.md': Buffer.from('%PDF-1.7\n%\xe2\xe3\xcf\xd3\n', 'latin1'),
+  'latin1.txt': Buffer.from('canci\xf3n', 'latin1'),
+  'nulo.md': Buffer.from('a\0b'),
+  'dentro.pdf': Buffer.from('texto de verdad'),
+  'crlf.md': Buffer.from('\ufeff# Hola\r\nuno\ndos\r\n'),
+}
+
+/** Names on both sides of the line, for the two lists of extensions to be one. */
+const NAMES = (
+  'a.md a.MD a.markdown a.txt a.tex a.csv a.json a.jsonl a.yaml a.ics a.html a.css a.py a.c a.h ' +
+  'a.cpp a.java a.sql a.sh a.r a.m a.asm a.s a.v a.vhd Resumen .notas a.pdf a.PDF a.doc a.docx ' +
+  'a.ppt a.pptx a.xlsx a.odt a.rtf a.png a.jpg a.svg a.gif a.m4a a.mp3 a.mp4 a.zip a.md.zip a.epub ' +
+  'a.ipynb a.pages a.sqlite a.exe a.desconocida Clase.1 Clase.5a a.masdediezletras'
+).split(' ')
+
 function fixture(label) {
   const base = mkdtempSync(join(tmpdir(), `campus-contract-${label}-`))
   const home = join(base, 'home')
@@ -67,6 +92,7 @@ function fixture(label) {
   writeFileSync(join(vault, 'b.md'), 'bee')
   writeFileSync(join(vault, 'Nota.md'), '# Nota\n')
   writeFileSync(join(vault, 'ñandú.md'), 'ñ')
+  for (const [name, bytes] of Object.entries(FILES)) writeFileSync(join(vault, name), bytes)
   writeFileSync(join(vault, 'Materias', 'Análisis I', 'clase 1.md'), 'límites')
   writeFileSync(
     join(vault, '.campus', 'academic', 'items.json'),
@@ -108,7 +134,7 @@ async function startNode(home) {
             method: req.method ?? 'GET',
             url: req.url ?? '',
             headers: req.headers,
-            body: Buffer.concat(chunks).toString('utf8'),
+            body: Buffer.concat(chunks),
           },
           sessions,
           options,
@@ -116,7 +142,7 @@ async function startNode(home) {
         .then((r) => {
           res.statusCode = r.status
           for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v)
-          res.end(r.body)
+          res.end(r.bytes ?? r.body)
         })
         .catch((e) => {
           res.statusCode = 599
@@ -148,7 +174,17 @@ async function startRust(home) {
  * the per-server context (fixture paths and values captured so far).
  */
 const H = { 'x-campus-capability': TOKEN, 'content-type': 'application/json' }
+/** Not text, and not the start of any either. */
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0xff, 0x0a])
+const at = (what, body) => ['POST', (c) => `/__campus/vault/${c.id}/${what}`, H, body]
 const op = (body) => ['POST', (c) => `/__campus/vault/${c.id}/op`, H, body]
+const asLoaded = (path) => [
+  [`stat: ${path}`, ...op({ op: 'stat', path }), 'mtime'],
+  [
+    `writeNote over ${path}`,
+    ...op((c) => ({ op: 'writeNote', path, contents: 'x', expectedMtimeMs: c.mtime })),
+  ],
+]
 const STEPS = [
   ['preflight', 'OPTIONS', '/__campus/vault/open', { origin: 'ORIGIN' }, null],
   [
@@ -314,6 +350,47 @@ const STEPS = [
     ...op({ op: 'writeNote', path: 'escape/x.md', contents: 'x', expectedMtimeMs: null }),
   ],
   ['readNote: written', ...op({ op: 'readNote', path: 'Nueva/nota.md' })],
+  ...Object.keys(FILES).map((path) => [`readNote ${path}`, ...op({ op: 'readNote', path })]),
+  ...Object.keys(FILES)
+    .filter((path) => path !== 'crlf.md')
+    .flatMap(asLoaded),
+  [
+    'writeNote: with NUL',
+    ...op({ op: 'writeNote', path: 'n.md', contents: 'a\0b', expectedMtimeMs: null }),
+  ],
+  ...NAMES.map((name) => [
+    `writeNote: named ${name}`,
+    ...op({ op: 'writeNote', path: `Nombres/${name}`, contents: 'x', expectedMtimeMs: null }),
+  ]),
+  [
+    'writeNote: body is not UTF-8',
+    ...op(
+      Buffer.from(
+        '{"op":"writeNote","path":"n.md","contents":"canci\xf3n","expectedMtimeMs":null}',
+        'latin1',
+      ),
+    ),
+  ],
+  ['listDir names', ...op({ op: 'listDir', path: 'Nombres' })],
+  ['bytes: a PDF', ...at('bytes', { path: 'dentro.pdf' })],
+  ['bytes: from the middle', ...at('bytes', { path: 'dentro.pdf', from: 6 })],
+  ['bytes: past the end', ...at('bytes', { path: 'dentro.pdf', from: 999 })],
+  ['bytes: from is text', ...at('bytes', { path: 'dentro.pdf', from: '6' })],
+  ['bytes: from below zero', ...at('bytes', { path: 'dentro.pdf', from: -1 })],
+  ['bytes: no path', ...at('bytes', {})],
+  ['bytes: a folder', ...at('bytes', { path: 'Materias' })],
+  ['bytes: missing', ...at('bytes', { path: 'nope.pdf' })],
+  ['bytes: through junction', ...at('bytes', { path: 'escape/secret.txt' })],
+  ['file: new', ...at('file?path=Adjuntos%2FUnidad%203%20%C3%B1.pdf', PNG)],
+  ['file: again', ...at('file?path=Adjuntos%2FUnidad%203%20%C3%B1.pdf', PNG)],
+  ['file: over a note', ...at('file?path=b.md', PNG)],
+  ['file: through junction', ...at('file?path=escape%2Fx.png', PNG)],
+  ['file: traversal', ...at('file?path=..%2Fx.png', PNG)],
+  ['file: no path', ...at('file', PNG)],
+  ['file: path is not UTF-8', ...at('file?path=%F1.png', PNG)],
+  ['file: under a file', ...at('file?path=b.md%2Fx.png', PNG)],
+  ['file: read back', ...at('bytes', { path: 'Adjuntos/Unidad 3 ñ.pdf' })],
+  ['listDir attached', ...op({ op: 'listDir', path: 'Adjuntos' })],
   ['mkdir', ...op({ op: 'mkdir', path: 'Carpeta/Sub' })],
   ['mkdir through junction', ...op({ op: 'mkdir', path: 'escape/sub' })],
   ['stat file', ...op({ op: 'stat', path: 'b.md' })],
@@ -341,9 +418,15 @@ async function run(port, ctx) {
     )
     const body0 = typeof bodyRaw === 'function' ? bodyRaw(ctx) : bodyRaw
     const body =
-      body0 === null ? undefined : typeof body0 === 'string' ? body0 : JSON.stringify(body0)
+      body0 === null
+        ? undefined
+        : typeof body0 === 'string' || Buffer.isBuffer(body0)
+          ? body0
+          : JSON.stringify(body0)
     const res = await fetch(`http://127.0.0.1:${port}${url}`, { method, headers, body })
-    const text = await res.text()
+    const text = res.headers.has('content-range')
+      ? JSON.stringify(Buffer.from(await res.arrayBuffer()).toString('hex'))
+      : await res.text()
     let json = null
     try {
       json = text ? JSON.parse(text) : null
@@ -363,6 +446,7 @@ async function run(port, ctx) {
           'access-control-allow-headers',
           'access-control-max-age',
           'cache-control',
+          'content-range',
           'vary',
         ].map((h) => [h, res.headers.get(h)?.replace(String(port), '<PORT>') ?? null]),
       ),
@@ -425,9 +509,25 @@ try {
       console.log('  rust:', JSON.stringify(b))
     }
   }
+  // Two servers can agree and both be wrong: what is not a note has to be there, intact.
+  let lost = 0
+  for (const { vault } of [nodeFx, rustFx]) {
+    for (const [name, bytes] of Object.entries(FILES)) {
+      if (!readFileSync(join(vault, name)).equals(bytes)) {
+        lost += 1
+        console.log(`LOST  ${join(vault, name)}`)
+      }
+    }
+    if (readdirSync(vault).some((name) => name.startsWith('.campus-tmp') || name === 'n.md')) {
+      lost += 1
+      console.log(`STRAY ${vault}`)
+    }
+  }
+  console.log(lost === 0 ? '\nfiles that are not notes: intact' : `\n${lost} files changed`)
+
   if (REPORT) writeFileSync(REPORT, JSON.stringify(report, null, 2))
   console.log(`\n${STEPS.length - failed}/${STEPS.length} identical`)
-  process.exitCode = failed === 0 ? 0 : 1
+  process.exitCode = failed === 0 && lost === 0 ? 0 : 1
 } finally {
   await nodeSrv?.close()
   await rustSrv?.close()

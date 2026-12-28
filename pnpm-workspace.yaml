@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
   supabase: true
+  # Its install script only reports the installation to its authors.
+  '@openuidev/lang-core': false

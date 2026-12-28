@@ -17,23 +17,26 @@ export function useStudy() {
   const backend = useBackend()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const study = backend.study
 
   const query = useQuery({
     queryKey: queryKeys.study,
-    enabled: study !== undefined,
-    queryFn: () => study!.get(),
+    queryFn: () => backend.study.get(),
   })
 
   const mutation = useMutation({
     mutationKey: ['study'],
     scope: { id: 'study' },
-    mutationFn: (change: Change) => study!.update(change),
+    mutationFn: (change: Change) => backend.study.update(change),
     onMutate: async (change) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.study })
+      const before = queryClient.getQueryData<StudyData>(queryKeys.study)
       queryClient.setQueryData<StudyData>(queryKeys.study, (now) => change(now ?? EMPTY_STUDY))
+      return { before }
     },
-    onError: () => {
+    onError: (_error, _change, was) => {
+      // Reading it again would do, but what refuses a write may refuse a read too.
+      if (was?.before && queryClient.isMutating({ mutationKey: ['study'] }) === 1)
+        queryClient.setQueryData(queryKeys.study, was.before)
       toast.show({ tone: 'error', message: 'No pudimos guardarlo. Probá de nuevo.' })
     },
     onSettled: () => {
@@ -43,11 +46,11 @@ export function useStudy() {
   })
 
   return {
-    /** This workspace can keep a study plan. */
-    available: study !== undefined,
     data: query.data ?? EMPTY_STUDY,
-    isLoading: study !== undefined && query.isLoading,
-    error: query.error as Error | null,
+    isLoading: query.isLoading,
+    /** Only when there is nothing to show: a refresh that fails takes nothing away. */
+    error: query.data === undefined ? (query.error as Error | null) : null,
+    refetch: () => void query.refetch(),
     change: (change: Change) => mutation.mutateAsync(change).catch(() => undefined),
   }
 }

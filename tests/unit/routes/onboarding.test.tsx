@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   existing: null as AcademicContext | null,
   save: vi.fn(),
   singleUnit: false,
+  demo: false,
 }))
 
 const some = <T,>(data: T[]) => ({ data, isLoading: false, error: null, refetch: vi.fn() })
@@ -24,6 +25,7 @@ const some = <T,>(data: T[]) => ({ data, isLoading: false, error: null, refetch:
 vi.mock('@/features/auth/auth-context', () => ({
   useAuth: () => ({ session: null, loading: false }),
 }))
+vi.mock('@/lib/runtime/demo', () => ({ useDemo: () => ({ active: state.demo }) }))
 vi.mock('@/features/academic/queries', () => ({
   useInstitutions: () =>
     some([
@@ -81,6 +83,35 @@ beforeEach(() => {
   state.existing = null
   state.save = vi.fn(async () => undefined)
   state.singleUnit = false
+  state.demo = false
+})
+
+describe('onboarding: choosing with the keyboard', () => {
+  it('goes through the options with the arrows, and on only when told to', async () => {
+    const user = userEvent.setup()
+    mount()
+    const unr = await screen.findByRole('radio', { name: /Universidad Nacional de Rosario/ })
+    const utn = screen.getByRole('radio', { name: /Universidad Tecnológica Nacional/ })
+    unr.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(utn).toBeChecked()
+    expect(stepButtons()[0]).toHaveAttribute('aria-current', 'step')
+    await user.keyboard('{ArrowUp}')
+    expect(unr).toBeChecked()
+    expect(stepButtons()[0]).toHaveAttribute('aria-current', 'step')
+    await user.keyboard(' ')
+    expect(stepButtons()[1]).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('goes on when a screen reader presses the one the arrows left chosen', async () => {
+    const user = userEvent.setup()
+    mount()
+    ;(await screen.findByRole('radio', { name: /Universidad Nacional de Rosario/ })).focus()
+    await user.keyboard('{ArrowDown}')
+    // Its press is a click alone: no key, no pointer.
+    act(() => screen.getByRole('radio', { name: /Universidad Tecnológica Nacional/ }).click())
+    expect(stepButtons()[1]).toHaveAttribute('aria-current', 'step')
+  })
 })
 
 describe('onboarding: what we cover', () => {
@@ -236,6 +267,14 @@ describe('onboarding: the free-text path is honest about where it goes', () => {
     expect(screen.getByText(/se guarda en tu cuenta/i)).toBeInTheDocument()
   })
 
+  it('does not promise an account in the demo', async () => {
+    state.demo = true
+    mount({ folder: null, change: vi.fn() })
+
+    expect(await screen.findByText(/En la demo no se guarda nada/)).toBeInTheDocument()
+    expect(screen.queryByText(/tu cuenta/i)).toBeNull()
+  })
+
   it('uses the same words for the question in the heading and in the field', async () => {
     const user = userEvent.setup()
     mount()
@@ -274,6 +313,17 @@ describe('onboarding: revisiting', () => {
     expect(screen.getByRole('radio', { name: 'Carrera' })).toBeChecked()
     await user.click(stepButtons()[3]!)
     expect(screen.getByRole('radio', { name: 'TO 2024' })).toBeChecked()
+  })
+
+  it('does not replace what was just chosen when the saved plan arrives late', async () => {
+    const user = userEvent.setup()
+    mount()
+    await user.click(await screen.findByRole('radio', { name: /Tecnológica/ }))
+    state.existing = existing
+    await user.click(await screen.findByRole('radio', { name: 'Facultad A' }))
+    await user.click(stepButtons()[0]!)
+
+    expect(screen.getByRole('radio', { name: /Tecnológica/ })).toBeChecked()
   })
 
   it('offers a way back to Ajustes, on the Carrera section, when it was opened from there', async () => {

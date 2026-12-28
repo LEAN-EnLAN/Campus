@@ -1,9 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { NotebookPen } from 'lucide-react'
+import { NotebookPen, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-import { EmptyState } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
 import { useFiles, type FilesAccess } from '@/lib/files/context'
 import { vaultErrorCode, vaultErrorMessage } from '@/lib/files/errors'
@@ -65,9 +64,14 @@ function Notes({ files, subject }: { files: FilesAccess; subject: NotedSubject }
 
   useEffect(() => {
     let cancelled = false
-    void ensureSessionIndex(files).then(() => {
-      if (!cancelled) setReady(true)
-    })
+    ensureSessionIndex(files).then(
+      () => {
+        if (!cancelled) setReady(true)
+      },
+      (cause: unknown) => {
+        if (!cancelled) setError(vaultErrorMessage(cause))
+      },
+    )
     return () => {
       cancelled = true
     }
@@ -121,34 +125,23 @@ function Notes({ files, subject }: { files: FilesAccess; subject: NotedSubject }
 
   const createButton = (
     <Button variant="secondary" size="sm" disabled={creating} onClick={() => void createNote()}>
-      + Nota de esta materia
+      <Plus aria-hidden="true" />
+      Agregar nota
     </Button>
   )
-  const empty = ready && mentions.length === 0
 
   return (
     <CourseSection
       id="notas"
       icon={<NotebookPen />}
       title="Notas"
-      // Only once the index has answered: the empty state carries the button
-      // otherwise, and swapping it under a pointer loses the click.
-      action={ready && !empty ? createButton : undefined}
+      all="/vault"
+      action={createButton}
     >
       {error ? (
         <p role="alert" className="text-danger text-sm font-medium">
           {error}
         </p>
-      ) : null}
-
-      {empty ? (
-        <EmptyState
-          quiet
-          className="[&_img]:max-w-36"
-          illustration="course-notes-empty"
-          title="Ninguna nota menciona esta materia todavía."
-          action={createButton}
-        />
       ) : null}
 
       {shown.length > 0 ? (

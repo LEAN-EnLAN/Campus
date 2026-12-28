@@ -33,6 +33,8 @@ export const VAULT_ERROR_CODES = [
   'conflict_missing',
   'permission_denied',
   'io_error',
+  // Its name or its bytes are not text: never read as a note, never written over.
+  'not_text',
   // Opening a folder as a Vault.
   'folder_not_absolute',
   'folder_not_found',
@@ -45,6 +47,8 @@ export const VAULT_ERROR_CODES = [
   'bad_request',
   'unavailable',
   'unknown',
+  // More than an account can keep in one file.
+  'too_large',
 ] as const
 
 export type VaultErrorCode = (typeof VAULT_ERROR_CODES)[number]

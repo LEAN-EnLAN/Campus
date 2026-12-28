@@ -1,3 +1,4 @@
+import { unitFor } from './study-text'
 import { DAY_STARTS_AT_HOUR, type Weekday } from './study-plan'
 
 /**
@@ -22,11 +23,13 @@ export interface DayMessageInput {
   slots: readonly WeekSlot[]
   /** Minutes to leave free before the next commitment. */
   travel: number
+  /** `HH:MM` the student said they start at, when they did. */
+  startsAt?: string | null
   /** What is left of today's amount, said the way the student counts it. */
   left: { amount: number; unit: string } | null
   /** Study days that can be skipped at the same number. Null without a plan. */
   cushion: number | null
-  /** Open things that are overdue or due within three days. */
+  /** Open things that are overdue or due within three days. The first one is said. */
   pressing: { title: string; daysLeft: number }[]
 }
 
@@ -48,6 +51,10 @@ export function shortTime(time: string): string {
   const [h, m] = time.split(':')
   return m && m !== '00' ? `${Number(h)}:${m}` : String(Number(h))
 }
+
+/** "las 21", "la 1". */
+const theHour = (time: string) =>
+  `${Number(time.split(':')[0]) === 1 ? 'la' : 'las'} ${shortTime(time)}`
 
 export function durationLabel(minutes: number): string {
   const h = Math.floor(minutes / 60)
@@ -75,35 +82,55 @@ export function dayMessage(input: DayMessageInput): DayMessage {
   const say = (text: string | null, rest = false): DayMessage => ({ greeting, text, rest })
 
   const urgent = pressing[0]
-  const canRest = !urgent && (cushion === null ? left === null : cushion > 0)
-  const amount = left ? `${left.amount} ${left.unit}` : null
+  // With today's amount done, a plan that just fits can rest too.
+  const canRest =
+    !urgent &&
+    (cushion === null ? left === null : cushion > 0 || (cushion === 0 && left === null))
+  const amount = left ? `${left.amount} ${unitFor(left.amount, left.unit)}` : null
 
   // Past midnight is still last night: its slots, and a clock that goes on to 24, 25…
   const early = now.getHours() < DAY_STARTS_AT_HOUR
   const weekday = (now.getDay() + (early ? 6 : 0)) % 7
   const today = slots
-    .filter((s) => s.day === weekday && minutesOf(s.to) > minutesOf(s.from))
-    .sort((a, b) => a.from.localeCompare(b.from))
-  if (today.length === 0) return say(null)
-
+    .map((s) => ({ ...s, start: minutesOf(s.from), end: minutesOf(s.to) }))
+    .filter((s) => s.end > s.start)
+    .flatMap((s) => {
+      if (s.day === weekday) return s
+      // A watch that starts at midnight comes at the end of this same night.
+      const tonight = s.day === (weekday + 1) % 7 && s.start < DAY_STARTS_AT_HOUR * 60
+      return tonight ? { ...s, start: s.start + 24 * 60, end: s.end + 24 * 60 } : []
+    })
+    .sort((a, b) => a.start - b.start)
   const at = (now.getHours() + (early ? 24 : 0)) * 60 + now.getMinutes()
-  const current = today.find((s) => minutesOf(s.from) <= at && at < minutesOf(s.to))
+  // Nothing fixed ahead and it is not their hour yet: that is all there is to know.
+  const start = input.startsAt ? minutesOf(input.startsAt) : 0
+  const startsAt =
+    input.startsAt && left && at < (start < DAY_STARTS_AT_HOUR * 60 ? start + 24 * 60 : start)
+      ? `Arrancás a ${theHour(input.startsAt)}.`
+      : null
+  if (today.length === 0) return say(urgent ? urgencyLine(urgent) : startsAt)
+
+  const current = today.find((s) => s.start <= at && at < s.end)
   if (current) {
     return say(
-      `${DOING[current.kind]} hasta las ${shortTime(current.to)}. ` +
+      `${DOING[current.kind]} hasta ${theHour(current.to)}. ` +
         (amount ? `Lo tuyo espera: ${amount}.` : 'Después vemos.'),
     )
   }
 
-  const next = today.find((s) => minutesOf(s.from) > at)
-  const before = today.filter((s) => minutesOf(s.to) <= at).at(-1)
+  const next = today.find((s) => s.start > at)
+  const before = today.filter((s) => s.end <= at).at(-1)
   if (next) {
-    const free = Math.floor((minutesOf(next.from) - at - travel) / 5) * 5
-    const go = `${PLACE[next.kind]} a las ${shortTime(next.from)}`
+    const free = Math.floor((next.start - at - travel) / 5) * 5
+    const go = `${PLACE[next.kind]} a ${theHour(next.from)}`
     if (free < SMALLEST_GAP) return say(`Ya casi es hora de salir a ${go}.`)
     const gap = `Tenés ${durationLabel(free)} antes de ${go}.`
     if (canRest) {
-      const why = cushion ? ` Te sobran ${cushion} ${cushion === 1 ? 'día' : 'días'}.` : ''
+      const why = cushion
+        ? cushion === 1
+          ? ' Te sobra 1 día.'
+          : ` Te sobran ${cushion} días.`
+        : ''
       return say(
         before?.kind === 'work'
           ? `Saliste de laburar. ${gap}${why} Boludeá tranqui.`
@@ -117,14 +144,16 @@ export function dayMessage(input: DayMessageInput): DayMessage {
 
   // Everything fixed is over.
   if (left && before) {
-    if (canRest && minutesOf(before.to) >= LATE) {
+    if (canRest && before.end >= LATE) {
       return say(
-        `Terminaste a las ${shortTime(before.to)}. Si hoy no da, no pasa nada: te ${cushion === 1 ? 'sobra 1 día' : `sobran ${cushion} días`}.`,
+        `Terminaste a ${theHour(before.to)}. Si hoy no da, no pasa nada: te ${cushion === 1 ? 'sobra 1 día' : `sobran ${cushion} días`}.`,
         true,
       )
     }
     // The week is free, but something is due: saying "nothing else" would be a lie.
-    return say(urgent ? urgencyLine(urgent) : 'Ya no tenés nada más hoy: esto y listo.')
+    return say(
+      urgent ? urgencyLine(urgent) : (startsAt ?? 'Ya no tenés nada más hoy: esto y listo.'),
+    )
   }
   if (!left && !urgent) return say('Ya no tenés nada más hoy. Descansá.', true)
   return say(urgent ? urgencyLine(urgent) : null)

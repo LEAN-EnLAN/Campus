@@ -99,7 +99,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = resolveTheme(preference, systemDark)
 
   useEffect(() => {
-    document.documentElement.setAttribute(THEME_ATTRIBUTE, theme)
+    const root = document.documentElement
+    root.setAttribute(THEME_ATTRIBUTE, theme)
+    // The browser's own bar, in the colour of the page. index.html only does it at load.
+    const paper = getComputedStyle(root).getPropertyValue('--color-paper').trim()
+    const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (bar && paper) bar.content = paper
   }, [theme])
 
   useEffect(() => {

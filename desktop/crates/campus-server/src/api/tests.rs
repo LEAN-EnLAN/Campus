@@ -133,11 +133,14 @@ fn an_ordinary_round_trip_works_and_stale_writes_conflict() {
         &id,
         json!({ "op": "writeNote", "path": "Materias/nota.md", "contents": "# hola", "expectedMtimeMs": null }),
     );
-    assert_eq!((s, v.clone()), (200, json!({ "ok": true, "value": null })));
+    assert_eq!((s, &v["ok"]), (200, &json!(true)));
+    let written = v["value"].clone();
 
     let (_, v) = f.op(&id, json!({ "op": "readNote", "path": "Materias/nota.md" }));
     assert_eq!(v["ok"], true);
     assert_eq!(v["value"]["contents"], "# hola");
+    // The write already said which version it left, so nobody has to ask again.
+    assert_eq!(written, json!({ "mtimeMs": v["value"]["mtimeMs"] }));
     let mtime = v["value"]["mtimeMs"].as_f64().unwrap();
 
     let (s, v) = f.op(
@@ -563,4 +566,57 @@ fn js_numbers_serialise_like_json_stringify() {
         js_number(1_730_301_234_567.123_4).to_string(),
         "1730301234567.1233"
     );
+}
+
+// ------------------------------------------------------------- only text
+
+#[test]
+fn a_document_is_refused_with_its_code_and_stays_as_it_was() {
+    let f = fx();
+    let id = f.open(&f.home.join("Campus"));
+    let pdf = f.home.join("Campus/falso.md");
+    fs::write(&pdf, b"%PDF-1.7\n\xe2\xe3\0").unwrap();
+
+    let refused = json!({
+        "ok": false, "notFound": false, "code": "not_text",
+        "error": "not a text file", "conflict": false,
+    });
+    let read = f.op(&id, json!({ "op": "readNote", "path": "falso.md" }));
+    assert_eq!(read, (400, refused.clone()));
+
+    let (_, v) = f.op(&id, json!({ "op": "stat", "path": "falso.md" }));
+    let mtime = &v["value"]["mtimeMs"];
+    for (path, expected) in [("falso.md", mtime), ("nuevo.pdf", &Value::Null)] {
+        let wrote = f.op(
+            &id,
+            json!({ "op": "writeNote", "path": path, "contents": "x", "expectedMtimeMs": expected }),
+        );
+        assert_eq!(wrote, (400, refused.clone()), "{path}");
+    }
+    assert_eq!(fs::read(&pdf).unwrap(), b"%PDF-1.7\n\xe2\xe3\0");
+    assert!(!f.home.join("Campus/nuevo.pdf").exists());
+}
+
+#[test]
+fn a_body_that_is_not_utf8_is_refused_and_not_guessed() {
+    let f = fx();
+    let id = f.open(&f.home.join("Campus"));
+    let mut body =
+        br#"{"op":"writeNote","path":"a.md","expectedMtimeMs":null,"contents":"canci"#.to_vec();
+    body.extend(b"\xf3n\"}");
+    let answer = handle(
+        &Request {
+            method: "POST".into(),
+            url: format!("/__campus/vault/{id}/op"),
+            headers: vec![("x-campus-capability".into(), TOKEN.into())],
+            body,
+        },
+        &f.sessions,
+        &f.options,
+    );
+    assert_eq!(
+        (answer.status, answer.json_body()["error"].as_str()),
+        (400, Some("invalid JSON"))
+    );
+    assert!(!f.home.join("Campus/a.md").exists());
 }

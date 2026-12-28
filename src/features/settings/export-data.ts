@@ -1,3 +1,4 @@
+import type { StudyData } from '@/domain/study-data'
 import type {
   AcademicContext,
   AcademicItem,
@@ -29,6 +30,8 @@ export interface CampusExport {
   manualSubjects: ManualSubject[]
   items: AcademicItem[]
   resources: Resource[]
+  /** Goals, sittings, week and lessons. */
+  study: StudyData
 }
 
 export function buildExport(
@@ -47,8 +50,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const day = (now: Date) =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 
-export function exportFileName(now: Date): string {
-  return `campus-mis-datos-${day(now)}.json`
+export function exportFileName(now: Date, extension: 'json' | 'zip' = 'json'): string {
+  return `campus-mis-datos-${day(now)}.${extension}`
 }
 
 export function calendarFileName(now: Date): string {

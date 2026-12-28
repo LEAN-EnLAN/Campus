@@ -189,6 +189,22 @@ describe('FolderPicker', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
+  it('gives the focus back to what opened it', async () => {
+    const opener = document.body.appendChild(document.createElement('button'))
+    opener.focus()
+    const { unmount } = render(
+      <FolderPicker
+        listFolders={async () => listing('/home/ana')}
+        onChoose={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(await filter()).toHaveFocus()
+    unmount()
+    expect(opener).toHaveFocus()
+    opener.remove()
+  })
+
   it('a refused folder gets one plain sentence and the same answer for every reason', async () => {
     const user = userEvent.setup()
     const listFolders = vi.fn(async (path?: string) => {

@@ -4,11 +4,10 @@
  *
  * The model (rounded-rect distance field, a bevel that bends what is behind it,
  * a different bend per colour channel, light on the rim) is adapted from
- * LiquidGlass by ybouane, MIT. The pane's edge (Snell's
- * law over a quarter-round rim, twelve wavelengths, the inner lip) is adapted from
- * Glass Icon Reveal by zanwei, MIT. See THIRD_PARTY_NOTICES.md. LiquidGlass photographs the
- * page to know what is behind the glass; here it is always our own scene, so there
- * is nothing to capture and nothing runs while nothing moves.
+ * LiquidGlass by ybouane, MIT. The pane's bend (Snell's law over a quarter-round rim)
+ * is adapted from Glass Icon Reveal by zanwei, MIT. See THIRD_PARTY_NOTICES.md. LiquidGlass
+ * photographs the page to know what is behind the glass; here it is always our own
+ * scene, so there is nothing to capture and nothing runs while nothing moves.
  */
 export const VERTEX = `
 attribute vec2 a_pos;
@@ -104,16 +103,9 @@ float sdf(vec2 p) {
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - u_radius;
 }
 
-// The visible spectrum, red (0) to violet (1).
-float peak(float x, float c, float w) { float d = (x - c) / w; return exp(-0.5 * d * d); }
-vec3 spectrum(float x) {
-  return vec3(peak(x, 0.34, 0.20) + 0.08 * peak(x, 0.93, 0.05), peak(x, 0.58, 0.10), peak(x, 0.80, 0.11));
-}
-float line(float x, float c, float w) { return peak(x, c, w); }
-
 void main() {
   float d = -sdf(v_px);
-  float mask = smoothstep(-0.5, 0.75, d);
+  float mask = smoothstep(-0.35, 0.45, d);
   if (mask <= 0.0) { gl_FragColor = vec4(0.0); return; }
   vec2 e = vec2(0.75, 0.0);
   vec2 n = vec2(sdf(v_px + e.xy) - sdf(v_px - e.xy), sdf(v_px + e.yx) - sdf(v_px - e.yx));
@@ -121,54 +113,22 @@ void main() {
 
   // A slab standing over the cloth, its edge a quarter round. A sight line straight
   // down bends inwards by Snell's law: deepest at the rim, nothing on the face.
-  float t = clamp(d / u_bevel, 0.0, 1.0);
-  float rise = clamp(1.0 - t, 0.0, 0.995);
+  float rise = clamp(1.0 - d / u_bevel, 0.0, 0.995);
   float height = u_bevel * (1.1 + sqrt(1.0 - rise * rise));
   float into = asin(rise);
-  // Corners curve both ways, so they draw in from deeper and spread colour wider.
-  float corner = smoothstep(0.1, 0.9, 4.0 * n.x * n.x * n.y * n.y);
-  float reach = height * (1.0 + 0.8 * corner);
-  vec2 along = vec2(-n.y, n.x) * corner * u_bevel * 0.9 * rise * rise;
-  vec3 seen = vec3(0.0), weight = vec3(0.0);
-  for (int i = 0; i < 12; i++) {
-    float hue = (float(i) + 0.5) / 12.0;
-    float eta = 1.5 + 0.17 * (1.0 - 2.0 * hue);
-    float off = reach * tan(into - asin(rise / eta));
-    off /= 1.0 + off / (u_bevel * 7.0);
-    vec2 smear = along * (fract(float(i) * 0.618034 + 0.31) - 0.5);
-    vec3 w = spectrum(hue);
-    seen += seen_at(u_scene, at(v_px - n * off + smear)).rgb * w;
-    weight += w;
-  }
-  seen /= weight;
-  float grey = dot(seen, vec3(0.2126, 0.7152, 0.0722));
-  seen = clamp(grey + (seen - grey) * mix(1.5, 1.1, u_dark), 0.0, 1.0);
-  vec3 soft = seen_at(u_soft, at(v_px)).rgb;
-  float edge = 1.0 - t;
-  vec3 behind = mix(soft, seen, 0.25 + 0.75 * smoothstep(0.0, 0.5, edge));
-  vec3 col = mix(behind, u_surface, u_fill * (1.0 - 0.85 * pow(edge, 1.6)));
+  float off = height * tan(into - asin(rise / 1.5));
+  off /= 1.0 + off / (u_bevel * 7.0);
+  vec3 seen = seen_at(u_scene, at(v_px - n * off));
+  vec3 soft = seen_at(u_soft, at(v_px));
+  // One face from rim to rim: the bend fades into it and nothing marks where.
+  vec3 col = mix(mix(soft, seen, 0.25 + 0.6 * rise * rise), u_surface, u_fill);
 
-  vec2 lamp = normalize(u_light);
-  float facing = dot(n, lamp);
-  float lit = pow(max(facing, 0.0), 1.4) + 0.6 * pow(max(-facing, 0.0), 2.2);
-
-  // The thick of the glass: a soft white band just inside the rim, by day.
-  float thick = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.30, 0.62, t));
-  col = mix(col, vec3(1.0), thick * mix(0.46, 0.0, u_dark));
-  // A cool fresnel climb towards the steep edge, by night.
-  col += u_dark * vec3(0.90, 0.92, 0.95) * pow(edge, 3.2) * (0.05 + 0.22 * lit);
-
-  // The hairline: bright towards the lamp and across from it, shade elsewhere.
-  float hair = line(d, 1.0, 0.62);
-  col += hair * (0.06 + lit * mix(0.55, 0.62, u_dark));
-  col -= (1.0 - u_dark) * line(d, 0.6, 0.75) * (1.0 - min(lit, 1.0)) * 0.17;
-  // A second, fainter step where the round meets the face. Gone before the face itself:
-  // there the nearest side changes along the diagonals, and any light left draws them.
-  col += line(t, 0.86, 0.04) * (0.15 + lit) * mix(0.045, 0.04, u_dark);
-
-  // The lamp itself, in the corner it comes through. White: the colour is for the marks.
-  float glint = corner * pow(max(facing, 0.0), 3.0) + 0.6 * corner * pow(max(-facing, 0.0), 3.0);
-  col += line(t, 0.29, 0.10) * glint * mix(-0.08, 0.14, u_dark);
+  // One edge, and it is the light on it: brightest towards the lamp and, fainter,
+  // across from it. By day the line around it is the stylesheet's (--glass-edge).
+  float facing = dot(n, normalize(u_light));
+  float lit = pow(max(facing, 0.0), 1.4) + 0.5 * pow(max(-facing, 0.0), 2.0);
+  float hair = exp(-0.5 * pow((d - 0.4) / 0.4, 2.0));
+  col = mix(col, vec3(1.0), hair * mix(0.35 + 0.65 * min(lit, 1.0), 0.10 + 0.20 * lit, u_dark));
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0) * mask, mask);
 }`
@@ -181,9 +141,10 @@ uniform float u_sway;
 
 void main() {
   float radius = u_size.x * 0.5;
-  vec2 p = (v_px - radius) / (radius - 1.0);
+  // To the very edge of its box: short of it, the box's shadow leaves a pale ring.
+  vec2 p = (v_px - radius) / (radius + 0.1);
   float r = length(p);
-  float mask = 1.0 - smoothstep(1.0 - 1.6 / radius, 1.0, r);
+  float mask = 1.0 - smoothstep(1.0 - 0.7 / radius, 1.0, r);
   if (mask <= 0.0) { gl_FragColor = vec4(0.0); return; }
   float z = sqrt(max(0.0, 1.0 - r * r));
   vec3 n = vec3(p, z);
@@ -220,15 +181,16 @@ void main() {
 
   float fresnel = pow(1.0 - z, 3.0);
   col = mix(col, vec3(mix(0.80, 0.98, 1.0 - u_dark)), fresnel * mix(0.34, 0.24, u_dark));
-  col -= (1.0 - u_dark) * smoothstep(0.90, 1.0, r) * (0.55 - 0.45 * dot(p, lamp)) * 0.20;
 
-  // A window high on the glass, a pin of light, and the rim.
+  // A window high on the glass, a pin of light, and its one edge: light by night, and
+  // by day the shade of the far side, like the line around a pane.
   vec2 q = p - lamp * 0.66;
   vec2 along = vec2(-lamp.y, lamp.x);
   float window = smoothstep(1.0, 0.0, length(vec2(dot(q, along) / 0.42, dot(q, lamp) / 0.13)));
   col += window * mix(0.75, 0.30, u_dark);
   col += pow(max(dot(n, normalize(vec3(lamp * 0.8, 0.9))), 0.0), 90.0) * 0.35;
-  col += smoothstep(0.965, 0.992, r) * pow(abs(dot(p, lamp)), 1.5) * mix(0.5, 0.45, u_dark);
+  float hair = smoothstep(1.0 - 1.5 / radius, 1.0 - 0.7 / radius, r);
+  col += hair * mix(-0.10 - 0.10 * max(-dot(p, lamp), 0.0), 0.10 + 0.34 * pow(abs(dot(p, lamp)), 1.5), u_dark);
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0) * mask, mask);
 }`
@@ -312,5 +274,182 @@ void main() {
     a = a * (1.0 - wet) + wet;
   }
   col += (hash(floor(v_px) + 0.5) - 0.5) * 0.007 * a;
+  gl_FragColor = vec4(clamp(col, 0.0, a), a);
+}`
+
+/**
+ * The sky of the study hours: one sky, in the light of the hour that was picked. The sun
+ * and the moon are both in it, where the page has their buttons; the pane over the hours
+ * bends what is behind it, like every other. It thins out to nothing at its foot.
+ */
+export const DAYLIGHT = `
+precision highp float;
+varying vec2 v_px;
+uniform vec2 u_size;
+uniform vec3 u_part;
+uniform vec2 u_sun;
+uniform vec2 u_moon;
+uniform vec2 u_disc;
+uniform vec2 u_words;
+uniform vec2 u_words_half;
+uniform vec2 u_lens;
+uniform vec2 u_lens_half;
+uniform float u_radius;
+uniform float u_phase;
+uniform float u_time;
+uniform vec2 u_fade;
+uniform float u_dark;
+${NOISE}
+float billow(vec2 p) {
+  float sum = 0.0, size = 0.5;
+  p = mat2(0.80, 0.60, -0.60, 0.80) * p;
+  for (int i = 0; i < 5; i++) {
+    sum += size * noise(p);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
+    size *= 0.5;
+  }
+  return sum;
+}
+float clouds(vec2 p) {
+  vec2 bend = vec2(noise(p * 0.9 + 4.0), noise(p * 0.9 + 17.0)) - 0.5;
+  return billow(p + bend * 0.8);
+}
+vec3 air(float h) {
+  vec3 day = mix(vec3(0.07, 0.29, 0.70), vec3(0.20, 0.49, 0.88), smoothstep(0.05, 0.70, h));
+  // Over a dark page a pale foot would thin out into grey.
+  day = mix(day, mix(vec3(0.70, 0.86, 0.98), vec3(0.34, 0.60, 0.93), u_dark), smoothstep(0.52, 1.0, h));
+  vec3 dusk = mix(vec3(0.13, 0.17, 0.44), vec3(0.52, 0.30, 0.54), smoothstep(0.0, 0.58, h));
+  dusk = mix(dusk, vec3(0.96, 0.50, 0.38), smoothstep(0.38, 0.80, h));
+  dusk = mix(dusk, vec3(1.0, 0.74, 0.46), smoothstep(0.74, 1.0, h));
+  vec3 night = mix(vec3(0.020, 0.030, 0.095), vec3(0.065, 0.095, 0.250), smoothstep(0.0, 0.7, h));
+  night = mix(night, vec3(0.190, 0.235, 0.470), smoothstep(0.55, 1.0, h));
+  return day * u_part.x + dusk * u_part.y + night * u_part.z;
+}
+float stars(vec2 px) {
+  // The whole vault turns with the hour.
+  px += vec2(-u_time * 0.10, u_time * 0.02);
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float cell = i == 0 ? 17.0 : 41.0;
+    vec2 id = floor(px / cell);
+    vec2 at = (vec2(hash(id + 1.7), hash(id + 9.2)) * 0.8 + 0.1) * cell;
+    float own = hash(id + 4.4);
+    float size = (i == 0 ? 0.55 : 0.95) * (0.7 + 0.6 * own);
+    float d = length(px - id * cell - at);
+    sum += exp(-d * d / (size * size)) * pow(own, i == 0 ? 3.0 : 1.6);
+  }
+  return sum;
+}
+
+vec3 sky(vec2 px) {
+  float h = clamp(px.y / u_fade.y, 0.0, 1.0);
+  vec3 col = air(h);
+  // Behind the words: no stars, no clouds, and the glow of the sun held back.
+  vec2 off = max(abs(px - u_words) - u_words_half, 0.0);
+  float words = exp(-dot(off, off) / 420.0);
+  // The light has to give way slowly, or it looks cut.
+  float hush = exp(-dot(off, off) / 3600.0);
+
+  vec2 to_sun = px - u_sun;
+  float far = length(to_sun);
+  vec3 warm = vec3(1.0, 0.93, 0.76) * u_part.x + vec3(1.0, 0.58, 0.30) * u_part.y + vec3(0.62, 0.26, 0.34) * u_part.z;
+  // Light in the air: round high up, spread along the ground when it is low.
+  float round_glow = exp(-far / (u_disc.x * 2.1));
+  float corona = exp(-max(0.0, far - u_disc.x * 0.8) / (u_disc.x * 0.42)) * u_part.x;
+  float low_glow = exp(-length(to_sun * vec2(0.42, 1.25)) / (u_disc.x * 1.9));
+  float glow = round_glow * (0.62 * u_part.x + 0.45 * u_part.y) + low_glow * (0.18 * u_part.x + 0.75 * u_part.y + 0.72 * u_part.z);
+  col = mix(col, warm, clamp(glow * (1.0 - 0.72 * hush), 0.0, 0.9));
+  col = mix(col, vec3(1.0, 0.97, 0.88), corona * 0.7);
+
+  float moon_far = length(px - u_moon);
+  col += vec3(0.42, 0.50, 0.78) * (exp(-moon_far / (u_disc.y * 1.7)) * 0.46 + exp(-moon_far / (u_disc.y * 5.0)) * 0.20) * u_part.z;
+
+  float behind = smoothstep(u_disc.y - 0.6, u_disc.y + 3.0, moon_far);
+  col += vec3(0.92, 0.95, 1.0) * stars(px) * behind * (u_part.z + 0.22 * u_part.y) * (1.0 - smoothstep(0.55, 1.0, h)) * (1.0 - words);
+
+  // The sun: a white core by day, a red coal at the end of it.
+  // Too bright by day to have an edge.
+  float soft = 0.8 + 7.0 * u_part.x;
+  float disc = 1.0 - smoothstep(u_disc.x - soft, u_disc.x + 0.5 + 1.5 * u_part.x, far);
+  float down = clamp(to_sun.y / u_disc.x * 0.5 + 0.5, 0.0, 1.0);
+  vec3 face = vec3(1.0, 0.985, 0.93) * u_part.x
+    + mix(vec3(1.0, 0.90, 0.62), vec3(1.0, 0.54, 0.36), down) * u_part.y
+    + mix(vec3(0.96, 0.54, 0.40), vec3(0.66, 0.26, 0.38), down) * u_part.z;
+  // Setting, its lower half is already lost in the haze.
+  disc *= 1.0 - (0.35 * u_part.y + 0.95 * u_part.z) * smoothstep(0.30, 0.95, down);
+  col = mix(col, face, disc);
+
+  // The moon, lit from where the sun really is tonight. By day it is paper on the blue.
+  vec2 q = (px - u_moon) / u_disc.y;
+  float r = length(q);
+  if (r < 1.1) {
+    float z = sqrt(max(0.0, 1.0 - r * r));
+    vec3 n = vec3(q, z);
+    float turn = 6.28318 * u_phase;
+    float light = smoothstep(-0.06, 0.34, dot(n, vec3(-sin(turn), 0.0, -cos(turn))));
+    float seas = smoothstep(0.42, 0.68, noise(q * 1.9 + 3.3) * 0.72 + noise(q * 4.6 + 8.0) * 0.28);
+    float dust = noise(q * 9.0 + 2.0);
+    vec3 ground = vec3(0.985, 0.975, 0.94) * (1.0 - 0.20 * seas - 0.07 * dust) * (0.80 + 0.20 * z);
+    vec3 dim = col * 0.82 + vec3(0.045, 0.055, 0.10);
+    vec3 by_night = mix(dim, ground, light);
+    vec3 by_day = mix(col, vec3(1.0), light * (0.68 - 0.22 * seas));
+    float edge = 1.0 - smoothstep(1.0 - 1.0 / u_disc.y, 1.0 + 0.4 / u_disc.y, r);
+    col = mix(col, mix(by_day, by_night, clamp(u_part.z + 0.6 * u_part.y, 0.0, 1.0)), edge);
+  }
+
+  // Clouds run past as the hours do.
+  vec2 p = (px - vec2(u_time * 0.55, 0.0)) / vec2(250.0, 92.0) + vec2(3.7, 1.4);
+  float thick = clouds(p);
+  float least = mix(0.57, 0.43, smoothstep(0.25, 1.0, h));
+  float body = smoothstep(least, least + 0.26, thick);
+  vec2 aim = u_part.z > 0.5 ? u_moon - px : u_sun - px;
+  float lit = clamp(0.5 + (thick - clouds(p + normalize(aim + 0.01) * vec2(0.10, 0.16))) * 3.2, 0.0, 1.0);
+  vec3 shade = vec3(0.68, 0.79, 0.93) * u_part.x + vec3(0.42, 0.25, 0.46) * u_part.y + vec3(0.075, 0.095, 0.21) * u_part.z;
+  vec3 crest = vec3(1.0) * u_part.x + vec3(1.0, 0.70, 0.52) * u_part.y + vec3(0.30, 0.36, 0.60) * u_part.z;
+  float veil = body * (0.80 * u_part.x + 0.72 * u_part.y + 0.62 * u_part.z);
+  // They thin out in front of the two of them: neither is ever lost.
+  veil *= 1.0 - 0.95 * words;
+  veil *= 1.0 - 0.7 * u_dark * smoothstep(u_fade.x, u_fade.y, px.y);
+  veil *= 1.0 - 0.75 * exp(-far * far / (u_disc.x * u_disc.x * 2.2));
+  veil *= 1.0 - 0.80 * exp(-moon_far * moon_far / (u_disc.y * u_disc.y * 2.2));
+  return mix(col, mix(shade, crest, lit), veil);
+}
+
+float sdf(vec2 p) {
+  vec2 q = abs(p - u_lens) - u_lens_half + u_radius;
+  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - u_radius;
+}
+
+void main() {
+  float d = -sdf(v_px);
+  float inside = smoothstep(-0.35, 0.45, d);
+  float there = 1.0 - smoothstep(u_fade.x, u_fade.y, v_px.y);
+  vec3 col = sky(v_px);
+  float a = there;
+
+  // What the pane leaves under it.
+  float shadow = exp(-max(0.0, sdf(v_px - vec2(0.0, 7.0))) / 8.0) * mix(0.20, 0.42, u_dark) * (1.0 - inside);
+  col *= a * (1.0 - shadow);
+  a = a + shadow * (1.0 - a);
+
+  if (inside > 0.0) {
+    vec2 e = vec2(0.75, 0.0);
+    vec2 n = vec2(sdf(v_px + e.xy) - sdf(v_px - e.xy), sdf(v_px + e.yx) - sdf(v_px - e.yx));
+    n /= max(length(n), 0.0001);
+    float bevel = 13.0;
+    float rise = clamp(1.0 - d / bevel, 0.0, 0.995);
+    float off = bevel * (1.1 + sqrt(1.0 - rise * rise)) * tan(asin(rise) - asin(rise / 1.5));
+    off /= 1.0 + off / (bevel * 7.0);
+    // A lens: the sky over it comes down into it, a little larger.
+    vec3 seen = sky(v_px + n * off * 1.6 - vec2(0.0, 26.0));
+    vec3 pane = mix(seen, vec3(1.0), 0.17);
+    float facing = dot(n, normalize(vec2(-0.55, -0.83)));
+    float light = pow(max(facing, 0.0), 1.4) + 0.5 * pow(max(-facing, 0.0), 2.0);
+    float hair = exp(-0.5 * pow((d - 0.5) / 0.45, 2.0));
+    pane = mix(pane, vec3(1.0), hair * (0.34 + 0.60 * min(light, 1.0)));
+    col = mix(col, pane, inside);
+    a = mix(a, 1.0, inside);
+  }
+  col += (hash(floor(v_px * 2.0) + 0.5) - 0.5) * 0.010 * a;
   gl_FragColor = vec4(clamp(col, 0.0, a), a);
 }`

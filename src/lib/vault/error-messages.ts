@@ -25,13 +25,15 @@ const MESSAGES: Record<VaultErrorCode, string> = {
   symlink_unreadable: 'Esa ruta pasa por un enlace simbólico que no pudimos leer.',
   root_unreadable: 'No pudimos leer tu carpeta: revisá que siga ahí.',
 
-  not_found: 'Eso ya no está en tu carpeta: se movió o se eliminó.',
+  not_found: 'Eso ya no está en tu cuaderno: se movió o se eliminó.',
   already_exists: 'Ya existe una nota con ese nombre.',
   destination_exists: 'Ya existe algo con ese nombre.',
-  conflict_changed: 'Este archivo cambió fuera de Campus.',
+  conflict_changed: 'Esto cambió en otro lado.',
   conflict_missing: 'Esta nota se movió o se eliminó.',
   permission_denied: 'Campus no tiene permiso para hacer eso en esa carpeta.',
-  io_error: 'No pudimos completar la operación en tu carpeta: probá de nuevo.',
+  io_error: 'No pudimos completar la operación en tu cuaderno: probá de nuevo.',
+  not_text: 'Campus no lo puede leer como texto y lo dejó como estaba.',
+  too_large: 'Pesa más de 20 MB.',
 
   folder_not_absolute: 'La ruta tiene que ser completa, desde la raíz del disco.',
   folder_not_found: 'No encontramos esa carpeta. Revisá la ruta.',
@@ -39,12 +41,12 @@ const MESSAGES: Record<VaultErrorCode, string> = {
   folder_outside_roots:
     'Esa carpeta queda fuera de las que Campus puede abrir: elegí una dentro de tu carpeta personal.',
 
-  unauthorized: 'Campus no pudo conectarse con tu carpeta: recargá la página.',
+  unauthorized: 'Campus perdió la conexión con tu cuaderno: probá de nuevo.',
   origin_not_allowed: 'Campus no pudo conectarse con tu carpeta: recargá la página.',
-  unknown_vault: 'La sesión de tu carpeta se cerró: recargá la página para volver a abrirla.',
-  bad_request: 'No pudimos completar la operación en tu carpeta: probá de nuevo.',
+  unknown_vault: 'Campus perdió la conexión con tu cuaderno: probá de nuevo.',
+  bad_request: 'No pudimos completar la operación en tu cuaderno: probá de nuevo.',
   unavailable: 'No pudimos comunicarnos con el servidor de Campus: probá de nuevo.',
-  unknown: 'No pudimos completar la operación en tu carpeta: probá de nuevo.',
+  unknown: 'No pudimos completar la operación en tu cuaderno: probá de nuevo.',
 }
 
 export function vaultErrorText(code: VaultErrorCode): string {

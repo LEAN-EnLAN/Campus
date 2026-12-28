@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { MaskedDateInput } from '@/components/ui/masked-date-input'
-import { MaskedTimeInput } from '@/components/ui/masked-time-input'
+import { MaskedInput } from '@/components/ui/masked-input'
 import {
   maskDateDigits,
   maskTimeDigits,
@@ -28,7 +28,7 @@ function TimeHarness() {
   return (
     <>
       <label htmlFor="t">Hora</label>
-      <MaskedTimeInput id="t" value={value} onChange={setValue} />
+      <MaskedInput id="t" mask={maskTimeDigits} value={value} onChange={setValue} />
     </>
   )
 }
@@ -251,14 +251,7 @@ describe('MaskedDateInput', () => {
   })
 })
 
-describe('MaskedTimeInput', () => {
-  it('has the numeric keyboard and the placeholder', () => {
-    render(<TimeHarness />)
-    const input = screen.getByLabelText('Hora')
-    expect(input).toHaveAttribute('inputmode', 'numeric')
-    expect(input).toHaveAttribute('placeholder', 'hh:mm')
-  })
-
+describe('MaskedInput with the mask of an hour', () => {
   it.each([
     ['0930', '09:30'],
     ['930', '9:30'],

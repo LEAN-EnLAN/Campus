@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type {
   AcademicContext,
@@ -108,7 +108,7 @@ function setup(store: Store, delayMs = 0) {
       <BackendProvider backend={backend}>{children}</BackendProvider>
     </QueryClientProvider>
   )
-  return { wrapper, calls, client }
+  return { wrapper, calls, client, backend }
 }
 
 describe('useAcademicPlan with a manual career', () => {
@@ -160,6 +160,29 @@ describe('useAcademicPlan with a manual career', () => {
     await waitFor(() => expect(result.current.views).toHaveLength(1))
     expect(result.current.views[0]!.id).toBe('real')
   })
+})
+
+it('keeps the plan on screen when a later refresh fails', async () => {
+  const { wrapper, client, backend } = setup({
+    context: context(),
+    states: [],
+    manual: [],
+    subjects: [subjectOf('real')],
+  })
+  const { result } = renderHook(() => useAcademicPlan(), { wrapper })
+  await waitFor(() => expect(result.current.views).toHaveLength(1))
+
+  const states = vi
+    .spyOn(backend.academic, 'subjectStates')
+    .mockRejectedValue(new Error('Sin respuesta'))
+  await act(async () => {
+    await client.refetchQueries()
+    // The hooks hear of it a tick later.
+    await new Promise((heard) => setTimeout(heard, 20))
+  })
+  expect(states).toHaveBeenCalled()
+  expect(result.current.views).toHaveLength(1)
+  expect(result.current.error).toBeNull()
 })
 
 describe('setting statuses', () => {

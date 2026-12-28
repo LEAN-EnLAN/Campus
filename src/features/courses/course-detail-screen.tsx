@@ -1,48 +1,40 @@
 import { Link } from '@tanstack/react-router'
-import {
-  BookOpenText,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  GitFork,
-  Plus,
-} from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, GitFork, LockOpen, Plus } from 'lucide-react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 
+import { ArtIcon } from '@/components/art/icon'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
 import { QuickCapture, type QuickCaptureValues } from '@/components/quick-capture'
-import { StatusPicker } from '@/components/status-picker'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { statusLabel } from '@/domain/status-groups'
+import { Button } from '@/components/ui/button'
 import {
-  courseSummary,
+  calendarDaysUntil,
+  courseOrder,
   courseTimeline,
   relativeDayLabel,
-  calendarDaysUntil,
+  type CourseBlock,
 } from '@/domain/course-summary'
-import { ENTRY_OPTIONS, entryValueOf, type EntryOption } from '@/domain/progress-entry'
+import { finalBlockers } from '@/domain/requirements'
+import { finalWindow } from '@/domain/study-rules'
 import type { AcademicItem, SubjectView } from '@/domain/types'
 import { OrderConflictNote } from '@/features/academic/order-conflict-note'
-import { useAcademicPlan, useSetSubjectStatus } from '@/features/academic/queries'
+import { useAcademicPlan } from '@/features/academic/queries'
+import { SubjectStatusControl } from '@/features/academic/subject-status-control'
 import {
   CorrelativasPanel,
   UnlocksList,
   correlativasNote,
 } from '@/features/courses/correlativas-panel'
-import { CourseFacts } from '@/features/courses/course-facts'
 import { CourseMaterial } from '@/features/courses/course-material'
+import { CourseNow } from '@/features/courses/course-now'
 import { CourseSection } from '@/features/courses/course-section'
+import { CursadaQuestion } from '@/features/courses/cursada-review'
 import { SubjectDateRow } from '@/features/courses/subject-dates'
 import { SubjectNotes } from '@/features/courses/subject-notes'
+import { windowSentence } from '@/features/finals/finals-model'
 import { useAcademicItems, useCreateAcademicItem, useResources } from '@/features/items/queries'
 import { useCompleteItem } from '@/features/items/use-complete-item'
 import { useItemActions } from '@/features/items/use-item-actions'
-
-/** Every stored status, in the order of an academic year; Desaprobada last. */
-const STATUS_OPTIONS: readonly EntryOption[] = [
-  ...ENTRY_OPTIONS,
-  { value: 'failed', label: 'Desaprobada', hint: 'Rendiste el final y no lo aprobaste' },
-]
+import { useRadarClock } from '@/features/radar/use-radar'
 
 const TERM_LABEL = { anual: 'Anual', '1c': '1° cuatrimestre', '2c': '2° cuatrimestre' } as const
 
@@ -58,7 +50,8 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
   )
   const itemActions = useItemActions({ subjects: plan.views, items: itemsQuery.data ?? [] })
   const [captureOpen, setCaptureOpen] = useState(false)
-  const [now] = useState(() => new Date())
+  // A page left open overnight still counts the days right.
+  const now = useRadarClock()
 
   const subject = plan.subjectById.get(courseId)
   const items = useMemo(
@@ -71,7 +64,14 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
   )
 
   if (plan.isLoading) return <LoadingRows rows={6} />
-  if (plan.error) return <ErrorState error={plan.error} />
+  if (plan.error) {
+    return (
+      <div className="course-screen">
+        <BackLink />
+        <ErrorState error={plan.error} onRetry={plan.refetch} illustration="gentle-error" />
+      </div>
+    )
+  }
 
   if (!subject) {
     return (
@@ -104,82 +104,54 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
     setCaptureOpen(true)
   }
 
-  const summary = courseSummary({
-    subject,
-    items,
-    materialCount: resources.length,
-    prerequisitesKnown: plan.prerequisitesKnown,
-    now,
-  })
   const unlocks = subject.unlocks
     .map((id) => plan.subjectById.get(id))
     .filter((s): s is SubjectView => s !== undefined)
+  const owesFinal = subject.status === 'regularized'
 
-  return (
-    <div className="course-screen">
-      <CourseHeader subject={subject} onAdd={openCapture} />
-
-      <CourseFacts summary={summary} />
-
-      <div className="course-sections">
-        <CourseSection id="fechas" icon={<CalendarDays />} title="Próximas fechas">
-          {/* A failed fetch is not an empty list: telling the student "no tenés nada"
-          here makes them re-add an entrega they already had. */}
-          {itemsQuery.error ? (
-            <ErrorState
-              title="No pudimos cargar tus fechas"
-              error={itemsQuery.error as Error}
-              onRetry={() => void itemsQuery.refetch()}
-            />
-          ) : itemsQuery.isLoading ? (
-            <LoadingRows rows={2} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              quiet
-              className="[&_img]:max-w-36"
-              illustration="course-tasks-empty"
-              title="No tenés nada anotado para esta materia."
-              action={
-                <Button variant="secondary" onClick={openCapture}>
-                  <Plus aria-hidden="true" />
-                  Anotar la primera fecha
-                </Button>
-              }
-            />
-          ) : (
-            <CourseDates
-              items={items}
-              now={now}
-              rowProps={(item) => ({
-                onToggle: (done) => completion.complete(item, done),
-                togglePending: completion.isPending(item.id),
-                onShare: () => void itemActions.share(item),
-                onDownloadIcs: () => itemActions.downloadIcs(item),
-                onEdit: () => itemActions.edit(item),
-                onDelete: () => itemActions.remove(item),
-              })}
-            />
-          )}
-        </CourseSection>
-
-        <CourseSection id="correlativas" icon={<GitFork />} title="Correlativas">
-          <div className="flex flex-col gap-6">
-            {subject.requirements.length > 0 ? (
-              <CorrelativasPanel subject={subject} subjectById={plan.subjectById} />
-            ) : (
-              <p className="course-quiet">
-                {/* Saying "no te falta ninguna" when we never had the graph would be
-                asserting an academic fact we do not have. */}
-                {correlativasNote(subject, plan.prerequisitesKnown)}
-              </p>
-            )}
-            <UnlocksList unlocks={unlocks} />
-          </div>
-        </CourseSection>
-
-        {/* Local folder only: the component renders nothing without one. */}
-        <SubjectNotes subject={subject} />
-
+  const blocks: Record<CourseBlock, ReactNode> = {
+    fechas: (
+      <CourseSection
+        id="fechas"
+        icon={<CalendarDays />}
+        title="Fechas"
+        all="/calendar"
+        action={
+          <Button size="sm" onClick={openCapture}>
+            <Plus aria-hidden="true" />
+            {owesFinal ? 'Agendar final' : 'Agregar fecha'}
+          </Button>
+        }
+      >
+        {/* A failed fetch is not an empty list: telling the student "no tenés nada"
+        here makes them re-add an entrega they already had. */}
+        {itemsQuery.error && !itemsQuery.data ? (
+          <ErrorState
+            quiet
+            title="No pudimos cargar tus fechas"
+            error={itemsQuery.error as Error}
+            onRetry={() => void itemsQuery.refetch()}
+          />
+        ) : itemsQuery.isLoading ? (
+          <LoadingRows rows={2} />
+        ) : items.length === 0 ? null : (
+          <CourseDates
+            items={items}
+            now={now}
+            rowProps={(item) => ({
+              onToggle: (done) => completion.complete(item, done),
+              togglePending: completion.isPending(item.id),
+              onShare: () => void itemActions.share(item),
+              onDownloadIcs: () => itemActions.downloadIcs(item),
+              onEdit: () => itemActions.edit(item),
+              onDelete: () => itemActions.remove(item),
+            })}
+          />
+        )}
+      </CourseSection>
+    ),
+    material: (
+      <>
         <CourseMaterial
           courseId={courseId}
           resources={resources}
@@ -187,6 +159,46 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
           error={(resourcesQuery.error as Error | null) ?? null}
           onRetry={() => void resourcesQuery.refetch()}
         />
+        {/* Local folder only: the component renders nothing without one. */}
+        <SubjectNotes subject={subject} />
+      </>
+    ),
+    correlativas: (
+      <CourseSection id="correlativas" icon={<GitFork />} title="Correlativas">
+        {subject.requirements.length > 0 ? (
+          <CorrelativasPanel subject={subject} subjectById={plan.subjectById} />
+        ) : (
+          <p className="course-quiet">
+            {/* Saying "no te falta ninguna" when we never had the graph would be
+            asserting an academic fact we do not have. */}
+            {correlativasNote(subject, plan.prerequisitesKnown)}
+          </p>
+        )}
+      </CourseSection>
+    ),
+    habilita:
+      unlocks.length > 0 ? (
+        <CourseSection id="habilita" icon={<LockOpen />} title="Habilita">
+          <UnlocksList unlocks={unlocks} />
+        </CourseSection>
+      ) : null,
+  }
+  const order = courseOrder(subject.status)
+  const column = (ids: readonly CourseBlock[]) => (
+    <div className="course-column">
+      {ids.map((id) => (
+        <Fragment key={id}>{blocks[id]}</Fragment>
+      ))}
+    </div>
+  )
+
+  return (
+    <div className="course-screen">
+      <CourseHeader subject={subject} now={now} prerequisitesKnown={plan.prerequisitesKnown} />
+      <CourseNow subjectId={courseId} items={items} now={now} />
+      <div className="course-columns">
+        {column(order.main)}
+        {column(order.side)}
       </div>
 
       <QuickCapture
@@ -195,6 +207,7 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
         subjects={plan.views}
         items={itemsQuery.data ?? []}
         defaultSubjectId={courseId}
+        defaultKind={owesFinal ? 'final' : undefined}
         onSubmit={handleCapture}
         isPending={createItem.isPending}
         error={createItem.error ? (createItem.error as Error).message : null}
@@ -205,65 +218,41 @@ export function CourseDetailScreen({ courseId }: { courseId: string }) {
   )
 }
 
-function CourseHeader({ subject, onAdd }: { subject: SubjectView; onAdd: () => void }) {
-  const setStatus = useSetSubjectStatus()
-  // Derived statuses (available/blocked/pending) are not stored: the picker reads
-  // "Sin marcar", and the meta line says what the plan derived.
-  const derived =
-    subject.status === 'available' || subject.status === 'blocked'
-      ? statusLabel(subject.status)
-      : null
+function CourseHeader({
+  subject,
+  now,
+  prerequisitesKnown,
+}: {
+  subject: SubjectView
+  now: Date
+  prerequisitesKnown: boolean
+}) {
   const meta = [
     `${subject.yearLevel}° año`,
     TERM_LABEL[subject.term],
     subject.grade !== null ? `Nota ${subject.grade}` : null,
-    derived,
+    subject.status === 'regularized'
+      ? windowSentence(
+          finalWindow(subject, now),
+          prerequisitesKnown && finalBlockers(subject).length === 0,
+        )
+      : null,
   ].filter(Boolean)
 
   return (
     <header className="course-head">
       <BackLink />
-      <div className="course-head-main">
-        <span aria-hidden="true" className="course-glyph">
-          <BookOpenText />
-        </span>
-        <div className="course-head-text">
-          <h1 className="course-title">{subject.name}</h1>
-          <p className="course-meta">{meta.join(' · ')}</p>
-        </div>
-        <div className="course-head-actions">
-          <Link to="/calendar" className={buttonVariants({ variant: 'outline' })}>
-            <CalendarDays aria-hidden="true" className="size-4" />
-            <span>Calendario</span>
-          </Link>
-          <Button variant="primary" onClick={onAdd}>
-            <Plus aria-hidden="true" />
-            Agregar entrega
-          </Button>
-        </div>
+      <h1 className="course-title">{subject.name}</h1>
+      <div className="course-meta">
+        {/* CAP-PLAN-002 — changing this recalculates dependants in the domain. */}
+        <SubjectStatusControl variant="pill" subject={subject} />
+        <p>{meta.join(' · ')}</p>
+        <Link to="/aprender" search={{ materia: subject.id }} className="course-learn group">
+          <ArtIcon name="aprender" /> Aprender
+        </Link>
+        <CursadaQuestion subject={subject} />
       </div>
-
-      {/* CAP-PLAN-002 — changing this recalculates dependants in the domain. */}
-      <StatusPicker
-        label="¿Cómo vas?"
-        options={STATUS_OPTIONS}
-        value={entryValueOf(subject.status)}
-        disabled={setStatus.isPending}
-        savedMessage={setStatus.isSuccess ? 'Guardado' : null}
-        onChange={(status) =>
-          setStatus.mutate({
-            curriculumSubjectId: subject.id,
-            status,
-            ...(subject.manual ? { manual: true } : {}),
-          })
-        }
-      />
       <OrderConflictNote subject={subject} dismissible />
-      {setStatus.error ? (
-        <p role="alert" className="text-danger text-sm font-medium">
-          {(setStatus.error as Error).message}
-        </p>
-      ) : null}
     </header>
   )
 }

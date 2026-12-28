@@ -101,13 +101,9 @@ pub fn readlink(path: &Path) -> io::Result<String> {
     fs::read_link(path).map(|p| strip_verbatim(p).to_string_lossy().into_owned())
 }
 
-/// `readFile(path, 'utf8')`: invalid UTF-8 becomes U+FFFD, a BOM is kept.
-pub fn read_file(path: &Path) -> io::Result<String> {
-    let bytes = fs::read(path)?;
-    Ok(match String::from_utf8(bytes) {
-        Ok(s) => s,
-        Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
-    })
+/// The bytes, and nothing decided about them: `text` says if they are a note.
+pub fn read_file(path: &Path) -> io::Result<Vec<u8>> {
+    fs::read(path)
 }
 
 fn random_suffix(len: usize) -> String {
@@ -129,7 +125,9 @@ pub fn now_ms() -> u128 {
 
 /// Write to a temp file in the same directory, fsync, rename over the target.
 /// A crash mid-write leaves the old note or the new one, never half of one.
-pub fn write_file_atomic(path: &Path, contents: &str) -> io::Result<()> {
+/// Answers the new file's `mtimeMs`, asked of the file itself before anyone else can
+/// touch it.
+pub fn write_file_atomic(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<f64> {
     let dir = path.parent().unwrap_or(Path::new("."));
     let tmp = dir.join(format!(
         ".campus-tmp-{}-{}-{}",
@@ -137,25 +135,21 @@ pub fn write_file_atomic(path: &Path, contents: &str) -> io::Result<()> {
         now_ms(),
         random_suffix(6)
     ));
-    {
+    let written = {
         let mut file = fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&tmp)?;
-        let written = file
-            .write_all(contents.as_bytes())
-            .and_then(|_| file.sync_all());
-        if let Err(e) = written {
-            drop(file);
-            let _ = fs::remove_file(&tmp);
-            return Err(e);
-        }
-    }
-    if let Err(e) = fs::rename(&tmp, path) {
+        file.write_all(contents.as_ref())
+            .and_then(|()| file.sync_all())
+            .and_then(|()| file.metadata()?.modified())
+    };
+    let moved = written.and_then(|time| fs::rename(&tmp, path).map(|()| mtime_ms(time)));
+    if moved.is_err() {
+        // A full disk: the note is untouched, and so is the folder it is in.
         let _ = fs::remove_file(&tmp);
-        return Err(e);
     }
-    Ok(())
+    moved
 }
 
 pub fn mkdirp(path: &Path) -> io::Result<()> {
@@ -198,8 +192,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("nota.md");
         write_file_atomic(&target, "hola").unwrap();
-        write_file_atomic(&target, "chau").unwrap();
-        assert_eq!(read_file(&target).unwrap(), "chau");
+        let mtime = write_file_atomic(&target, "chau").unwrap();
+        assert_eq!(read_file(&target).unwrap(), b"chau");
+        assert_eq!(lstat(&target).unwrap().unwrap().mtime_ms, mtime);
         let names: Vec<_> = readdir(dir.path())
             .unwrap()
             .into_iter()
@@ -215,14 +210,6 @@ mod tests {
         let s = lstat(dir.path()).unwrap().unwrap();
         assert_eq!(s.kind, EntryKind::Dir);
         assert_eq!(s.size, 0);
-    }
-
-    #[test]
-    fn invalid_utf8_reads_lossy_like_node() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("x.md");
-        fs::write(&p, b"a\xffb").unwrap();
-        assert_eq!(read_file(&p).unwrap(), "a\u{fffd}b");
     }
 
     #[test]

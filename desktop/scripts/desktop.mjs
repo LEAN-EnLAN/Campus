@@ -133,12 +133,13 @@ switch (command) {
     break
   }
   case 'serve': {
-    // The dictation helper is found next to the server's own executable.
+    // The helpers are found next to the server's own executable.
     if (process.platform === 'darwin')
-      run('/bin/sh', [
-        join(DESKTOP, 'native', 'dictation', 'build.sh'),
-        join(DESKTOP, 'target', 'release', 'campus-dictation'),
-      ])
+      for (const helper of ['dictation', 'reader', 'voice'])
+        run('/bin/sh', [
+          join(DESKTOP, 'native', helper, 'build.sh'),
+          join(DESKTOP, 'target', 'release', `campus-${helper}`),
+        ])
     cargo(
       [
         'run',
@@ -166,7 +167,8 @@ switch (command) {
     )
     cargo(['test', '--workspace', '--all-features'], env)
     if (process.platform === 'darwin')
-      run('node', [join(DESKTOP, 'native', 'dictation', 'tests', 'test.mjs')])
+      for (const helper of ['dictation', 'reader', 'voice'])
+        run('node', [join(DESKTOP, 'native', helper, 'tests', 'test.mjs')])
     break
   }
   case 'contract': {

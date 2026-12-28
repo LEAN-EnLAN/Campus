@@ -109,7 +109,6 @@ export function FinalOutcomeDialog({
         <ModalHeader
           titleId={titleId}
           title={<>¿Cómo te fue en {title}?</>}
-          description="Registrá el resultado del final."
           icon={<GraduationCap />}
         />
 
@@ -142,43 +141,42 @@ export function FinalOutcomeDialog({
             </p>
           ) : null}
         </fieldset>
-        {outcome === 'absent' ? (
-          <p role="status" className="text-ink-muted text-sm">
-            El final queda registrado como completado. El estado de la materia no cambia.
-          </p>
-        ) : null}
-
-        {offersState ? (
-          <div className="flex flex-col gap-3">
-            <label className="border-rule-soft flex min-h-11 items-start gap-3 border-t pt-3 text-sm">
-              <input
-                type="checkbox"
-                checked={update}
-                onChange={(e) => setUpdate(e.target.checked)}
-                className="mt-0.5"
-              />
-              {aplazo
-                ? `Anotar el aplazo ${aplazo.failedFinals} de ${rules!.maxFailedFinals} en ${subjectName}`
-                : `Marcar ${subjectName} como ${STATE_LABEL[outcome as 'passed' | 'failed']}`}
-            </label>
-            {aplazo ? (
-              <p role="status" className="text-ink-muted text-sm">
-                {aplazo.mustRetake
-                  ? `Con ${rules!.maxFailedFinals} aplazos hay que recursar (${rules!.name}), salvo que sea tu última materia. Confirmalo en tu departamento.`
-                  : `No perdés la cursada: sigue regularizada y podés volver a rendir (${rules!.name}).`}
-              </p>
-            ) : null}
-            {asksGrade ? (
-              <TextField
-                ref={gradeInput}
-                label="Nota (opcional)"
-                inputMode="decimal"
-                autoComplete="off"
-                value={gradeText}
-                onChange={(e) => setGradeText(e.target.value)}
-                error={gradeError}
-                className="max-w-28"
-              />
+        {/* Room for what each answer adds: choosing one never moves the buttons. */}
+        {subjectName !== null ? (
+          <div className="flex min-h-34 flex-col gap-3">
+            {offersState ? (
+              <>
+                <label className="border-rule-soft flex min-h-11 items-start gap-3 border-t pt-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={update}
+                    onChange={(e) => setUpdate(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  {aplazo
+                    ? `Anotar el aplazo ${aplazo.failedFinals} de ${rules!.maxFailedFinals} en ${subjectName}`
+                    : `Marcar ${subjectName} como ${STATE_LABEL[outcome as 'passed' | 'failed']}`}
+                </label>
+                {aplazo ? (
+                  <p role="status" className="text-ink-muted text-sm">
+                    {aplazo.mustRetake
+                      ? `Con ${rules!.maxFailedFinals} aplazos hay que recursar (${rules!.name}), salvo que sea tu última materia. Confirmalo en tu departamento.`
+                      : `No perdés la cursada: sigue regularizada y podés volver a rendir (${rules!.name}).`}
+                  </p>
+                ) : null}
+                {asksGrade ? (
+                  <TextField
+                    ref={gradeInput}
+                    label="Nota (opcional)"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={gradeText}
+                    onChange={(e) => setGradeText(e.target.value)}
+                    error={gradeError}
+                    className="max-w-28"
+                  />
+                ) : null}
+              </>
             ) : null}
           </div>
         ) : null}

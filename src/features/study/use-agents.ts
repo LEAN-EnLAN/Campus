@@ -1,26 +1,45 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 
+import { useAssistantSettings } from '@/features/assistant/storage'
 import {
   agentStatus,
   type AgentName,
   type AgentStatus,
   type DictationEngine,
 } from '@/lib/agent/client'
+import type { ProviderId } from '@/lib/ai/providers'
 
-export const AGENT_LABEL: Record<AgentName, string> = { claude: 'Claude', codex: 'Codex' }
+export const AGENT_LABEL: Record<AgentName, string> = {
+  claude: 'Claude',
+  codex: 'Codex',
+  local: 'Tu compu',
+}
 export const agentStatusKey = ['agent-status'] as const
 
 interface Choice {
   agent: AgentName | null
   dictation: DictationEngine | null
+  /** Someone with a key answers, although this computer has a program that could. */
+  byKey: boolean
+  /** Which of its models, for the ones that were told. */
+  models: Partial<Record<AgentName, { id: string; name: string } | null>>
   /** The student read where their notes go before the first question. */
   told: boolean
+  /** The same, for the company whose key answers. Another company is another answer. */
+  toldKey: ProviderId | null
 }
 
 const KEY = 'campus.agent.v1'
 const CHANGED = 'campus-agent-choice'
-const NONE: Choice = { agent: null, dictation: null, told: false }
+const NONE: Choice = {
+  agent: null,
+  dictation: null,
+  byKey: false,
+  models: {},
+  told: false,
+  toldKey: null,
+}
 
 function raw(): string {
   try {
@@ -41,7 +60,9 @@ function parse(text: string): Choice {
 /** Which agent and which ear. This computer's choice: the other one may not have them. */
 export function saveChoice(change: Partial<Choice>) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...parse(raw()), ...change }))
+    const now = parse(raw())
+    const models = { ...now.models, ...change.models }
+    localStorage.setItem(KEY, JSON.stringify({ ...now, ...change, models }))
   } catch {
     /* the choice lasts until the reload */
   }
@@ -68,9 +89,21 @@ export function useAgents() {
   const choice = parse(useSyncExternalStore(subscribe, raw, () => ''))
   const status: AgentStatus | null = query.data ?? null
 
-  const installed = (['claude', 'codex'] as const).filter((a) => status?.agents[a].available)
-  const agent =
-    choice.agent && installed.includes(choice.agent) ? choice.agent : (installed[0] ?? null)
+  const installed = (['claude', 'codex', 'local'] as const).filter(
+    // An older bridge does not know of the last one.
+    (a) => status?.agents[a]?.available,
+  )
+  // With a key answering there is no program to ask, even if it is installed.
+  const withKey = useAssistantSettings() !== null && choice.byKey
+  const agent = withKey
+    ? null
+    : choice.agent && installed.includes(choice.agent)
+      ? choice.agent
+      : (installed[0] ?? null)
+
+  // The one they chose, if it is still there; if not, the first that is.
+  const here = status?.agents.local?.models ?? []
+  const localModel = here.find((m) => m.id === choice.models.local?.id) ?? here[0] ?? null
 
   const { local, groq } = status?.dictation ?? {}
   const ears: DictationEngine[] = [
@@ -81,7 +114,10 @@ export function useAgents() {
     choice.dictation && ears.includes(choice.dictation) ? choice.dictation : (ears[0] ?? null)
 
   return {
-    told: choice.told,
+    // With a model of this computer nothing goes anywhere.
+    told: choice.told || agent === 'local',
+    toldKey: choice.toldKey,
+    models: { ...choice.models, local: localModel },
     status,
     isLoading: query.isLoading,
     installed,

@@ -1,7 +1,7 @@
 import { StatusControl } from '@/components/status-control'
 import type { SubjectView } from '@/domain/types'
 
-import { useSetSubjectStatus } from './queries'
+import { useChangeStatus } from './use-change-status'
 
 /**
  * The status buttons wired to the backend, for any screen that lists subjects.
@@ -16,12 +16,12 @@ export function SubjectStatusControl({
   className,
 }: {
   subject: SubjectView
-  variant?: 'full' | 'compact'
+  variant?: 'full' | 'compact' | 'pill'
   /** Called synchronously on a choice, before the write: lists use it to keep the row in place. */
   onChange?: (subject: SubjectView) => void
   className?: string
 }) {
-  const setStatus = useSetSubjectStatus()
+  const { change } = useChangeStatus()
 
   return (
     <StatusControl
@@ -31,11 +31,7 @@ export function SubjectStatusControl({
       className={className}
       onChange={(status) => {
         onChange?.(subject)
-        return setStatus.mutateAsync({
-          curriculumSubjectId: subject.id,
-          status,
-          ...(subject.manual ? { manual: true } : {}),
-        })
+        return change(subject, status)
       }}
     />
   )

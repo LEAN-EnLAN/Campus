@@ -9,10 +9,25 @@ import { useRuntime } from '@/lib/runtime/context'
 import { cloudUnreachableMessage } from '@/features/auth/auth-errors'
 import { descriptorFor } from '@/lib/runtime/resolve'
 import { cn } from '@/lib/utils'
+import {
+  browserDeviceStore,
+  forgetVault,
+  readDeviceConfig,
+  writeDeviceConfig,
+} from '@/lib/runtime/device-config'
 import { vaultErrorMessage } from '@/lib/vault/error-messages'
+import { moveVaultDrafts } from '@/lib/workspace/drafts'
+import { moveLayout } from '@/lib/workspace/model'
 
 import { suggestFolder, type FolderSuggestion } from './default-folder'
 import { FolderPicker } from './folder-picker'
+
+function followTo(from: string, to: string) {
+  const store = browserDeviceStore()
+  writeDeviceConfig(store, forgetVault(readDeviceConfig(store), from))
+  moveLayout(from, to)
+  moveVaultDrafts(from, to)
+}
 
 /**
  * The startup surface — the ONE place allowed to talk about local and cloud as
@@ -35,7 +50,8 @@ export function Startup() {
     listFolders,
   } = useRuntime()
   const [path, setPath] = useState('')
-  const [picking, setPicking] = useState(false)
+  // `found`: looking for the folder that is not where it was.
+  const [picking, setPicking] = useState<'other' | 'found' | null>(null)
   // Where Campus can offer to keep things without asking: known once the server
   // has said where the student's top folder is. Without it the typed path is the
   // only way in, so that field starts open.
@@ -85,11 +101,16 @@ export function Startup() {
     )
   }
 
-  const open = async (target: string, options?: { create?: boolean }) => {
+  const missing = state.status === 'vault-missing' ? state.vault.path : null
+
+  const open = async (target: string, options?: { create?: boolean; found?: boolean }) => {
     setBusy(true)
     setError(null)
     try {
-      await chooseVault(descriptorFor(target), options)
+      await chooseVault(descriptorFor(target), options?.create ? { create: true } : undefined)
+      // The folder that was missing is this one, somewhere else: what this device knew
+      // about it (its place in Recientes, open tabs, text that was not saved) comes along.
+      if (options?.found && missing !== null && missing !== target) followTo(missing, target)
     } catch (cause) {
       // A Spanish sentence chosen by the error's CODE: which mistake it was
       // (no such folder, a file, outside the allowed folders, no permission).
@@ -169,7 +190,7 @@ export function Startup() {
   return (
     <main className="blue-startup min-h-dvh w-full">
       <Backdrop full />
-      <div className="blue-startup-content mx-auto grid min-h-dvh w-full max-w-3xl content-center gap-8 p-6">
+      <div className="blue-startup-content mx-auto grid min-h-dvh w-full max-w-3xl grid-cols-1 content-center gap-8 p-6">
         <header>
           <CampusLogo wordmark className="text-xl" />
           <h1 className="display">
@@ -180,59 +201,45 @@ export function Startup() {
         </header>
 
         {state.status === 'vault-unavailable' && (
-          <section
-            className="border-danger/40 bg-danger/5 space-y-3 rounded-lg border p-4"
-            role="alert"
-          >
+          <section className="empty-pane space-y-3 p-5" role="alert">
             {/* Deliberately NOT "no lo encontramos": the folder may be exactly
               where it always was. Saying what actually happened is the only way
               the student can tell "reopen it" from "go find it". */}
             <h2 className="font-medium">No pudimos abrir «{state.vault.name}»</h2>
             <p className="text-ink-muted text-sm">
-              La carpeta <code className="text-xs">{state.vault.path}</code> sigue anotada, pero
-              el intento falló: {state.reason}. Tus notas no se tocaron.
+              La carpeta <code className="text-xs wrap-anywhere">{state.vault.path}</code> sigue
+              anotada, pero el intento falló: {state.reason}. Tus notas no se tocaron.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void open(state.vault.path)}
-                className="border-rule rounded-md border px-3 py-1.5 text-sm"
-              >
+              <Button disabled={busy} onClick={() => void open(state.vault.path)}>
                 Reintentar
-              </button>
-              <button
-                type="button"
-                onClick={() => forget(state.vault.path)}
-                className="border-rule rounded-md border px-3 py-1.5 text-sm"
-              >
+              </Button>
+              <Button variant="ghost" onClick={() => forget(state.vault.path)}>
                 Quitar de recientes
-              </button>
+              </Button>
             </div>
           </section>
         )}
 
         {state.status === 'vault-missing' && (
-          <section
-            className="border-warning/40 bg-warning/5 space-y-3 rounded-lg border p-4"
-            role="alert"
-          >
+          <section className="empty-pane space-y-3 p-5" role="alert">
             {/* Named, because the student had a working setup and is owed an
               explanation rather than a blank first-run screen. */}
             <h2 className="font-medium">No encontramos «{state.vault.name}»</h2>
             <p className="text-ink-muted text-sm">
-              La carpeta <code className="text-xs">{state.vault.path}</code> ya no está donde
-              estaba. Puede que la hayas movido o renombrado. Tus notas siguen ahí: decinos
-              dónde.
+              Ya no está en <code className="text-xs wrap-anywhere">{state.vault.path}</code>
             </p>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => forget(state.vault.path)}
-                className="rounded-md border px-3 py-1.5 text-sm"
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => (listFolders ? setPicking('found') : pathInput.current?.focus())}
               >
+                Mostrar dónde está
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => forget(state.vault.path)}>
                 Quitar de recientes
-              </button>
+              </Button>
             </div>
           </section>
         )}
@@ -242,24 +249,24 @@ export function Startup() {
             <h2 id="startup-recent" className="font-medium">
               Recientes
             </h2>
-            <ul className="space-y-1">
+            <ul className="empty-pane p-1.5">
               {recent().map((vault) => (
                 <li key={vault.path} className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
                     disabled={busy}
                     onClick={() => void open(vault.path)}
-                    className="truncate text-left text-sm underline-offset-4 hover:underline"
+                    className="text-ink min-w-0 flex-1 justify-start"
                   >
-                    {vault.name}
-                  </button>
-                  <button
-                    type="button"
+                    <span className="truncate">{vault.name}</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    aria-label={`Quitar ${vault.name}`}
                     onClick={() => forget(vault.path)}
-                    className="text-ink-muted text-xs"
                   >
                     Quitar
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -331,7 +338,7 @@ export function Startup() {
                   type="button"
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => setPicking(true)}
+                  onClick={() => setPicking('other')}
                 >
                   Elegir otra carpeta…
                 </Button>
@@ -411,10 +418,10 @@ export function Startup() {
         {picking && listFolders ? (
           <FolderPicker
             listFolders={listFolders}
-            onClose={() => setPicking(false)}
+            onClose={() => setPicking(null)}
             onChoose={(chosen) => {
-              setPicking(false)
-              void open(chosen)
+              setPicking(null)
+              void open(chosen, { found: picking === 'found' })
             }}
           />
         ) : null}

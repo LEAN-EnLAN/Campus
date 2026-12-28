@@ -129,7 +129,6 @@ async function cleanupUser(emailToRemove) {
 
 try {
   if (!existsSync(vite) || !existsSync(playwright)) throw new Error('Run pnpm install first.')
-  require.resolve('@dayflow/core/dist/styles.components.css')
   const keys = envFromStatus()
   apiUrl = keys.API_URL
   const checks = await Promise.all([

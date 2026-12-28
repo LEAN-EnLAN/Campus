@@ -14,7 +14,25 @@ export type LandingPlan = {
   version: string
   subjectCount: number
   prerequisitesKnown: boolean
+  /** The official document it was read from, and when. */
+  sourceUrl: string | null
+  readOn: string | null
 }
+
+type CurriculumFile = {
+  id: string
+  sourceUrl: string | null
+  retrievedAt: string | null
+}
+
+const FILES: ReadonlyMap<string, CurriculumFile> = new Map(
+  Object.values(
+    import.meta.glob<CurriculumFile>('../../../public/academic-catalog/curricula/*.json', {
+      eager: true,
+      import: 'default',
+    }),
+  ).map((file) => [file.id, file]),
+)
 
 type CatalogIndex = {
   institutions: ReadonlyArray<{
@@ -40,6 +58,8 @@ export function catalogPlans(index: CatalogIndex): LandingPlan[] {
     institution.academicUnits.flatMap((unit) =>
       unit.programs.flatMap((program) =>
         program.curricula.map((curriculum) => ({
+          sourceUrl: FILES.get(curriculum.id)?.sourceUrl ?? null,
+          readOn: FILES.get(curriculum.id)?.retrievedAt ?? null,
           id: curriculum.id,
           institution: institution.shortName ?? institution.slug.toUpperCase(),
           unit: unit.name,

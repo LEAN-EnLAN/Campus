@@ -7,7 +7,12 @@ import { TextField } from '@/components/ui/field'
 import { Modal, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import { rememberAccountDeleted } from '@/features/account/account-deleted-notice'
 import { useDeleteAccount } from '@/features/account/queries'
+import { forgetKeys } from '@/features/assistant/storage'
 import { useAuth } from '@/features/auth/auth-context'
+import { forgetLessonsOf } from '@/features/learn/kept-lesson'
+import { useFilesPlace } from '@/lib/files/context'
+import { forgetVaultDrafts } from '@/lib/workspace/drafts'
+import { workspaceStorageKey } from '@/lib/workspace/model'
 
 import { SettingsRow } from './settings-ui'
 
@@ -19,12 +24,27 @@ export function DeleteAccountRow() {
   const [open, setOpen] = useState(false)
   return (
     <SettingsRow label="Borrar mi cuenta">
-      <Button variant="danger-outline" onClick={() => setOpen(true)}>
-        Borrar mi cuenta
+      <Button
+        variant="danger-outline"
+        aria-label="Borrar mi cuenta"
+        onClick={() => setOpen(true)}
+      >
+        Borrar
       </Button>
       <DeleteAccountDialog open={open} onClose={() => setOpen(false)} />
     </SettingsRow>
   )
+}
+
+/** The tabs, the text that was never saved and the class that was going on. */
+function forgetPlace(place: string) {
+  forgetVaultDrafts(place)
+  forgetLessonsOf(place)
+  try {
+    localStorage.removeItem(workspaceStorageKey(place))
+  } catch {
+    /* Without storage there was nothing kept. */
+  }
 }
 
 export function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -33,8 +53,9 @@ export function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose:
   const deleteAccount = useDeleteAccount()
   const { signOut } = useAuth()
   const navigate = useNavigate()
+  const place = useFilesPlace()
 
-  const confirmed = typed === DELETE_CONFIRMATION_WORD
+  const confirmed = typed.trim() === DELETE_CONFIRMATION_WORD
   const pending = deleteAccount.isPending
 
   function close() {
@@ -52,6 +73,9 @@ export function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose:
     } catch {
       return // shown below; the account is still there
     }
+    // "Todo lo que cargaste" is also what only this device had.
+    forgetKeys()
+    if (place !== null) forgetPlace(place)
     rememberAccountDeleted()
     try {
       // The user no longer exists; the server may refuse to end the session,

@@ -2,33 +2,10 @@ import { useEffect, useState } from 'react'
 
 import { previewPart } from '@/components/glass/engine'
 import { Button } from '@/components/ui/button'
-import type { StudyPart, StudyPreferences } from '@/domain/study-data'
+import type { StudyPreferences } from '@/domain/study-data'
+import { USUAL_HOURS } from '@/domain/study-hours'
 
-import { PARTS } from './week'
-
-export function PartPicker({
-  value,
-  onChange,
-}: {
-  value: StudyPart
-  onChange: (part: StudyPart) => void
-}) {
-  return (
-    <div className="part-picker" role="group" aria-label="Cuándo estudiás">
-      {PARTS.map((part) => (
-        <button
-          key={part.value}
-          type="button"
-          aria-pressed={value === part.value}
-          onClick={() => onChange(part.value)}
-        >
-          <span className="part-sky" data-part={part.value} aria-hidden="true" />
-          <span className="display">{part.label}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
+import { DaySky } from './day-sky'
 
 /** Two taps before the first plan. Everything here lives in Ajustes afterwards. */
 export function FirstRun({
@@ -38,7 +15,10 @@ export function FirstRun({
   preferences: StudyPreferences
   onDone: (change: Partial<StudyPreferences>) => void
 }) {
-  const [part, setPart] = useState(preferences.part)
+  const [{ hours, part }, setWhen] = useState({
+    hours: preferences.hours ?? USUAL_HOURS[preferences.part],
+    part: preferences.part,
+  })
   const [simple, setSimple] = useState(preferences.simple)
 
   // Picking a part of the day changes the light behind the window.
@@ -51,9 +31,9 @@ export function FirstRun({
     <div className="first-run">
       <header>
         <h1 className="display">Vos estudiás. Campus organiza.</h1>
-        <p>Un número por día, el mismo hasta el final. ¿Cuándo estudiás?</p>
+        <p>¿Cuándo estudiás?</p>
       </header>
-      <PartPicker value={part} onChange={setPart} />
+      <DaySky hours={hours} onChange={(next, at) => setWhen({ hours: next, part: at })} />
       <label className="switch">
         <input
           type="checkbox"
@@ -67,7 +47,7 @@ export function FirstRun({
         variant="primary"
         size="lg"
         className="justify-self-start"
-        onClick={() => onDone({ part, simple, ready: true })}
+        onClick={() => onDone({ hours, part, simple, ready: true })}
       >
         Empezar
       </Button>

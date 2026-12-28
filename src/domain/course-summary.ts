@@ -1,12 +1,10 @@
-import { requirementGroups } from './requirements'
-import type { AcademicItem, SubjectView } from './types'
+import type { AcademicItem, SubjectStatus, SubjectView } from './types'
 
 /**
  * The facts a materia page leads with, and the order its dates are read in.
  *
  * Pure: the page passes `now`, so "próxima" and "atrasada" are decided here and
- * a test can pin the clock. Nothing re-derives availability; correlativas are
- * read from `SubjectView.requirements`, which the availability pass produced.
+ * a test can pin the clock.
  */
 
 const DAY_MS = 86_400_000
@@ -60,82 +58,66 @@ export function courseTimeline(items: readonly AcademicItem[], now: Date): Cours
   return timeline
 }
 
+/** The soonest parcial or final still ahead: what a materia is studied for. */
+export function nextExam(items: readonly AcademicItem[], now: Date): AcademicItem | null {
+  return (
+    courseTimeline(items, now).upcoming.find(
+      (item) => item.kind === 'midterm' || item.kind === 'final',
+    ) ?? null
+  )
+}
+
+export type CourseBlock = 'fechas' | 'material' | 'correlativas' | 'habilita'
+
 /**
- * What can honestly be said about correlativas.
+ * What a materia's page says first, which is what the student came for. Taking it: when
+ * and with what. Owing the final: what it asks. Not taken yet: whether they can. Passed:
+ * what it opened.
+ */
+export function courseOrder(status: SubjectStatus): {
+  main: readonly CourseBlock[]
+  side: readonly CourseBlock[]
+} {
+  switch (status) {
+    case 'in_progress':
+    case 'failed':
+    case 'regularized':
+      return { main: ['fechas', 'material'], side: ['correlativas', 'habilita'] }
+    case 'passed':
+    case 'equivalent':
+      return { main: ['material', 'fechas'], side: ['habilita', 'correlativas'] }
+    default:
+      return { main: ['correlativas', 'fechas', 'material'], side: ['habilita'] }
+  }
+}
+
+/**
+ * Could the cursada of this materia be over? Only a reason to ASK: by the month, a term
+ * that has ended somewhere in the country's usual calendar. The student answers.
  *
- * `unknown` and `manual` are not zero: the plan never published them, or the
- * student typed the subject in. Showing "0" there would assert a fact we lack.
+ * Returns the period asked about, so "todavía no" is not asked again until the next.
  */
-export type CorrelativasFact =
-  | { kind: 'manual' }
-  | { kind: 'unknown' }
-  | { kind: 'none' }
-  | { kind: 'counted'; met: number; total: number }
-
-/**
- * Correlativas as distinct SUBJECTS. One required for cursar and for rendir is
- * one subject, met only when every requirement it carries is met.
- */
-export function correlativasFact(
-  subject: SubjectView,
-  prerequisitesKnown: boolean,
-): CorrelativasFact {
-  if (subject.manual) return { kind: 'manual' }
-  const { cursar, rendir } = requirementGroups(subject)
-  const metById = new Map<string, boolean>()
-  for (const item of [...cursar, ...rendir]) {
-    metById.set(
-      item.curriculumSubjectId,
-      (metById.get(item.curriculumSubjectId) ?? true) && item.met,
-    )
-  }
-  if (metById.size === 0) return prerequisitesKnown ? { kind: 'none' } : { kind: 'unknown' }
-  let met = 0
-  for (const value of metById.values()) if (value) met++
-  return { kind: 'counted', met, total: metById.size }
+export function cursadaToConfirm(
+  subject: Pick<SubjectView, 'status' | 'term'>,
+  now: Date,
+): string | null {
+  if (subject.status !== 'in_progress') return null
+  const month = now.getMonth() + 1
+  const year = now.getFullYear()
+  // First term: March to July. Second, and the whole year: until December.
+  const over =
+    subject.term === '1c'
+      ? month >= 7
+      : subject.term === '2c'
+        ? month === 12 || month <= 7
+        : month === 12 || month <= 2
+  if (!over) return null
+  return subject.term === '1c' || month === 12 ? `${year}` : `${year - 1}`
 }
 
-export interface CourseSummary {
-  /** Open items dated today or later. */
-  upcomingCount: number
-  /** The soonest of them, if any. */
-  next: AcademicItem | null
-  /** Calendar days to `next`: 0 today, 1 tomorrow. Null without `next`. */
-  daysUntilNext: number | null
-  overdueCount: number
-  correlativas: CorrelativasFact
-  /** Subjects this one unlocks. */
-  unlocksCount: number
-  materialCount: number
-}
-
-export function courseSummary({
-  subject,
-  items,
-  materialCount,
-  prerequisitesKnown,
-  now,
-}: {
-  subject: SubjectView
-  /** This subject's items only. */
-  items: readonly AcademicItem[]
-  materialCount: number
-  prerequisitesKnown: boolean
-  now: Date
-}): CourseSummary {
-  const timeline = courseTimeline(items, now)
-  const next = timeline.upcoming[0] ?? null
-  const nextAt = next ? anchorOf(next) : null
-  return {
-    upcomingCount: timeline.upcoming.length,
-    next,
-    daysUntilNext: nextAt ? calendarDaysUntil(nextAt, now) : null,
-    overdueCount: timeline.overdue.length,
-    correlativas: correlativasFact(subject, prerequisitesKnown),
-    unlocksCount: subject.unlocks.length,
-    materialCount,
-  }
-}
+/** What is kept once the student answers "todavía no" for that period. */
+export const cursadaKey = (subjectId: string, period: string) =>
+  `cursada:${subjectId}:${period}`
 
 /** "Hoy", "Mañana", "En 3 días". */
 export function relativeDayLabel(days: number): string {

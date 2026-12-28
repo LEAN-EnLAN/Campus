@@ -1,11 +1,4 @@
-import type { StudyPart } from '@/domain/study-data'
 import type { Weekday } from '@/domain/study-plan'
-
-export const PARTS: { value: StudyPart; label: string }[] = [
-  { value: 'day', label: 'De día' },
-  { value: 'dusk', label: 'A la tarde' },
-  { value: 'night', label: 'De noche' },
-]
 
 /** Monday first, the way a week is lived. */
 export const WEEK: { value: Weekday; short: string; name: string }[] = [

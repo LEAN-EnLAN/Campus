@@ -61,6 +61,7 @@ const icons: ArtIconName[] = [
   'listo',
   'noche',
   'foco',
+  'aprender',
 ]
 
 it.each(icons)('draws distinct decorative forms for %s', (name) => {

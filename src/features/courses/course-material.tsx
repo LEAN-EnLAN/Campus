@@ -1,8 +1,9 @@
 import { ExternalLink, Library, Plus, StickyNote, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
-import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
+import { ErrorState, LoadingRows } from '@/components/empty-state'
 import { Button } from '@/components/ui/button'
+import { askToConfirm } from '@/components/ui/confirm'
 import type { Resource } from '@/domain/types'
 import { AddResourceDialog } from '@/features/courses/add-resource-dialog'
 import { CourseSection } from '@/features/courses/course-section'
@@ -40,24 +41,38 @@ export function CourseMaterial({
     setDialogOpen(true)
   }
 
+  async function remove(resource: Resource) {
+    const sure = await askToConfirm({
+      title: `¿Borrar «${resource.title}»?`,
+      body: 'No se puede recuperar.',
+      confirm: 'Borrar',
+    })
+    if (sure) deleteResource.mutate(resource.id)
+  }
+
   const addButton = (
     <Button variant="secondary" size="sm" onClick={openDialog}>
       <Plus aria-hidden="true" />
       Agregar material
     </Button>
   )
-  const empty = resources.length === 0 && !isLoading && !error
 
   return (
     <CourseSection
       id="material"
       icon={<Library />}
       title="Material"
-      action={empty ? undefined : addButton}
+      all="/library"
+      action={addButton}
     >
       {isLoading ? <LoadingRows rows={2} /> : null}
-      {error ? (
-        <ErrorState title="No pudimos cargar tu material" error={error} onRetry={onRetry} />
+      {error && resources.length === 0 ? (
+        <ErrorState
+          quiet
+          title="No pudimos cargar tu material"
+          error={error}
+          onRetry={onRetry}
+        />
       ) : null}
 
       {resources.length > 0 ? (
@@ -81,7 +96,7 @@ export function CourseMaterial({
                       />
                       <span className="truncate">{resource.title}</span>
                     </a>
-                    <span className="text-ink-muted text-xs">Link</span>
+                    <span className="text-ink-muted pl-5.5 text-xs">Link</span>
                   </span>
                 ) : (
                   <span className="flex min-w-0 flex-col">
@@ -100,11 +115,11 @@ export function CourseMaterial({
                       {resource.title} ·{' '}
                       {expandedId === resource.id ? 'Ocultar nota' : 'Leer nota'}
                     </button>
-                    <span className="text-ink-muted text-xs">Nota</span>
+                    <span className="text-ink-muted pl-5.5 text-xs">Nota</span>
                   </span>
                 )}
                 {resource.kind === 'note' && expandedId === resource.id ? (
-                  <p className="text-ink-muted mt-2 text-sm break-words whitespace-pre-wrap">
+                  <p className="text-ink-muted mt-2 pl-5.5 text-sm break-words whitespace-pre-wrap">
                     {resource.body || 'Nota vacía.'}
                   </p>
                 ) : null}
@@ -114,7 +129,7 @@ export function CourseMaterial({
                 size="icon-touch"
                 disabled={deleteResource.isPending}
                 aria-label={`Borrar ${resource.title}`}
-                onClick={() => deleteResource.mutate(resource.id)}
+                onClick={() => void remove(resource)}
                 className="hover:text-danger -my-2"
               >
                 <Trash2 aria-hidden="true" className="size-4" />
@@ -122,16 +137,6 @@ export function CourseMaterial({
             </li>
           ))}
         </ul>
-      ) : null}
-
-      {empty ? (
-        <EmptyState
-          quiet
-          className="[&_img]:max-w-36"
-          illustration="material-empty"
-          title="Todavía no guardaste material de esta materia."
-          action={addButton}
-        />
       ) : null}
 
       {/* A failed delete leaves the row exactly as it was; without this the

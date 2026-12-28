@@ -11,7 +11,12 @@ import {
 import { useFiles } from '@/lib/files/context'
 import { isWithin, movedPath } from '@/lib/workspace/model'
 
-import { ensureSessionIndex, sessionFor, syncSessionIndex } from './session-index'
+import {
+  ensureSessionIndex,
+  sessionFor,
+  syncSessionIndex,
+  type FolderFile,
+} from './session-index'
 import { VaultIndex } from './vault-index'
 
 /**
@@ -30,6 +35,10 @@ import { VaultIndex } from './vault-index'
 
 interface KnowledgeValue {
   index: VaultIndex
+  /** What is in the folder and is not a note, by path. */
+  files: ReadonlyMap<string, FolderFile>
+  /** When each note was last written, by path. */
+  written(path: string): number
   version: number
   building: boolean
   /** Paths opened recently, newest first — the quick switcher's first page. */
@@ -39,9 +48,12 @@ interface KnowledgeValue {
   noteCreated(path: string, contents: string): void
   noteRenamed(from: string, to: string): void
   noteTrashed(path: string): void
-  rebuild(): Promise<void>
+  fileAdded(path: string, size: number): void
+  /** Look at the folder again: only what changed is read, and nothing blinks. */
+  refresh(): Promise<void>
 }
 
+const NONE: ReadonlyMap<string, FolderFile> = new Map()
 const KnowledgeContext = createContext<KnowledgeValue | null>(null)
 
 export function KnowledgeProvider({ children }: { children: ReactNode }) {
@@ -57,13 +69,8 @@ export function KnowledgeProvider({ children }: { children: ReactNode }) {
 
   const bump = useCallback(() => setVersion((v) => v + 1), [])
 
-  /** Bring the index up to date: only changed notes are re-read. */
-  const rebuild = useCallback(async () => {
-    if (!files) return
-    setBuilding(true)
-    await syncSessionIndex(files)
-    setBuilding(false)
-    bump()
+  const refresh = useCallback(async () => {
+    if (files && (await syncSessionIndex(files))) bump()
   }, [files, bump])
 
   useEffect(() => {
@@ -91,8 +98,15 @@ export function KnowledgeProvider({ children }: { children: ReactNode }) {
       recents,
       noteOpened: (path) =>
         setRecents((r) => [path, ...r.filter((p) => p !== path)].slice(0, 30)),
+      files: session?.files ?? NONE,
+      written: (path) => session?.written(path) ?? 0,
+      fileAdded: (path, size) => {
+        session?.added(path, { size, mtimeMs: Date.now() })
+        bump()
+      },
       noteSaved: (path, contents) => {
         index.upsert(path, contents)
+        session?.wrote(path)
         bump()
       },
       noteCreated: (path, contents) => {
@@ -111,9 +125,9 @@ export function KnowledgeProvider({ children }: { children: ReactNode }) {
         setRecents((r) => r.filter((p) => !isWithin(p, path)))
         bump()
       },
-      rebuild,
+      refresh,
     }),
-    [index, session, version, building, recents, bump, rebuild],
+    [index, session, version, building, recents, bump, refresh],
   )
 
   return <KnowledgeContext value={value}>{children}</KnowledgeContext>

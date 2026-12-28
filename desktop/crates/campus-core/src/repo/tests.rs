@@ -403,3 +403,129 @@ fn iso_and_base36_match_javascript() {
     assert_eq!(to_base36(0), "0");
     assert_eq!(to_base36(1_730_301_234_567), "m2w0ohaf");
 }
+
+// ---------------------------------------------------------------- only text
+
+#[test]
+fn a_file_that_is_not_text_is_neither_read_nor_written_over() {
+    let f = fixture();
+    for (name, bytes) in [
+        ("falso.md", &b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\0"[..]),
+        ("latin1.txt", &b"canci\xf3n"[..]),
+        ("nulo.md", &b"a\0b"[..]),
+    ] {
+        let path = f.vault.join(name);
+        stdfs::write(&path, bytes).unwrap();
+        let mtime = f.repo.stat(name).unwrap().unwrap().mtime_ms;
+        assert_eq!(code(f.repo.read_note(name)), "not_text", "{name}");
+        assert_eq!(
+            code(f.repo.write_note(name, "x", Some(mtime))),
+            "not_text",
+            "{name}"
+        );
+        assert_eq!(stdfs::read(&path).unwrap(), bytes, "{name}");
+    }
+    assert_eq!(only_names(&f.vault).len(), 3, "no temp file stays behind");
+}
+
+#[test]
+fn a_document_is_never_written_whatever_is_inside() {
+    let f = fixture();
+    stdfs::write(f.vault.join("a.pdf"), "texto").unwrap();
+    let mtime = f.repo.stat("a.pdf").unwrap().unwrap().mtime_ms;
+    assert_eq!(
+        code(f.repo.write_note("a.pdf", "x", Some(mtime))),
+        "not_text"
+    );
+    assert_eq!(code(f.repo.write_note("nuevo.docx", "x", None)), "not_text");
+    assert_eq!(code(f.repo.write_note("nota.md", "a\0b", None)), "not_text");
+    assert_eq!(only_names(&f.vault), ["a.pdf"]);
+    assert_eq!(stdfs::read(f.vault.join("a.pdf")).unwrap(), b"texto");
+}
+
+#[test]
+fn bom_and_line_endings_come_back_as_they_were() {
+    let f = fixture();
+    let bytes = b"\xef\xbb\xbf# Hola\r\nuno\ndos\r\n";
+    stdfs::write(f.vault.join("n.md"), bytes).unwrap();
+    let note = f.repo.read_note("n.md").unwrap();
+    let mtime = f
+        .repo
+        .write_note("n.md", &note.contents, Some(note.mtime_ms))
+        .unwrap();
+    assert_eq!(stdfs::read(f.vault.join("n.md")).unwrap(), bytes);
+    assert_eq!(f.repo.stat("n.md").unwrap().unwrap().mtime_ms, mtime);
+}
+
+#[test]
+fn two_writes_over_the_same_version_never_both_win() {
+    let f = fixture();
+    for round in 0..20 {
+        let name = format!("n{round}.md");
+        let path = f.vault.join(&name);
+        stdfs::write(&path, "base").unwrap();
+        // Far from now, so what is written always has another time.
+        let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000);
+        stdfs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        let wins = std::thread::scope(|scope| {
+            let writers: Vec<_> = (0..4)
+                .map(|i| {
+                    let (repo, name) = (&f.repo, &name);
+                    scope.spawn(move || {
+                        repo.write_note(name, &format!("de {i}"), Some(1_000_000.0))
+                            .is_ok()
+                    })
+                })
+                .collect();
+            writers
+                .into_iter()
+                .map(|w| w.join().unwrap())
+                .filter(|won| *won)
+                .count()
+        });
+        assert_eq!(wins, 1);
+    }
+}
+
+// ---------------------------------------------------------------- any file
+
+#[test]
+fn an_attached_file_is_kept_whole_and_never_over_another() {
+    let f = fixture();
+    let bytes: Vec<u8> = (0..=255).cycle().take(3000).collect();
+    f.repo.add_file("Adjuntos/foto.png", &bytes).unwrap();
+    assert_eq!(
+        code(f.repo.add_file("Adjuntos/foto.png", b"otra")),
+        "already_exists"
+    );
+    assert_eq!(
+        f.repo.read_piece("Adjuntos/foto.png", 0).unwrap(),
+        (bytes.clone(), 3000)
+    );
+    let (tail, whole) = f.repo.read_piece("Adjuntos/foto.png", 2990).unwrap();
+    assert_eq!((tail.as_slice(), whole), (&bytes[2990..], 3000));
+    assert_eq!(
+        f.repo.read_piece("Adjuntos/foto.png", 9000).unwrap(),
+        (vec![], 3000)
+    );
+    // Nothing half written is left beside it.
+    assert_eq!(only_names(&f.vault.join("Adjuntos")), ["foto.png"]);
+}
+
+#[test]
+fn no_file_is_read_or_kept_outside() {
+    let f = fixture();
+    link_dir(&f.outside, &f.vault.join("escape"));
+    assert_eq!(
+        code(f.repo.read_piece("escape/secret.txt", 0)),
+        "outside_vault"
+    );
+    assert_eq!(code(f.repo.add_file("escape/x.png", b"x")), "outside_vault");
+    assert_eq!(code(f.repo.read_piece("escape", 0)), "outside_vault");
+    assert_eq!(only_names(&f.outside), ["secret.txt"]);
+}

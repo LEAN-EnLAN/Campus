@@ -1,11 +1,15 @@
+import { studyDayOf } from '@/domain/study-plan'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { loadPortableCatalog, type PortableCatalog } from '@/lib/backends/local/catalog'
 import { LocalBackend } from '@/lib/backends/local/local-backend'
+import { createCloudFiles } from '@/lib/backends/cloud-files'
 import { createSupabaseBackend } from '@/lib/backends/supabase-backend'
 import { isVaultAvailable, type BuildEnv } from '@/lib/runtime/build-flags'
 import { browserDeviceStore } from '@/lib/runtime/device-config'
 import type { RuntimeCapabilities } from '@/lib/runtime/resolve'
 import { seedDemo } from '@/lib/demo/seed'
+import { bringPlan, broughtPlan } from '@/lib/demo/brought-plan'
+import { fillNotebook } from '@/lib/demo/notebook'
 import { clearDemoSession, demoRequested, markDemoSession } from '@/lib/demo/session'
 import { VaultError } from '@/lib/vault/errors'
 import { memoryVaultAccess } from '@/lib/vault/memory-vault-access'
@@ -16,7 +20,11 @@ import {
   vaultExists,
 } from '@/lib/vault/http-vault-access'
 
+import { vaultRenewed } from '@/lib/vault/session-ids'
+import type { VaultAccess } from '@/lib/vault/vault-access'
+
 import { fetchCatalogFile } from './catalog-fetch'
+import { vaultToken, withVaultToken } from './vault-token'
 
 /**
  * Everything the composition root needs to resolve a runtime, assembled here.
@@ -54,7 +62,32 @@ export function resolveRuntimeCapabilities(
   env: BuildEnv = import.meta.env,
 ): RuntimeCapabilities {
   const baseUrl = window.location.origin
-  const token = window.__CAMPUS_VAULT_TOKEN__ ?? ''
+
+  /** Open a folder, and open the same one again by itself if the server restarts. */
+  const openFolder = async (
+    path: string,
+    options?: { create?: boolean },
+  ): Promise<{ id: string; name: string; access: VaultAccess }> => {
+    const first = await withVaultToken((token) =>
+      openVaultSession(baseUrl, token, path, options),
+    )
+    // There is NO repository on this side. Client-side path checks are
+    // theatre — a compromised page skips them — so the only authority is the
+    // one behind the wire, and duplicating it would create a second boundary
+    // that eventually disagrees with the first.
+    const access = httpVaultAccess({
+      vaultId: first.id,
+      token: vaultToken(),
+      baseUrl,
+      reopen: async () => {
+        // Never with `create`: a folder that went away is not remade empty.
+        const again = await withVaultToken((token) => openVaultSession(baseUrl, token, path))
+        vaultRenewed(first.id, again.id)
+        return { vaultId: again.id, token: vaultToken() }
+      },
+    })
+    return { ...first, access }
+  }
 
   return {
     // The one place the build flag is read; everything else is told.
@@ -64,14 +97,14 @@ export function resolveRuntimeCapabilities(
     store: browserDeviceStore(),
 
     vaultExists: async (path) => {
-      if (await vaultExists(baseUrl, token, path)) return true
+      if (await vaultExists(baseUrl, vaultToken(), path)) return true
       // `exists` answers false for a folder that is gone and for one outside the
       // allowed roots alike (it must not be an oracle for the disk). Telling a
       // student "it moved" about a folder that is merely not allowed sends them
       // hunting for the wrong problem, so ask `open`: its refusal carries the
       // code, and only a plain "not found" stays a missing vault.
       try {
-        await openVaultSession(baseUrl, token, path)
+        await withVaultToken((token) => openVaultSession(baseUrl, token, path))
         return true
       } catch (cause) {
         if (cause instanceof VaultError && cause.code !== 'folder_not_found') throw cause
@@ -79,23 +112,18 @@ export function resolveRuntimeCapabilities(
       }
     },
 
-    listFolders: (path) => listVaultFolders(baseUrl, token, path),
+    listFolders: (path) => withVaultToken((token) => listVaultFolders(baseUrl, token, path)),
 
     openLocal: async (vault, options) => {
-      const session = await openVaultSession(baseUrl, token, vault.path, options)
+      const session = await openFolder(vault.path, options)
       // The chain, assembled in one place and in one direction:
       //   HttpVaultAccess → HTTP → VaultRepository → NodeFileSystem
-      // There is NO repository on this side. Client-side path checks are
-      // theatre — a compromised page skips them — so the only authority is the
-      // one behind the wire, and duplicating it would create a second boundary
-      // that eventually disagrees with the first.
-      const access = httpVaultAccess({ vaultId: session.id, token, baseUrl })
       return {
         mode: 'local',
         vault: { ...vault, name: session.name },
-        backend: new LocalBackend(access, await catalog()),
+        backend: new LocalBackend(session.access, await catalog()),
         // The SAME instance the backend uses: one session, one capability.
-        access,
+        access: session.access,
         vaultId: session.id,
       }
     },
@@ -110,13 +138,10 @@ export function resolveRuntimeCapabilities(
       // then pretend it can open the cloud.
       if (!supabaseConfigured)
         throw new Error('Esta versión de Campus no tiene la nube configurada.')
-      return { mode: 'cloud', backend: createSupabaseBackend() }
+      return { mode: 'cloud', backend: createSupabaseBackend(), filesOf: createCloudFiles }
     },
 
-    openCopyFolder: async (path) => {
-      const session = await openVaultSession(baseUrl, token, path, { create: true })
-      return httpVaultAccess({ vaultId: session.id, token, baseUrl })
-    },
+    openCopyFolder: async (path) => (await openFolder(path, { create: true })).access,
 
     demoRequested: demoRequested(),
 
@@ -126,15 +151,19 @@ export function resolveRuntimeCapabilities(
       // The SAME LocalBackend a folder gets, over files that live in this tab.
       const access = memoryVaultAccess()
       const backend = new LocalBackend(access, await catalog())
-      await seedDemo(backend)
+      const now = new Date()
+      await seedDemo(backend, now, broughtPlan(studyDayOf(now)))
+      await fillNotebook(access)
       markDemoSession()
       return { mode: 'demo', backend, access }
     },
 
+    // Into an account: the plan made on the public page goes along (see Hoy's first run).
     closeDemo: clearDemoSession,
 
     leaveDemo: () => {
       clearDemoSession()
+      bringPlan(null)
       // A full load, not a route change: the in-memory demo must not survive
       // into whatever this device opens next.
       window.location.assign('/')

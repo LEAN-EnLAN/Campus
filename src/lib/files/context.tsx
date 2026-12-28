@@ -1,4 +1,4 @@
-import { createContext, use, type ReactNode } from 'react'
+import { createContext, use, useMemo, type ReactNode } from 'react'
 
 import type {
   LoadedNote,
@@ -16,29 +16,45 @@ import type {
  * ABOUT files, so it needs a seam: this module re-exports the vault types under
  * a capability the composition root wires once.
  *
- *     RuntimeProvider (local mode) ──► FilesProvider(access)
- *     RuntimeProvider (cloud mode) ──► FilesProvider(null)
+ *     a folder    ──► RuntimeProvider ──► the folder, over HTTP
+ *     an account  ──► AccountFiles    ──► that student's notebook, in Postgres
+ *     the demo    ──► RuntimeProvider ──► this tab's memory
  *
- * `null` is a real answer: CLOUD mode has no vault, and every file surface must
- * render its "solo con un Vault local" state rather than crash or hide.
+ * `null` only while nobody is signed in: there is no screen to show then either.
  */
 
 export type { LoadedNote, TrashedEntry, VaultEntry, VaultStat }
 export type FilesAccess = VaultAccess
 
-const FilesContext = createContext<FilesAccess | null>(null)
+interface FilesValue {
+  access: FilesAccess | null
+  place: string | null
+}
+
+const FilesContext = createContext<FilesValue>({ access: null, place: null })
 
 export function FilesProvider({
   access,
+  place = null,
   children,
 }: {
   access: FilesAccess | null
+  place?: string | null
   children: ReactNode
 }) {
-  return <FilesContext value={access}>{children}</FilesContext>
+  const value = useMemo(() => ({ access, place }), [access, place])
+  return <FilesContext value={value}>{children}</FilesContext>
 }
 
-/** The capability, or `null` when the runtime has no vault (cloud mode). */
 export function useFiles(): FilesAccess | null {
-  return use(FilesContext)
+  return use(FilesContext).access
+}
+
+/**
+ * WHOSE files these are, as a stable name for what this device remembers about them
+ * (open tabs, text that was not saved, the last lesson). Null where nothing is kept, as
+ * in the demo.
+ */
+export function useFilesPlace(): string | null {
+  return use(FilesContext).place
 }

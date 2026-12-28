@@ -6,7 +6,7 @@
 export const landingLinks = {
   demo: '/demo',
   signUp: '/login',
-  signIn: '/login',
+  signIn: '/login?modo=entrar',
   windows: 'https://github.com/LEAN-EnLAN/Campus/releases',
   whatsapp: 'https://wa.me/5493412008643',
 } as const

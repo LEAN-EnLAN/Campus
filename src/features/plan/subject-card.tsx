@@ -71,7 +71,7 @@ export function SubjectCard({
       </header>
       {/* Another subject, the same card: only what it says changes. */}
       <div key={subject.id} className="peek-body">
-        <SubjectStatusControl subject={subject} />
+        <SubjectStatusControl variant="pill" subject={subject} />
         {prerequisitesKnown ? (
           <>
             {asks.map(({ title, items }) =>

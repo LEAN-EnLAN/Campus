@@ -23,15 +23,18 @@ vi.mock('@/features/auth/auth-context', () => ({
 const Login = Route.options.component as () => ReactNode
 
 const change = vi.fn()
-const mount = () =>
-  renderRoute(() => (
-    <WorkspaceProvider value={{ folder: null, change }}>
-      <Login />
-    </WorkspaceProvider>
-  ))
+const mount = (path = '/') =>
+  renderRoute(
+    () => (
+      <WorkspaceProvider value={{ folder: null, change }}>
+        <Login />
+      </WorkspaceProvider>
+    ),
+    path,
+  )
 
 const submit = async () => {
-  await screen.findByRole('group', { name: 'Acción de cuenta' })
+  await screen.findByRole('heading', { level: 1 })
   return within(document.querySelector('form')!).getByRole('button', {
     name: /^(Crear cuenta|Entrar|Enviar enlace|Guardar contraseña)$/,
   })
@@ -81,6 +84,8 @@ describe('/login', () => {
     mount()
     await screen.findByRole('heading', { name: 'Elegí una contraseña nueva.' })
     expect(screen.queryByLabelText(/Email/)).toBeNull()
+    // Neither did anything there: with a recovery session it always came back.
+    expect(screen.queryByRole('group', { name: 'Acción de cuenta' })).toBeNull()
     await user.type(screen.getByLabelText(/Contraseña/), 'nueva-segura-123')
     await user.click(await submit())
     expect(auth.updatePassword).toHaveBeenCalledWith('nueva-segura-123')
@@ -118,8 +123,26 @@ describe('/login', () => {
       screen.getByText('La contraseña tiene que tener al menos 6 caracteres.'),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/Email/)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText(/Email/)).toHaveFocus()
     expect(auth.signUp).not.toHaveBeenCalled()
     expect(document.querySelector('form')).toHaveAttribute('novalidate')
+  })
+
+  it('opens on signing in for whoever pressed "Entrar"', async () => {
+    mount('/?modo=entrar')
+    expect(await screen.findByRole('button', { name: 'Iniciar sesión' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.queryByLabelText('¿Cómo te llamás?')).toBeNull()
+  })
+
+  it('says it when the link of an email had expired', async () => {
+    history.replaceState(null, '', '/login#error=access_denied&error_code=otp_expired')
+    mount()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ese enlace ya no sirve')
+    expect(screen.getByRole('button', { name: 'Recuperar contraseña' })).toBeInTheDocument()
+    history.replaceState(null, '', '/')
   })
 
   it('shows what the service said, not a guess about the connection', async () => {

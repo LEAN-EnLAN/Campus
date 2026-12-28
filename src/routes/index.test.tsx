@@ -66,7 +66,7 @@ describe('/', () => {
         'heading',
         {
           level: 1,
-          name: /tu plan de estudios, convertido en qué hacer hoy/i,
+          name: /son cinco\.\s*laburan tres/i,
         },
         // The landing is a lazy chunk; the first import in a cold run is slow.
         { timeout: 15000 },
@@ -82,14 +82,7 @@ describe('/', () => {
       'href',
       'https://github.com/LEAN-EnLAN/Campus/releases',
     )
-    expect(document.title).toMatch(/qué hacer hoy/)
-  })
-
-  it('labels the progress numbers as an example, not as anyone’s data', async () => {
-    runtime.vaultAvailable = false
-    mountAt('/')
-    await screen.findByRole('heading', { level: 1 }, { timeout: 15000 })
-    expect(screen.getAllByText('Ejemplo').length).toBeGreaterThan(0)
+    expect(document.title).toMatch(/laburan tres/)
   })
 
   it('shows nothing while the session check is still running', async () => {

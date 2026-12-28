@@ -80,11 +80,6 @@ export function isFinalBlocked(view: SubjectView, now: Date = new Date()): boole
   return finalBlockers(view).length > 0
 }
 
-export function finalBlockedSentence(view: SubjectView): string | null {
-  if (!isFinalBlocked(view)) return null
-  return `Todavía no podés rendir el final: te falta ${describeGap(finalBlockers(view))}.`
-}
-
 /** Missing requirements as DISTINCT subjects — "faltan 2", never "+43" lines. */
 export function distinctMissing(view: SubjectView): MissingRequirement[] {
   return distinctById(view.missingRequirements)
@@ -95,17 +90,4 @@ export function missingSummary(view: SubjectView): string | null {
   const missing = distinctMissing(view)
   if (missing.length === 0) return null
   return missing.length === 1 ? `falta ${missing[0]!.name}` : `faltan ${missing.length}`
-}
-
-/**
- * Why a blocked subject cannot be taken yet: "Para cursarla te falta cursar A y B."
- *
- * Only for `blocked`. A subject the student already marked (cursando, aprobada…)
- * with unmet correlativas is an order conflict, and `consistency.ts` words that.
- */
-export function takeBlockedSentence(view: SubjectView): string | null {
-  if (view.status !== 'blocked') return null
-  const missing = requirementGroups(view).cursar.filter((r) => !r.met)
-  if (missing.length === 0) return null
-  return `Para cursarla te falta ${describeGap(missing)}.`
 }

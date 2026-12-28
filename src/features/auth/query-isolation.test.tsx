@@ -34,7 +34,10 @@ vi.mock('@/lib/supabase', () => ({
         fixture.listener = listener
         return { data: { subscription: { unsubscribe() {} } } }
       },
-      signOut: async () => fixture.listener('SIGNED_OUT', null),
+      signOut: async () => {
+        fixture.listener('SIGNED_OUT', null)
+        return { error: null }
+      },
     },
   },
 }))

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
  * Campus button.
  *
  * Re-skinned to Campus tokens rather than shipping shadcn defaults. `primary` is
- * an ink pill with a lit top edge (the accent is kept for progress and choice); `secondary` is a neutral tint; `ghost` is chrome; `danger` is solid for the confirm of something
+ * an ink pill lit from above (the accent is kept for progress and choice); `secondary` is the same pill, clear; `ghost` is chrome; `danger` is solid for the confirm of something
  * irreversible and `danger-outline` for the door that leads there (Cerrar
  * sesión, Borrar…). `trailingArrow` adds the "→" a navigation CTA carries.
  */
@@ -17,13 +17,13 @@ const buttonVariants = cva(
     'transition-[background-color,border-color,color,box-shadow,transform] duration-(--duration-quick) ease-out-quiet ' +
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ' +
     'motion-safe:active:scale-[0.97] ' +
-    'disabled:pointer-events-none disabled:bg-fill-strong disabled:text-ink-faint disabled:shadow-none ' +
+    'disabled:pointer-events-none disabled:bg-fill-strong disabled:bg-none disabled:text-ink-faint disabled:shadow-none ' +
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        primary: 'rounded-pill bg-ink text-paper shadow-button hover:bg-ink/88',
-        secondary: 'rounded-pill bg-fill-strong text-ink hover:bg-ink/14',
+        primary: 'rounded-pill btn-lit text-paper',
+        secondary: 'rounded-pill btn-quiet text-ink',
         outline:
           'rounded-pill bg-(--thumb) text-ink shadow-(--thumb-shadow) hover:bg-paper-elevated',
         ghost:
@@ -37,7 +37,7 @@ const buttonVariants = cva(
         // 44px under a thumb, smaller under a pointer: see `--control` in tokens.css.
         md: 'h-(--control-lg) px-4.5 text-sm',
         sm: 'h-(--control-sm) px-3.5 text-xs',
-        lg: 'h-12 px-6 text-base',
+        lg: 'h-12 px-5.5 text-md font-semibold',
         icon: 'size-(--control)',
         'icon-touch': 'size-(--control-lg)',
       },

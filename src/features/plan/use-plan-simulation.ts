@@ -41,16 +41,20 @@ export function usePlanSimulation(plan: Pick<AcademicPlan, 'views' | 'availabili
 
   /**
    * A tap on the tree: one step further than now (regularizada, aprobada), and after
-   * the last one back to what is real.
+   * the last one back to what is real. One that is regularizada can also be lost, which
+   * is the other question: what does that close.
    */
   function advance(subject: SubjectView) {
     const real = entryValueOf(realById.get(subject.id)?.status ?? 'pending')
     if (real === 'passed' || real === 'equivalent') return
     const now = entryValueOf(subject.status)
-    imagine(
-      subject.id,
-      now === 'passed' ? real : now === 'regularized' ? 'passed' : 'regularized',
-    )
+    if (real === 'regularized')
+      imagine(subject.id, now === 'regularized' ? 'passed' : now === 'passed' ? null : real)
+    else
+      imagine(
+        subject.id,
+        now === 'passed' ? real : now === 'regularized' ? 'passed' : 'regularized',
+      )
   }
 
   const changes: SimulatedChange[] = []

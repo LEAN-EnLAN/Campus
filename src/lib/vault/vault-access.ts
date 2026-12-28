@@ -30,6 +30,11 @@ export interface LoadedNote {
   readonly mtimeMs: number
 }
 
+export interface WrittenNote {
+  /** Of the write itself, so whoever changes the file a moment later is noticed. */
+  readonly mtimeMs: number
+}
+
 export interface VaultEntry {
   readonly name: string
   readonly kind: 'file' | 'dir'
@@ -50,7 +55,10 @@ export interface TrashedEntry {
 }
 
 export interface VaultAccess {
-  /** Read a vault-relative note. Rejects if the path escapes the vault. */
+  /**
+   * Read a vault-relative note, exactly as it is. Rejects if the path escapes the
+   * vault, and with `not_text` if the file is not UTF-8 text.
+   */
   readNote(relative: string): Promise<LoadedNote>
 
   /**
@@ -58,9 +66,14 @@ export interface VaultAccess {
    *
    * `expectedMtimeMs` is what the caller believes it loaded; `null` means "I
    * believe this file does not exist". Either belief is checked against disk
-   * immediately before writing (VAULT-003).
+   * immediately before writing (VAULT-003). `not_text` when the name or what is
+   * there now is not text: a note never replaces a document.
    */
-  writeNote(relative: string, contents: string, expectedMtimeMs: number | null): Promise<void>
+  writeNote(
+    relative: string,
+    contents: string,
+    expectedMtimeMs: number | null,
+  ): Promise<WrittenNote | void>
 
   /**
    * List a directory. `.campus/` is omitted at the vault root: it is Campus's
@@ -85,6 +98,30 @@ export interface VaultAccess {
    */
   trash(relative: string): Promise<TrashedEntry>
 
+  /**
+   * What is in the trash. Only where there are no sidecars to read, an account; a folder
+   * is read by `readTrash` (`lib/files/trash.ts`), which is what to call.
+   */
+  trashed?(): Promise<{ place: string; from: string; kind: 'file' | 'dir'; at: number }[]>
+
+  /**
+   * Any file of the folder, to be shown: a photo, a PDF, a recording. It is never the
+   * way to edit one, so it has no counterpart that writes over what is there.
+   */
+  readFile(relative: string): Promise<Blob>
+
+  /**
+   * Keep a NEW file, whatever its bytes: what a student attaches to a note. Never over
+   * another one, which answers `already_exists`: the caller picks another name.
+   */
+  addFile(relative: string, bytes: Blob): Promise<void>
+
   /** Kind and mtime, or `null` when absent. Absence is an answer, not an error. */
   stat(relative: string): Promise<VaultStat | null>
+
+  /**
+   * Tells after each change made through this object, and returns the way to stop. Only
+   * where something follows them: an account's notebook, and its copy on this computer.
+   */
+  onChange?(tell: () => void): () => void
 }

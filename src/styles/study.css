@@ -10,12 +10,17 @@
 }
 .hoy-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0 0.5rem;
+  gap: 0.25rem 1rem;
   color: var(--c-ink-2);
   font-size: var(--text-base);
+
+  & > div {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
 }
 .hoy-greeting {
   color: var(--c-ink);
@@ -62,7 +67,14 @@
 .hoy-number {
   display: grid;
   gap: 0.15rem;
+  min-width: 0;
   color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+/* Where the focus lands when what was pressed is gone: heard, not outlined. */
+#hoy-number:focus,
+.ask-told:focus {
+  outline: none;
 }
 .hoy-count {
   display: flex;
@@ -86,7 +98,6 @@
 .hoy-word {
   font-size: var(--text-2xl);
   text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 .hoy-how {
   color: var(--c-ink-2);
@@ -178,7 +189,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   margin-top: 0.5rem;
 }
 .examples button {
@@ -201,6 +212,12 @@
   gap: 0.6rem;
   width: 100%;
 }
+/* Where the tabs are at the bottom, what is brought into view stops over them. */
+@media (max-width: 767px) {
+  .ask {
+    scroll-margin-bottom: 6rem;
+  }
+}
 .ask-hint {
   padding: 0 1rem;
   color: var(--c-ink-2);
@@ -213,7 +230,7 @@
 }
 .composer:focus-within {
   box-shadow:
-    inset 0 0 0 var(--hairline) color-mix(in srgb, var(--c-ink) 45%, transparent),
+    0 0 0 var(--hairline) color-mix(in srgb, var(--c-ink) 45%, transparent),
     var(--shadow-glass);
 }
 .composer textarea {
@@ -376,16 +393,26 @@
   font-size: var(--text-xl);
   outline: none;
 }
+/* The unit goes below when there is no room beside, and the number shrinks to fit
+ * between its two buttons: five digits are read whole on a phone. */
 .review-amount {
+  container-type: inline-size;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.6rem;
+  width: 100%;
 }
 .review-amount input {
-  width: 2.6ch;
+  width: calc(var(--digits) * 1ch + 0.6ch);
   background: none;
   color: var(--c-ink);
-  font-size: var(--text-hero);
+  font-size: clamp(
+    var(--text-xl),
+    calc((100cqw - 2 * var(--control-lg) - 1.25rem) / (0.68 * var(--digits) + 0.4)),
+    var(--text-hero)
+  );
   letter-spacing: -0.03em;
   line-height: 1;
   text-align: center;
@@ -442,6 +469,38 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem 1rem;
   padding-top: 1rem;
+}
+.hoy-due {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  grid-column: 1 / -1;
+  min-height: 3.25rem;
+  padding: 0.5rem 1.125rem;
+  color: var(--c-ink-2);
+
+  & span {
+    flex: 1;
+    min-width: 0;
+  }
+  & strong {
+    color: var(--c-ink);
+    font-weight: var(--font-weight-title);
+  }
+  & .art-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--c-accent-ink);
+  }
+  & > svg:last-child {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    transition: translate var(--spring-snap);
+  }
+  &:hover > svg:last-child {
+    translate: 0.2rem 0;
+  }
 }
 .hoy-more > section {
   display: grid;
@@ -513,6 +572,7 @@
 }
 .plan-row strong {
   display: block;
+  overflow-wrap: anywhere;
   font-weight: var(--font-weight-label);
 }
 .plan-row small {
@@ -598,6 +658,11 @@
 .agenda-lists {
   display: grid;
   gap: 1.5rem;
+
+  /* Past the circle and the hour, where the words start. */
+  & .blue-list {
+    --rows-inset: 6.5rem;
+  }
 }
 
 /* Simple mode: the number, the button, the box. */
@@ -612,7 +677,7 @@
   margin: 0 auto;
 }
 
-/* First run and Ajustes > Estudio. */
+/* First run. */
 .first-run {
   display: grid;
   gap: 1.75rem;
@@ -631,60 +696,6 @@
   max-width: 34rem;
   color: var(--c-ink-2);
   font-size: var(--text-base);
-}
-.part-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.6rem;
-}
-.part-picker button {
-  display: grid;
-  gap: 0.15rem;
-  justify-items: start;
-  padding: 1rem 1.25rem 1.1rem;
-  border-radius: var(--radius-2xl);
-  background: var(--c-glass);
-  box-shadow: var(--glass-edge);
-  color: var(--c-ink);
-  text-align: left;
-  transition:
-    background-color var(--duration-panel) var(--ease-out-quiet),
-    box-shadow var(--duration-panel) var(--ease-out-quiet);
-}
-.settings .part-picker {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-/* The hour itself: a small ball of sky, lit the way that part of the day is. */
-.part-sky {
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-bottom: 0.65rem;
-  border-radius: 50%;
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.55),
-    inset 0 -6px 10px -4px rgb(0 0 0 / 0.25),
-    0 6px 12px -6px rgb(var(--shadow-tint) / 0.5);
-}
-.part-sky[data-part='day'] {
-  background: var(--sky-day);
-}
-.part-sky[data-part='dusk'] {
-  background: var(--sky-dusk);
-}
-.part-sky[data-part='night'] {
-  background: var(--sky-night);
-}
-.part-picker .display {
-  font-size: var(--text-md);
-}
-.part-picker button:hover {
-  background: var(--c-surface);
-}
-.part-picker button[aria-pressed='true'] {
-  background: var(--c-surface);
-  box-shadow:
-    0 0 0 1.5px var(--c-accent),
-    var(--shadow-glass);
 }
 .switch {
   display: inline-flex;
@@ -743,6 +754,9 @@
 button.composer-agent:hover {
   background: var(--c-fill-2);
   color: var(--c-ink);
+}
+.composer-day[data-off] {
+  visibility: hidden;
 }
 .voice-wave {
   width: 1.625rem;
@@ -804,7 +818,42 @@ button.composer-agent:hover {
   color: var(--c-ink);
   font-size: var(--text-sm);
 }
+.ask-told h2 {
+  flex: 1 1 100%;
+  color: var(--c-ink);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-title);
+}
+.heard-subjects {
+  display: grid;
+  flex: 1 1 100%;
+}
+.heard-subjects legend {
+  padding: 0.25rem 0;
+  color: var(--c-ink-2);
+  font-size: var(--text-sm);
+}
+.heard-subject {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.25rem;
+  color: var(--c-ink);
+  font-size: var(--text-sm);
+}
+.heard-subject small {
+  color: var(--c-ink-2);
+  font-size: inherit;
+}
 .composer-note {
   color: var(--c-ink-2);
   font-size: var(--text-sm);
+}
+
+/* A block that goes on while the student is on another screen: its minutes, on Hoy. */
+.rail-mark {
+  margin-left: auto;
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }

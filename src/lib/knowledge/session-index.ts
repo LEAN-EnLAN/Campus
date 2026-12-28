@@ -1,4 +1,5 @@
 import type { FilesAccess } from '@/lib/files/context'
+import { mapLimit } from '@/lib/map-limit'
 
 import { VaultIndex } from './vault-index'
 
@@ -23,21 +24,52 @@ const sessions = new WeakMap<FilesAccess, SessionIndex>()
 const LIST_CONCURRENCY = 8
 const READ_CONCURRENCY = 8
 
+export interface FolderFile {
+  readonly size: number
+  readonly mtimeMs: number
+}
+
 export class SessionIndex {
   readonly index = new VaultIndex()
   /** The mtime each indexed note had when we last read it. */
   readonly mtimes = new Map<string, number>()
+  /** What is in the folder and is not a note: what can be shown in one. */
+  files: ReadonlyMap<string, FolderFile> = new Map()
   built = false
-  running: Promise<void> | null = null
+  running: Promise<boolean> | null = null
 
   /** The vault moved `from` to `to` (a note or a folder): carry the mtimes along. */
   renamed(from: string, to: string): void {
-    for (const [path, mtime] of [...this.mtimes]) {
-      if (path === from || path.startsWith(from + '/')) {
-        this.mtimes.delete(path)
-        this.mtimes.set(to + path.slice(from.length), mtime)
+    for (const times of [this.mtimes, this.touched])
+      for (const [path, time] of [...times]) {
+        if (path === from || path.startsWith(from + '/')) {
+          times.delete(path)
+          times.set(to + path.slice(from.length), time)
+        }
       }
-    }
+    this.files = new Map(
+      [...this.files].map(([path, file]) => [
+        path === from || path.startsWith(from + '/') ? to + path.slice(from.length) : path,
+        file,
+      ]),
+    )
+  }
+
+  /**
+   * When notes were last written, for the order of the recent ones. Apart from `mtimes`:
+   * those say which version was read, and must be the disk's own.
+   */
+  readonly touched = new Map<string, number>()
+  wrote(path: string): void {
+    this.touched.set(path, Date.now())
+  }
+  written(path: string): number {
+    return Math.max(this.touched.get(path) ?? 0, this.mtimes.get(path) ?? 0)
+  }
+
+  /** One that was just put in the folder, before the next look at it. */
+  added(path: string, file: FolderFile): void {
+    this.files = new Map(this.files).set(path, file)
   }
 
   /** The vault trashed `path` (a note or a folder). */
@@ -45,6 +77,9 @@ export class SessionIndex {
     for (const known of [...this.mtimes.keys()]) {
       if (known === path || known.startsWith(path + '/')) this.mtimes.delete(known)
     }
+    this.files = new Map(
+      [...this.files].filter(([known]) => known !== path && !known.startsWith(path + '/')),
+    )
   }
 }
 
@@ -61,45 +96,33 @@ export function sessionFor(files: FilesAccess): SessionIndex {
 export function ensureSessionIndex(files: FilesAccess): Promise<void> {
   const session = sessionFor(files)
   if (session.built) return Promise.resolve()
-  return syncSessionIndex(files, session)
+  return syncSessionIndex(files, session).then(() => undefined)
 }
 
 /**
- * Bring the index up to date with the disk. Concurrent callers share one run.
+ * Bring the index up to date with the disk, and say if anything was different.
+ * Concurrent callers share one run.
  * `session` is only for tests that hand in a capability wrapper.
  */
 export function syncSessionIndex(
   files: FilesAccess,
   session: SessionIndex = sessionFor(files),
-): Promise<void> {
+): Promise<boolean> {
   session.running ??= run(files, session).finally(() => {
     session.running = null
   })
   return session.running
 }
 
-async function mapLimit<T>(
-  items: readonly T[],
-  limit: number,
-  work: (item: T) => Promise<void>,
-): Promise<void> {
-  let next = 0
-  const lane = async () => {
-    while (next < items.length) {
-      const item = items[next++]!
-      await work(item)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane))
-}
-
-async function run(files: FilesAccess, session: SessionIndex): Promise<void> {
+async function run(files: FilesAccess, session: SessionIndex): Promise<boolean> {
+  let changed = false
   const seen = new Set<string>()
   const unlistable: string[] = []
   const stale: string[] = []
+  const others = new Map<string, FolderFile>()
 
-  // Breadth-first over folders, a level at a time. Only .md files are indexed:
-  // attachments belong to the explorer, not the link graph.
+  // Breadth-first over folders, a level at a time. Only .md files are read; of the
+  // others, that they are there.
   let level = ['']
   while (level.length > 0) {
     const nextLevel: string[] = []
@@ -118,19 +141,31 @@ async function run(files: FilesAccess, session: SessionIndex): Promise<void> {
         else if (entry.name.endsWith('.md')) {
           seen.add(path)
           if (session.mtimes.get(path) !== entry.mtimeMs) stale.push(path)
-        }
+        } else if (!entry.name.startsWith('.'))
+          others.set(path, { size: entry.size, mtimeMs: entry.mtimeMs })
       }
     })
     level = nextLevel
   }
 
+  const unread = (path: string) =>
+    unlistable.some((dir) => dir === '' || path.startsWith(dir + '/'))
+  for (const [path, file] of session.files) if (unread(path)) others.set(path, file)
+  if (
+    others.size !== session.files.size ||
+    [...others].some(([path, file]) => session.files.get(path)?.mtimeMs !== file.mtimeMs)
+  )
+    changed = true
+  session.files = others
+
   // Notes that were indexed and are no longer listed have gone (unless their
   // folder simply could not be read).
   for (const note of session.index.notes()) {
     if (seen.has(note.path)) continue
-    if (unlistable.some((dir) => dir === '' || note.path.startsWith(dir + '/'))) continue
+    if (unread(note.path)) continue
     session.index.remove(note.path)
     session.mtimes.delete(note.path)
+    changed = true
   }
 
   await mapLimit(stale, READ_CONCURRENCY, async (path) => {
@@ -138,10 +173,12 @@ async function run(files: FilesAccess, session: SessionIndex): Promise<void> {
       const note = await files.readNote(path)
       session.index.upsert(path, note.contents)
       session.mtimes.set(path, note.mtimeMs)
+      changed = true
     } catch {
       // A file that vanished mid-scan is the next sync's problem, not this one's.
     }
   })
 
   session.built = true
+  return changed
 }

@@ -228,7 +228,7 @@ describe('a shared link, opened on Hoy', () => {
     state.hasContext = false
     const before = mount()
 
-    await screen.findByRole('heading', { name: 'Hoy', level: 1 })
+    await screen.findByRole('heading', { name: '¿Qué tenés que estudiar?', level: 1 })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(window.sessionStorage.getItem(PENDING_CAPTURE_KEY)).not.toBeNull()
     before.unmount()
@@ -246,7 +246,7 @@ describe('a shared link, opened on Hoy', () => {
   it('opens nothing without a shared draft', async () => {
     mount()
 
-    await screen.findByRole('heading', { name: 'Hoy', level: 1 })
+    await screen.findByRole('heading', { name: '¿Qué tenés que estudiar?', level: 1 })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

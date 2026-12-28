@@ -15,6 +15,8 @@ import { canTransition } from '@/lib/motion/morph'
 import { RuntimeProvider } from '@/lib/runtime/context'
 import { ThemeProvider } from '@/lib/theme/theme-context'
 
+import { AccountFiles } from './account-files'
+import { AppBoundary, ErrorScreen, NotFoundScreen } from './error-screen'
 import { LocalCopySync } from './local-copy-sync'
 import { resolveRuntimeCapabilities } from './runtime-capabilities'
 import { StartupOrLanding } from './startup-or-landing'
@@ -27,6 +29,9 @@ const router = createRouter({
   scrollRestoration: true,
   // One screen gives way to the next (styles/motion.css); not for whoever asked for stillness.
   defaultViewTransition: canTransition(),
+  // Per screen, so the one that fails leaves the dock and the rest of the app in place.
+  defaultErrorComponent: ErrorScreen,
+  defaultNotFoundComponent: NotFoundScreen,
 })
 
 declare module '@tanstack/react-router' {
@@ -55,26 +60,30 @@ createRoot(rootElement).render(
     {/* Outermost: the palette applies to the startup picker and to every error
         state too, not only to screens that made it past the router. */}
     <ThemeProvider>
-      <AuthProvider>
-        {/* The composition root. RuntimeProvider decides local or cloud once,
-            renders the picker until it can, and hands the resolved backend to
-            BackendProvider — so both modes reach the SAME router below. */}
-        <RuntimeProvider
-          capabilities={capabilities}
-          fallback={() => <StartupOrLanding />}
-          onWorkspaceClosed={leftWorkspace}
-        >
-          <WorkspaceQueryProvider>
-            <TelemetryBridge />
-            <LocalCopySync capabilities={capabilities}>
-              {/* Above the router: both notices belong to every screen. */}
-              <DemoBanner />
-              <LocalCopyPrompt />
-              <RouterProvider router={router} />
-            </LocalCopySync>
-          </WorkspaceQueryProvider>
-        </RuntimeProvider>
-      </AuthProvider>
+      <AppBoundary>
+        <AuthProvider>
+          {/* The composition root. RuntimeProvider decides local or cloud once,
+              renders the picker until it can, and hands the resolved backend to
+              BackendProvider — so both modes reach the SAME router below. */}
+          <RuntimeProvider
+            capabilities={capabilities}
+            fallback={() => <StartupOrLanding />}
+            onWorkspaceClosed={leftWorkspace}
+          >
+            <AccountFiles>
+              <WorkspaceQueryProvider>
+                <TelemetryBridge />
+                <LocalCopySync capabilities={capabilities}>
+                  {/* Above the router: both notices belong to every screen. */}
+                  <DemoBanner toSignUp={() => router.navigate({ to: '/login' })} />
+                  <LocalCopyPrompt />
+                  <RouterProvider router={router} />
+                </LocalCopySync>
+              </WorkspaceQueryProvider>
+            </AccountFiles>
+          </RuntimeProvider>
+        </AuthProvider>
+      </AppBoundary>
     </ThemeProvider>
   </StrictMode>,
 )

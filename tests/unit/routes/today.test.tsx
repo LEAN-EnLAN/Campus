@@ -131,7 +131,9 @@ describe('Hoy', () => {
     state.items = [item('Parcial de Álgebra', { dueAt: at(3) })]
     mount()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hoy' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '¿Qué tenés que estudiar?' }),
+    ).toBeInTheDocument()
     const upcoming = screen.getByRole('heading', { name: /^Próximas/ }).closest('section')!
     expect(within(upcoming).getByText('Parcial de Álgebra')).toBeInTheDocument()
     expect(within(upcoming).getByText(/En 3 días/)).toBeInTheDocument()

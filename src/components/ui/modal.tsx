@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -10,14 +11,14 @@ import {
 
 import { cn } from '@/lib/utils'
 
-import { tabbables } from './tabbable'
+import { anchoredPlace } from './anchored'
+import { useLayer } from './layers'
 
 /**
  * The one modal.
  *
- * Hand-built rather than pulled from a dialog library: focus trap, Escape,
- * focus restore and scroll lock are ~40 lines we fully control. Escape closes,
- * Tab cycles inside the panel, and focus goes back to whatever opened it.
+ * Hand-built rather than pulled from a dialog library: focus trap, Escape, focus
+ * restore and scroll lock are in `layers.ts`, shared with the palettes.
  *
  * Look: a centred 24px-radius sheet on desktop, a bottom sheet on a phone, over
  * a blurred backdrop. Enters with a 180ms fade + 8px rise (ease-out-expo) and
@@ -33,6 +34,7 @@ export function Modal({
   className,
   role = 'dialog',
   describedBy,
+  anchor = null,
 }: {
   open: boolean
   onClose: () => void
@@ -46,59 +48,29 @@ export function Modal({
   role?: 'dialog' | 'alertdialog'
   /** Id of the element that explains it — what an alert dialog is asking. */
   describedBy?: string
+  /** What opened it. The panel then grows beside it instead of in the middle; a phone
+      gets the same bottom sheet. */
+  anchor?: DOMRect | null
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const restoreFocusTo = useRef<HTMLElement | null>(null)
-  // The latest callbacks without re-running the effects that own focus.
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  useLayer(open, panelRef, { onClose, initialFocus })
 
-  useEffect(() => {
-    if (!open) return
-    restoreFocusTo.current = document.activeElement as HTMLElement | null
-    const timer = window.setTimeout(() => {
-      // Someone already in a field keeps it: moving the focus now would send the
-      // rest of what they are typing into another one.
-      const active = document.activeElement
-      if (active !== panelRef.current && panelRef.current?.contains(active)) return
-      const target =
-        initialFocus?.current ?? (panelRef.current ? tabbables(panelRef.current)[0] : undefined)
-      target?.focus()
-    }, 20)
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onCloseRef.current()
-        return
-      }
-      if (event.key !== 'Tab' || !panelRef.current) return
-
-      const focusable = tabbables(panelRef.current)
-      if (focusable.length === 0) return
-      const first = focusable[0]!
-      const last = focusable[focusable.length - 1]!
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!open || !anchor || !panel) return
+    const place = () => {
+      // `offset*`, not the rect: the panel is mid-animation, scaled down.
+      const card = { width: panel.offsetWidth, height: panel.offsetHeight }
+      const view = { width: window.innerWidth, height: window.innerHeight }
+      const { left, top, origin } = anchoredPlace(anchor, card, view)
+      panel.style.setProperty('--left', `${left}px`)
+      panel.style.setProperty('--top', `${top}px`)
+      panel.style.setProperty('--origin', origin)
     }
-
-    document.addEventListener('keydown', onKeyDown)
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = previousOverflow
-      restoreFocusTo.current?.focus()
-    }
-  }, [open, initialFocus])
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open, anchor])
 
   const closing = useExitDelay(open)
   if (!open && !closing) return null
@@ -106,6 +78,7 @@ export function Modal({
   return (
     <div
       data-state={open ? 'open' : 'closing'}
+      data-anchored={anchor ? '' : undefined}
       className={cn(
         'group/modal sm:pt-dialog-top fixed inset-0 z-50 flex items-end justify-center sm:items-start',
         !open && 'pointer-events-none',
@@ -118,6 +91,7 @@ export function Modal({
         onClick={onClose}
         className={cn(
           'absolute inset-0 bg-(--scrim) backdrop-blur-[3px]',
+          anchor && 'sm:bg-transparent sm:backdrop-blur-none',
           'motion-safe:animate-backdrop-in',
           'transition-opacity duration-(--duration-exit) group-data-[state=closing]/modal:opacity-0',
         )}
@@ -130,12 +104,13 @@ export function Modal({
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
         className={cn(
-          'border-rule bg-paper-elevated shadow-floating relative w-full max-w-lg border',
+          'bg-paper-elevated shadow-overlay relative w-full max-w-lg',
           'rounded-t-3xl sm:rounded-3xl',
           'max-h-sheet sm:max-h-dialog overflow-y-auto overscroll-contain',
           'motion-safe:animate-sheet-up sm:motion-safe:animate-sheet-in',
           'transition-[opacity,translate] duration-(--duration-exit) ease-out',
           'group-data-[state=closing]/modal:translate-y-2 group-data-[state=closing]/modal:opacity-0',
+          anchor && 'panel-anchored',
           className,
         )}
       >
@@ -240,7 +215,7 @@ export function ModalHeader({
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="text-ink-muted hover:bg-fill-strong hover:text-ink -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-lg transition-colors"
+          className="text-ink-muted hover:bg-fill-strong hover:text-ink -mt-1 -mr-1 grid size-9 shrink-0 place-items-center rounded-full transition-colors"
         >
           <X aria-hidden="true" className="size-4" />
         </button>
@@ -259,7 +234,7 @@ export function ModalFooter({ className, ...props }: ComponentPropsWithoutRef<'d
     <div
       className={cn(
         // Flush with the panel: cancels the content's p-4 / sm:p-6 on three sides.
-        'bg-paper-elevated border-rule sticky bottom-0 z-10 -mx-4 mt-2 -mb-4 flex flex-wrap justify-end gap-2 border-t px-4 py-3',
+        'bg-paper-elevated border-rule sticky bottom-0 z-10 -mx-4 mt-2 -mb-4 flex flex-wrap justify-end gap-2 border-t-(length:--hairline) px-4 py-3',
         'sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-4',
         'pb-safe',
         className,

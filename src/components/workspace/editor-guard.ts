@@ -27,6 +27,13 @@ export interface EditorGuard {
    * it is safe to proceed: nothing unsaved, or the student agreed to discard.
    */
   settle(match?: (path: string) => boolean): Promise<boolean>
+  /**
+   * Files are about to get another name: the editors that have them stop writing until the
+   * function it gives says where each one is.
+   */
+  hold(match: (path: string) => boolean): Promise<(moved: (path: string) => string) => void>
+  /** Campus wrote these itself: whoever has them open reads them again. */
+  reread(paths: ReadonlySet<string>): void
 }
 
 export function useEditorGuard(): EditorGuard {
@@ -44,10 +51,14 @@ export function useEditorGuard(): EditorGuard {
     await Promise.all(affected.map((h) => h.flush()))
     const stuck = affected.filter((h) => h.unsaved())
     if (stuck.length === 0) return true
+    for (const h of stuck) h.keep()
+    // Kept in this browser, they are offered back when the note opens: nothing is lost.
+    const kept = stuck.every((h) => h.kept())
     return askToConfirm({
-      title: '¿Salir y perder los cambios?',
-      body:
-        stuck.length === 1
+      title: kept ? '¿Salir sin guardar?' : '¿Salir y perder los cambios?',
+      body: kept
+        ? 'Los cambios no llegaron a tu cuaderno. Te los ofrecemos cuando vuelvas a abrir la nota.'
+        : stuck.length === 1
           ? 'Esta nota tiene cambios que no se pudieron guardar.'
           : `Hay ${stuck.length} notas con cambios que no se pudieron guardar.`,
       confirm: 'Salir igual',
@@ -55,10 +66,26 @@ export function useEditorGuard(): EditorGuard {
     })
   }, [])
 
+  const hold = useCallback(async (match: (path: string) => boolean) => {
+    const affected = [...editors.current].filter((h) => match(h.path))
+    await Promise.all(affected.map((h) => h.hold()))
+    return (moved: (path: string) => string) => {
+      for (const h of affected) h.release(moved(h.path))
+    }
+  }, [])
+
+  const reread = useCallback((paths: ReadonlySet<string>) => {
+    for (const editor of editors.current) if (paths.has(editor.path)) editor.check()
+  }, [])
+
   useEffect(() => {
     const flushUnsaved = () => {
       const pending = [...editors.current].filter((h) => h.unsaved())
-      for (const h of pending) void h.flush()
+      for (const h of pending) {
+        // First what does not wait for anybody: the page may go before the write arrives.
+        h.keep()
+        void h.flush()
+      }
       return pending.length > 0
     }
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -78,5 +105,5 @@ export function useEditorGuard(): EditorGuard {
     }
   }, [])
 
-  return useMemo(() => ({ register, settle }), [register, settle])
+  return useMemo(() => ({ register, settle, hold, reread }), [register, settle, hold, reread])
 }

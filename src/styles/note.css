@@ -1,0 +1,1412 @@
+/* A note (components/workspace/note-editor and what it holds). The words of the text wear
+ * `md-*`, put there by components/workspace/editor. The page scrolls; the editor does not. */
+.note {
+  --size: var(--text-md);
+  --title: calc(var(--size) * 2.125);
+  --source: calc(var(--size) * 0.875);
+  --pitch: 1.75rem;
+  --measure: 43rem;
+  --note-end: 9rem;
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-top: var(--hairline) solid var(--color-rule-soft);
+  background: var(--c-surface);
+  container: note / inline-size;
+
+  &[data-size='s'] {
+    --size: var(--text-base);
+    --pitch: 1.5rem;
+    --measure: 38rem;
+  }
+  &[data-size='l'] {
+    --size: calc(var(--text-md) * 1.1875);
+    --pitch: 2rem;
+    --measure: 50rem;
+  }
+  &[data-width='wide'] {
+    --measure: 100rem;
+  }
+  &[data-letter='serif'] {
+    --letter: var(--font-serif);
+  }
+  &[data-letter='mono'] {
+    --letter: var(--font-mono);
+  }
+}
+.note-page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  container: page / inline-size;
+}
+.note-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+/* The paper is the whole page; the words, a column in the middle of it. */
+.note-sheet {
+  --mark: color-mix(in srgb, var(--c-ink) 15%, transparent);
+  min-height: 100%;
+  padding: 2.75rem max(clamp(1.25rem, 6cqi, 3.5rem), calc((100% - var(--measure)) / 2)) 0;
+  background-position: 50% 0;
+
+  [data-paper='dots'] > .note-page > .note-scroll > & {
+    background-image: radial-gradient(circle, var(--mark) 0.0625rem, transparent 0.09rem);
+    background-size: var(--pitch) var(--pitch);
+  }
+  [data-paper='grid'] > .note-page > .note-scroll > & {
+    --mark: color-mix(in srgb, var(--c-ink) 7%, transparent);
+    background-image:
+      linear-gradient(var(--mark) 1px, transparent 0),
+      linear-gradient(90deg, var(--mark) 1px, transparent 0);
+    background-size: calc(var(--pitch) / 2) calc(var(--pitch) / 2);
+  }
+}
+
+/* ---- What it is called and what is said about it ---- */
+.note-head {
+  margin-bottom: 1.5rem;
+}
+.note-title {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--c-ink);
+  font-family: var(--letter, var(--font-display));
+  font-size: var(--title);
+  font-weight: var(--font-weight-title);
+  letter-spacing: var(--tracking-large);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  resize: none;
+  field-sizing: content;
+
+  &::placeholder {
+    color: var(--c-ink-3);
+    opacity: 0.7;
+  }
+  &:focus {
+    outline: none;
+  }
+}
+.note-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+.note-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  max-width: 100%;
+  height: 1.625rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-fill);
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+
+  & svg {
+    flex: none;
+    width: 0.8125rem;
+    height: 0.8125rem;
+  }
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & b {
+    font-weight: var(--font-weight-body);
+  }
+  & b + * {
+    color: var(--c-ink);
+  }
+  & input {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    field-sizing: content;
+
+    &:focus {
+      outline: none;
+    }
+  }
+  &:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+  }
+  & > button {
+    display: grid;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-right: -0.375rem;
+    border-radius: 50%;
+
+    &:hover {
+      background: var(--c-fill-2);
+      color: var(--c-ink);
+    }
+    & svg {
+      width: 0.6875rem;
+      height: 0.6875rem;
+    }
+  }
+  &[data-kind='tag'] {
+    gap: 0.125rem;
+    background: var(--color-accent-soft);
+    color: var(--c-accent-ink);
+  }
+  &[data-kind='add'] {
+    padding-inline: 0.375rem;
+    background: none;
+    cursor: text;
+
+    &:hover {
+      background: var(--c-fill);
+    }
+  }
+}
+
+/* ---- The words ---- */
+.note-text {
+  color: var(--c-ink);
+  font-family: var(--letter, var(--font-sans));
+  font-size: var(--size);
+  line-height: var(--pitch);
+  overflow-wrap: anywhere;
+}
+.note .note-text .cm-line {
+  --inset: 0px;
+  position: relative;
+  padding: 0 var(--inset) 0
+    calc(
+      var(--inset) + var(--quote, 0) * 1.125 * var(--size) + var(--depth, 0) * 1.5 * var(--size)
+    );
+}
+/* Ruled: the lines go with the words, whatever there is between them. */
+.note[data-paper='lines']:not([data-mode='source'])
+  .note-text
+  .cm-line:not(.md-code, .md-callout) {
+  background: linear-gradient(
+      transparent calc(var(--pitch) - 1px),
+      color-mix(in srgb, var(--c-ink) 12%, transparent) 0
+    )
+    0 100% / 100% var(--pitch);
+
+  /* Taller than a line, and written on one all the same. */
+  &:is(.md-h1, .md-h2, .md-h3) {
+    background-repeat: no-repeat;
+  }
+}
+.note .cm-placeholder {
+  color: var(--c-ink-3);
+}
+.note[data-mode='source'] {
+  & .note-text {
+    font-family: var(--font-mono);
+    font-size: var(--source);
+  }
+  & .cm-gutters {
+    border: 0;
+    background: none;
+    color: var(--c-ink-3);
+  }
+}
+
+.note .note-text .cm-line:is(.md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6) {
+  font-family: var(--letter, var(--font-display));
+  font-weight: var(--font-weight-title);
+  letter-spacing: var(--tracking-title);
+}
+.note .note-text .cm-line.md-h1 {
+  padding-top: calc(var(--pitch) / 2);
+  font-size: 1.625em;
+  line-height: calc(var(--pitch) * 1.5);
+}
+.note .note-text .cm-line.md-h2 {
+  padding-top: calc(var(--pitch) / 2);
+  font-size: 1.3125em;
+  line-height: calc(var(--pitch) * 1.25);
+}
+.note .note-text .cm-line.md-h3 {
+  padding-top: calc(var(--pitch) / 4);
+  font-size: 1.125em;
+}
+.note .note-text .cm-line:is(.md-h4, .md-h5, .md-h6) {
+  color: var(--c-ink-2);
+}
+/* Which title it is, out in the margin, only while one is on it. */
+@container page (min-width: 40rem) {
+  .note .cm-focused .cm-activeLine[data-level]::after {
+    content: attr(data-level);
+    position: absolute;
+    right: calc(100% + 0.75rem);
+    bottom: 0;
+    color: var(--c-ink-3);
+    font-family: var(--font-sans);
+    font-size: var(--text-2xs);
+    font-weight: var(--font-weight-label);
+    letter-spacing: 0;
+  }
+}
+.md-strong {
+  font-weight: var(--font-weight-title);
+}
+.md-em {
+  font-style: italic;
+}
+.md-strike {
+  color: var(--c-ink-2);
+  text-decoration: line-through;
+}
+.md-highlight {
+  padding: 0.0625em 0.1875em;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--c-accent) 24%, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.md-inline-code {
+  padding: 0.125em 0.3125em;
+  border-radius: var(--radius-xs);
+  background: var(--c-fill);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+.md-link {
+  color: var(--c-accent-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 35%, transparent);
+  text-underline-offset: 0.1875em;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration-color: currentcolor;
+  }
+  &:is([data-link='missing'], [data-link='ambiguous']) {
+    color: var(--c-ink-2);
+    text-decoration-style: dashed;
+  }
+}
+.md-tag {
+  padding: 0.0625em 0.4375em;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--c-accent-ink);
+  font-size: 0.875em;
+}
+.md-raw {
+  color: var(--c-ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+.md-top {
+  height: 0;
+  overflow: hidden;
+}
+
+/* The line left between a title, a table or a file and what follows. */
+.note .note-text .cm-line.md-gap {
+  line-height: calc(var(--pitch) / 2);
+}
+
+/* Lists: what goes before the words hangs in the space they leave. */
+:is(.md-bullet, .md-number, .md-task) {
+  display: inline-block;
+  width: calc(var(--size) * 1.5);
+  margin-left: calc(var(--size) * -1.5);
+}
+.md-bullet::before {
+  content: '';
+  display: inline-block;
+  width: 0.3125em;
+  height: 0.3125em;
+  margin-left: 0.4375em;
+  border-radius: 50%;
+  background: var(--c-ink-2);
+  vertical-align: 0.1875em;
+}
+.md-number {
+  box-sizing: border-box;
+  min-width: calc(var(--size) * 1.5);
+  padding-right: 0.375em;
+  color: var(--c-ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.md-task {
+  & input {
+    width: 1.0625rem;
+    height: 1.0625rem;
+    margin: 0;
+    vertical-align: -0.1875rem;
+  }
+}
+.md-done {
+  color: var(--c-ink-2);
+  text-decoration: line-through;
+  text-decoration-color: var(--c-ink-3);
+}
+.md-rule {
+  display: inline-block;
+  width: 100%;
+  height: 1px;
+  background: var(--color-rule);
+  vertical-align: middle;
+}
+
+.note .note-text .cm-line.md-quote {
+  color: var(--c-ink-2);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--quote, 1) * 1.125 * var(--size));
+    background: repeating-linear-gradient(
+      90deg,
+      var(--color-rule) 0 0.1875rem,
+      transparent 0 calc(1.125 * var(--size))
+    );
+  }
+}
+.note .note-text .cm-line.md-callout {
+  --inset: 1.125rem;
+  --tone: var(--series-2);
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+
+  &[data-kind='accent'] {
+    --tone: var(--c-accent);
+  }
+  &[data-kind='green'] {
+    --tone: var(--color-success);
+  }
+  &[data-kind='amber'] {
+    --tone: var(--color-warning);
+  }
+  &[data-kind='violet'] {
+    --tone: var(--swatch-violeta);
+  }
+  &.md-callout-first {
+    padding-top: 0.75rem;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    color: color-mix(in srgb, var(--tone) 62%, var(--c-ink));
+    font-weight: var(--font-weight-title);
+  }
+  &.md-callout-last {
+    padding-bottom: 0.75rem;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+  &.md-callout-first.md-callout-last {
+    border-radius: var(--radius-lg);
+  }
+}
+.md-callout-mark {
+  & svg {
+    display: inline-block;
+    width: 1.0625em;
+    height: 1.0625em;
+    margin-right: 0.4375em;
+    vertical-align: -0.1875em;
+  }
+}
+
+.note .note-text .cm-line.md-code {
+  --inset: 1.125rem;
+  background: var(--c-fill);
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  line-height: calc(var(--pitch) * 0.875);
+  tab-size: 2;
+
+  &.md-code-first {
+    padding-top: 0.5rem;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    color: var(--c-ink-2);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+  }
+  &.md-code-last {
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+  &.md-code-shut {
+    line-height: 0.875rem;
+  }
+}
+.md-copy {
+  position: absolute;
+  top: 0.4375rem;
+  right: 0.4375rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-pill);
+  color: var(--c-ink-2);
+
+  & svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  &:hover {
+    background: var(--c-fill-2);
+    color: var(--c-ink);
+  }
+}
+
+/* ---- Formulas ---- */
+.md-formula {
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+
+  &[data-raw] {
+    color: var(--c-ink-2);
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+  }
+  &:hover {
+    background: var(--c-fill);
+  }
+}
+.md-formula-block {
+  padding: 0.75rem 0.5rem;
+  overflow: auto hidden;
+  text-align: center;
+}
+[data-mode='read'] .md-formula {
+  background: none;
+  cursor: auto;
+}
+
+/* ---- A file in the note ---- */
+.md-embed {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  padding: 0.5rem 0 0.5rem calc(var(--depth, 0) * 1.5 * var(--size));
+  line-height: 1.4;
+}
+.md-embed-body {
+  grid-area: 1 / 2;
+  position: relative;
+  width: var(--width, auto);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+
+  & > :is(img, video) {
+    display: block;
+    width: var(--width, auto);
+    max-width: 100%;
+    height: auto;
+    border-radius: inherit;
+  }
+  & > .md-embed-place {
+    width: var(--width, var(--measure));
+    max-width: 100%;
+    background: var(--c-fill);
+  }
+}
+.md-embed:is([data-kind='pdf'], [data-kind='image'], [data-kind='video']) > .md-embed-body {
+  box-shadow: 0 0 0 var(--hairline) var(--color-rule);
+}
+.md-embed[data-kind='pdf'] > .md-embed-body > img {
+  width: var(--width, 100%);
+}
+.md-embed:is(
+  [data-kind='audio'],
+  [data-kind='file'],
+  [data-kind='web'],
+  [data-kind='note'],
+  [data-kind='missing']
+) {
+  grid-template-columns: minmax(0, 1fr);
+
+  & > :is(.md-embed-body, .md-embed-controls) {
+    grid-area: 1 / 1;
+    width: 100%;
+  }
+}
+.md-embed[data-selected] > .md-embed-body {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.md-embed-controls {
+  grid-area: 1 / 2;
+  position: relative;
+  min-width: 0;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+}
+.md-embed-tools,
+.md-table-tools {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-floating);
+}
+.md-embed-tools {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+:is(.md-embed-tools, .md-table-tools, .md-pager, .md-card) > button,
+.md-card-row > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-pill);
+  color: var(--c-ink-2);
+
+  & svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+  &:hover:not(:disabled) {
+    background: var(--c-fill-2);
+    color: var(--c-ink);
+  }
+  &:disabled {
+    opacity: 0.35;
+  }
+}
+.md-embed-grip {
+  position: absolute;
+  top: 50%;
+  right: 0.3125rem;
+  width: 0.375rem;
+  height: min(3.5rem, 50%);
+  border-radius: var(--radius-pill);
+  background: var(--grip);
+  box-shadow: var(--grip-shadow);
+  cursor: ew-resize;
+  touch-action: none;
+  translate: 0 -50%;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -0.5rem;
+  }
+  .md-embed:not([data-kind='image'], [data-kind='pdf'], [data-kind='video']) & {
+    display: none;
+  }
+}
+.md-pager {
+  position: absolute;
+  bottom: 0.625rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1875rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-floating);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  translate: -50%;
+}
+.md-file,
+.md-embed[data-kind='audio'] > .md-embed-body {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.875rem;
+  background: var(--c-fill);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  text-align: left;
+}
+.md-file {
+  padding-right: 7rem;
+
+  & > svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--c-accent-ink);
+  }
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & > small {
+    color: var(--c-ink-2);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+}
+button.md-file:hover {
+  background: var(--c-fill-2);
+}
+.md-embed[data-kind='missing'] .md-file {
+  color: var(--c-ink-2);
+
+  & > svg {
+    color: inherit;
+  }
+}
+.md-embed[data-kind='audio'] {
+  & > .md-embed-body {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  & .md-player-name {
+    flex: 1 1 100%;
+    overflow: hidden;
+    padding-right: 6.5rem;
+    font-weight: var(--font-weight-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.md-player {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+
+  & input {
+    flex: 1;
+    min-width: 3rem;
+  }
+  & button {
+    flex: none;
+    height: 2rem;
+    border-radius: var(--radius-pill);
+  }
+  & .md-player-play {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    background: var(--c-ink);
+    color: var(--c-surface);
+
+    & svg {
+      width: 0.875rem;
+      height: 0.875rem;
+      fill: currentcolor;
+    }
+  }
+  & .md-player-speed {
+    min-width: 2.75rem;
+    color: var(--c-ink-2);
+
+    &:hover {
+      background: var(--c-fill-2);
+      color: var(--c-ink);
+    }
+  }
+}
+.md-player-time {
+  color: var(--c-ink-2);
+  white-space: nowrap;
+}
+.md-embed[data-kind='video'] {
+  & .md-player {
+    position: absolute;
+    inset: auto 0.625rem 0.625rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.25rem;
+    border-radius: var(--radius-pill);
+    background: var(--c-surface);
+    box-shadow: var(--shadow-floating);
+  }
+}
+.md-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0 0.4375em;
+  border-radius: var(--radius-sm);
+  background: var(--c-fill);
+  font-size: 0.9375em;
+  line-height: 1.5;
+  cursor: pointer;
+
+  & svg {
+    width: 0.9375em;
+    height: 0.9375em;
+    color: var(--c-accent-ink);
+  }
+  & img {
+    height: 1.375em;
+    border-radius: var(--radius-xs);
+  }
+  &[data-kind='image'] {
+    padding: 0;
+    background: none;
+    vertical-align: middle;
+  }
+}
+
+/* ---- Tables ---- */
+.md-table {
+  position: relative;
+  padding: 0.625rem 0;
+  font-size: 0.9375em;
+  line-height: 1.5;
+}
+.md-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-md);
+}
+.md-table table {
+  width: 100%;
+  /* Collapsed, Safari drops the lines between the cells. */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.md-table :is(th, td) {
+  min-width: 5rem;
+  padding: 0;
+  border: 0 solid var(--color-rule);
+  font-weight: inherit;
+  text-align: inherit;
+  vertical-align: top;
+
+  & + * {
+    border-left-width: 1px;
+  }
+  & > div {
+    min-height: 2.25rem;
+    padding: 0.4375rem 0.75rem;
+
+    &:focus {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+      border-radius: var(--radius-sm);
+    }
+  }
+}
+.md-table tr + tr :is(th, td) {
+  border-top-width: 1px;
+}
+.md-table th {
+  background: var(--c-fill);
+  font-weight: var(--font-weight-title);
+}
+.md-table-tools {
+  position: absolute;
+  right: 0.375rem;
+  bottom: calc(100% - 0.375rem);
+  z-index: 2;
+}
+.md-table-add {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-floating);
+  color: var(--c-ink-2);
+
+  & svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  &:hover {
+    color: var(--c-ink);
+  }
+  &[data-side='row'] {
+    bottom: 0;
+    left: 50%;
+    width: 2.75rem;
+    height: 1.25rem;
+    translate: -50%;
+  }
+  &[data-side='column'] {
+    top: 50%;
+    right: -0.625rem;
+    width: 1.25rem;
+    height: 2.75rem;
+    translate: 0 -50%;
+  }
+}
+.md-table[data-fixed] > :is(.md-table-tools, .md-table-add),
+[data-mode='read'] :is(.md-table-tools, .md-table-add) {
+  display: none;
+}
+/* Tools are there for whoever is on it; on glass there is no "being on it". */
+:is(.md-embed-controls > *, .md-table-tools, .md-table-add) {
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-out-quiet);
+}
+.md-embed:is(:hover, :focus-within, [data-selected], [data-sizing]) > .md-embed-controls > *,
+.md-table:is(:hover, :focus-within) > .md-table-add,
+.md-table:focus-within > .md-table-tools {
+  opacity: 1;
+}
+.md-table:not(:focus-within) > .md-table-tools {
+  pointer-events: none;
+}
+@media (hover: none) {
+  .md-embed-controls > *,
+  .md-table-add {
+    opacity: 1;
+  }
+}
+
+/* ---- What comes up over the text ---- */
+.note .cm-tooltip {
+  z-index: 30;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-floating);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+}
+.note .cm-tooltip.md-choices > ul {
+  width: 17rem;
+  max-width: calc(100vw - 2rem);
+  max-height: 17.5rem;
+  padding: 0.3125rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+
+  & > li {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.4375rem 0.625rem;
+    border-radius: var(--radius-md);
+    line-height: 1.4;
+
+    &[aria-selected] {
+      background: var(--c-fill-2);
+      color: var(--c-ink);
+    }
+  }
+}
+.md-choice {
+  display: grid;
+  flex: none;
+
+  & svg {
+    width: 1rem;
+    height: 1rem;
+    color: var(--c-ink-2);
+  }
+}
+.note .cm-completionLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note .cm-completionDetail {
+  flex: 1;
+  overflow: hidden;
+  margin: 0;
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+  font-style: normal;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-card {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.375rem;
+  font-size: var(--text-sm);
+}
+.md-card-link {
+  & input {
+    width: 16rem;
+    max-width: 50vw;
+  }
+  & > .md-card-go {
+    display: block;
+    width: auto;
+    max-width: 16rem;
+    padding: 0 0.625rem;
+    overflow: hidden;
+    color: var(--c-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.md-card-math {
+  display: grid;
+  gap: 0.375rem;
+  width: min(25rem, calc(100vw - 2rem));
+}
+.md-card-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  & textarea {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.25rem;
+    max-height: 10rem;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    resize: none;
+    field-sizing: content;
+  }
+}
+.md-card-pieces {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.125rem;
+
+  & button {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    height: 2.5rem;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+
+    &:hover {
+      background: var(--c-fill-2);
+    }
+  }
+}
+/* Looking for something in the note. */
+.note .cm-panels {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-floating);
+  color: var(--c-ink);
+}
+
+/* ---- What can be done to the text: one pane of glass over the end of the page ---- */
+.note-bar {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  height: 3rem;
+  padding: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--c-surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+  backdrop-filter: blur(18px) saturate(1.7);
+  box-shadow: var(--glass-edge), var(--shadow-glass);
+  translate: -50%;
+
+  &[data-liquid] {
+    -webkit-backdrop-filter: var(--liquid) saturate(1.5);
+    backdrop-filter: var(--liquid) saturate(1.5);
+  }
+  & hr {
+    flex: none;
+    width: var(--hairline);
+    height: 1.25rem;
+    margin: 0 0.3125rem;
+    border: 0;
+    background: var(--color-rule);
+  }
+}
+.note-bar-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: var(--radius-pill);
+  scrollbar-width: none;
+}
+.note-tool {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.25rem;
+  border-radius: var(--radius-pill);
+  color: var(--c-ink);
+  transition:
+    background-color var(--duration-quick) var(--ease-out-quiet),
+    color var(--duration-quick) var(--ease-out-quiet);
+
+  & svg {
+    width: 1.0625rem;
+    height: 1.0625rem;
+  }
+  &:is(:hover, [aria-expanded='true']) {
+    background: var(--c-fill-2);
+  }
+  &[aria-pressed='true'] {
+    background: var(--color-accent-soft);
+    color: var(--c-accent-ink);
+  }
+  /* As wide as its longest word: the rest of the bar stays where it is. */
+  &[data-wide] {
+    display: inline-flex;
+    justify-content: flex-start;
+    gap: 0.4375rem;
+    width: 7.375rem;
+    padding: 0 0.625rem 0 0.75rem;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-label);
+  }
+  & [data-chevron] {
+    width: 0.8125rem;
+    height: 0.8125rem;
+    margin-left: auto;
+    color: var(--c-ink-2);
+  }
+}
+.note-bar-menu {
+  display: inline-flex;
+  flex: none;
+
+  & > button {
+    anchor-name: var(--anchor);
+  }
+  & .campus-account-item {
+    &[data-level='1'] {
+      font-size: var(--text-lg);
+      font-weight: var(--font-weight-title);
+    }
+    &[data-level='2'] {
+      font-size: var(--text-md);
+      font-weight: var(--font-weight-title);
+    }
+    &[data-level='3'] {
+      font-weight: var(--font-weight-title);
+    }
+    &[aria-pressed='true'] {
+      color: var(--c-accent-ink);
+    }
+  }
+}
+@supports (position-area: top span-right) {
+  .note-bar-menu > .menu-pop {
+    margin: 0.625rem 0;
+    position-anchor: var(--anchor);
+    position-area: top span-right;
+    position-try-fallbacks: flip-inline;
+  }
+}
+.note-attach {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4375rem;
+  height: 2.25rem;
+  margin-left: 0.375rem;
+  padding: 0 1rem 0 0.8125rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-ink);
+  color: var(--c-surface);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-label);
+
+  & svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+/* A file over the page: the page is what takes it. */
+.note[data-dropping]::after {
+  content: '';
+  position: absolute;
+  inset: 0.5rem;
+  z-index: 15;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--c-accent) 8%, transparent);
+  box-shadow: inset 0 0 0 2px var(--c-accent);
+  pointer-events: none;
+}
+
+/* Saved is how things are: only what is not says so. */
+.note-state {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  color: var(--c-ink-2);
+  font-size: var(--text-xs);
+  pointer-events: none;
+
+  & > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  &:is([data-state='dirty'], [data-state='saving'])::before {
+    content: '';
+    display: block;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 50%;
+    background: var(--c-ink-3);
+  }
+}
+
+/* ---- Beside it: its titles, its files, who names it ---- */
+.note-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 17.5rem;
+  padding: 0.75rem;
+  border-left: var(--hairline) solid var(--color-rule-soft);
+  background: var(--c-surface);
+}
+.note-side-tabs {
+  flex-wrap: nowrap;
+  width: 100%;
+
+  .note-side & > button {
+    gap: 0.25rem;
+    flex: 1 1 0;
+    padding: 0 0.25rem;
+  }
+}
+.note-side-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-size: var(--text-sm);
+
+  & li > button {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.4375rem 0.625rem 0.4375rem calc(0.625rem + var(--in, 0) * 0.875rem);
+    border-radius: var(--radius-md);
+    text-align: left;
+
+    &:hover:not(:disabled) {
+      background: var(--c-fill);
+    }
+    &[data-level='0'] {
+      font-weight: var(--font-weight-label);
+    }
+    &[data-level]:not([data-level='0']) {
+      color: var(--c-ink-2);
+    }
+    &[data-level='1'] {
+      --in: 1;
+    }
+    &:is([data-level='2'], [data-level='3'], [data-level='4'], [data-level='5']) {
+      --in: 2;
+    }
+    &:is([data-file='missing'], [data-file='ambiguous']) {
+      color: var(--c-ink-2);
+      text-decoration: underline dashed;
+      text-underline-offset: 0.1875em;
+    }
+    & svg {
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      margin-top: 0.125rem;
+      color: var(--c-ink-2);
+    }
+    & span {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    & b {
+      font-weight: var(--font-weight-label);
+    }
+    & small {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      color: var(--c-ink-2);
+      font-size: var(--text-xs);
+    }
+  }
+}
+.note-side-empty {
+  padding: 0.5rem 0.625rem;
+  color: var(--c-ink-2);
+}
+.note-side-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0.25rem 0.25rem;
+}
+@container note (max-width: 44rem) {
+  .note-side {
+    position: absolute;
+    inset: 0.5rem 0.5rem 0.5rem auto;
+    z-index: 20;
+    max-width: calc(100% - 1rem);
+    border: 0;
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-overlay);
+  }
+}
+
+/* ---- The sheet: letter, size, width, paper ---- */
+.note-look {
+  display: inline-flex;
+  anchor-scope: --more-menu;
+
+  & > button {
+    anchor-name: --more-menu;
+  }
+}
+.note-look-card:popover-open {
+  display: grid;
+  gap: 0.625rem;
+  width: 19rem;
+  padding: 0.75rem;
+}
+.note-look-card .seg {
+  display: flex;
+}
+.note-papers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+
+  & button {
+    display: grid;
+    gap: 0.375rem;
+    justify-items: center;
+    border-radius: var(--radius-md);
+    color: var(--c-ink-2);
+    font-size: var(--text-2xs);
+  }
+  & i {
+    width: 100%;
+    aspect-ratio: 0.86;
+    border-radius: var(--radius-sm);
+    background-color: var(--c-surface);
+    box-shadow: inset 0 0 0 1px var(--color-rule);
+  }
+  & [aria-pressed='true'] {
+    color: var(--c-ink);
+    font-weight: var(--font-weight-label);
+
+    & i {
+      box-shadow: inset 0 0 0 2px var(--c-accent);
+    }
+  }
+  & [data-paper='dots'] {
+    background-image: radial-gradient(circle, var(--c-ink-3) 0.75px, transparent 1px);
+    background-size: 0.5rem 0.5rem;
+  }
+  & [data-paper='grid'] {
+    background-image:
+      linear-gradient(var(--color-rule) 1px, transparent 0),
+      linear-gradient(90deg, var(--color-rule) 1px, transparent 0);
+    background-size: 0.5rem 0.5rem;
+  }
+  & [data-paper='lines'] {
+    background-image: linear-gradient(transparent calc(100% - 1px), var(--color-rule) 0);
+    background-size: 100% 0.625rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .note {
+    --note-end: 13rem;
+  }
+  .note-sheet {
+    padding-top: 1.5rem;
+  }
+  .note-bar {
+    /* Over the app's own, and over the keyboard when it is up. */
+    bottom: max(5rem + env(safe-area-inset-bottom), var(--keyboard, 0px) + 0.5rem);
+    height: 3.5rem;
+  }
+  .note-tool,
+  .note-attach {
+    height: 2.75rem;
+  }
+  .note-tool:not([data-wide]) {
+    width: 2.75rem;
+  }
+  .note-attach {
+    gap: 0;
+    width: 2.75rem;
+    padding: 0;
+    font-size: 0;
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .note-bar {
+    animation: note-bar-in var(--spring-glide) backwards;
+  }
+  .note[data-dropping]::after {
+    animation: fade-in var(--duration-quick) var(--ease-out-quiet);
+  }
+  .note .cm-tooltip {
+    animation: menu-in var(--spring-snap);
+  }
+  .note-side {
+    animation: note-side-in var(--spring-glide) backwards;
+  }
+}
+@keyframes note-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+@keyframes note-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+}

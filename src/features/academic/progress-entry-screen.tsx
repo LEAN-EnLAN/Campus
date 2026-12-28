@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
 import { useRef, useState } from 'react'
 
@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
 import { AcademicYearDisclosure } from '@/components/academic-year-disclosure'
 import { PageHeader, SectionHeading } from '@/components/page-header'
 import { StatusControl } from '@/components/status-control'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { listOrderConflicts, orderConflictMessage } from '@/domain/consistency'
 import { approveYear, revertChanges, type StatusChange } from '@/domain/progress-entry'
 import type { SubjectView } from '@/domain/types'
@@ -15,6 +15,7 @@ import type { SetSubjectStatusInput } from '@/lib/backends/types'
 import { useDismissedNotes } from './dismissed-notes'
 import { manualSubjectsBanner } from './manual-subjects'
 import { useAcademicPlan, useSetSubjectStatus, useSetSubjectStatuses } from './queries'
+import { startsNow } from './use-change-status'
 
 const TERM_LABEL: Record<SubjectView['term'], string> = {
   anual: 'Anual',
@@ -32,11 +33,12 @@ interface Undo {
  *
  * Every choice is saved the moment it is made, so there is no Guardar to forget.
  * Nothing is validated against correlativas while entering (the student knows
- * about equivalencias better than the plan does); once they say "Listo", the
- * contradictions are listed in ONE place, quietly, never as a block.
+ * about equivalencias better than the plan does). "Listo" goes to Carrera, which says how
+ * many contradict it; "Revisar mi avance" lists them in ONE place, never as a block.
  */
 export function ProgressEntryScreen() {
   const plan = useAcademicPlan()
+  const navigate = useNavigate()
   const setStatus = useSetSubjectStatus()
   const setMany = useSetSubjectStatuses()
   const { isDismissed } = useDismissedNotes()
@@ -57,7 +59,7 @@ export function ProgressEntryScreen() {
     return (
       <div className="blue-screen flex flex-col gap-3">
         <PageHeader title="Contanos hasta dónde llegaste" />
-        <ErrorState error={plan.error} illustration="gentle-error" />
+        <ErrorState error={plan.error} onRetry={plan.refetch} illustration="gentle-error" />
       </div>
     )
   }
@@ -69,10 +71,7 @@ export function ProgressEntryScreen() {
           illustration="plan-unselected"
           title="Todavía no elegiste tu carrera"
           action={
-            <Link
-              to="/onboarding"
-              className="text-accent-ink text-sm font-medium underline-offset-4 hover:underline"
-            >
+            <Link to="/onboarding" className={buttonVariants({ variant: 'primary' })}>
               Elegir mi carrera
             </Link>
           }
@@ -88,10 +87,7 @@ export function ProgressEntryScreen() {
           illustration="plan-empty"
           title="Todavía no hay materias para marcar"
           action={
-            <Link
-              to="/plan"
-              className="text-accent-ink text-sm font-medium underline-offset-4 hover:underline"
-            >
+            <Link to="/plan" className={buttonVariants({ variant: 'primary' })}>
               Ir a tu plan
             </Link>
           }
@@ -114,7 +110,11 @@ export function ProgressEntryScreen() {
     const changes = approveYear(plan.views, yearLevel)
     if (changes.length === 0) return
     setUndo({ yearLevel, changes })
-    setMany.mutate(changes.map((c) => toInput(c.subjectId, c.to)))
+    setMany.mutate(
+      changes.map((c) => toInput(c.subjectId, c.to)),
+      // Nothing was marked, so there is nothing to undo.
+      { onError: () => setUndo(null) },
+    )
   }
 
   function revert() {
@@ -226,6 +226,7 @@ export function ProgressEntryScreen() {
                     onChange={(status) => {
                       // A hand edit after "Aprobé todo" makes the old undo unsafe.
                       setUndo(null)
+                      if (status === 'in_progress') startsNow(subject)
                       return setStatus.mutateAsync(toInput(subject.id, status))
                     }}
                   />
@@ -246,7 +247,7 @@ export function ProgressEntryScreen() {
         <Button
           variant="primary"
           size="lg"
-          onClick={finish}
+          onClick={() => void navigate({ to: '/plan' })}
           disabled={setMany.isPending || setStatus.isPending}
         >
           Listo

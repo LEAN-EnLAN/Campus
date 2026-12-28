@@ -19,5 +19,18 @@ campus-core.workspace = true
 campus-server.workspace = true
 tauri = { version = "2", features = [] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+serde_json.workspace = true
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std", "NSArray", "NSAttributedString", "NSData", "NSDictionary", "NSGeometry", "NSString", "objc2-core-foundation",
+] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+  "std", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication", "NSAttributedString", "NSBezierPath", "NSBitmapImageRep", "NSImageRep",
+  "NSButton", "NSButtonCell", "NSCell", "NSColor", "NSControl", "NSEvent", "NSFont", "NSFontDescriptor",
+  "NSGlassEffectView", "NSGraphics", "NSGraphicsContext", "NSImage", "NSMenu", "NSMenuItem", "NSParagraphStyle",
+  "NSResponder", "NSStringDrawing", "NSTextField", "NSTrackingArea", "NSView", "NSWindow", "objc2-core-foundation",
+] }
+
 [lints]
 workspace = true

@@ -25,6 +25,7 @@ const centers = {
   listo: [156, 1262, 154, 1233],
   noche: [423, 1263, 426, 1233],
   foco: [688, 1261, 677, 1230],
+  aprender: [960, 1262, 953, 1232],
 } as const
 
 export type ArtIconName = keyof typeof centers

@@ -15,16 +15,26 @@ const confirm = vi.mocked(askToConfirm)
  * the text.
  */
 
-function handle(path: string, unsavedAfterFlush = false) {
+function handle(path: string, unsavedAfterFlush = false, storage = true) {
   let unsaved = true
+  let kept = false
   const h: EditorHandle & { flushed: number } = {
     path,
     flushed: 0,
+    keep: () => {
+      kept = storage
+    },
+    kept: () => kept,
     flush: async () => {
       h.flushed += 1
       unsaved = unsavedAfterFlush
     },
     unsaved: () => unsaved,
+    hold: async () => {},
+    release: (path) => {
+      h.path = path
+    },
+    check: () => {},
   }
   return h
 }
@@ -47,7 +57,7 @@ describe('settle', () => {
 
   it('asks before discarding text that could not be saved, and obeys the answer', async () => {
     const { result } = renderHook(() => useEditorGuard())
-    result.current.register(handle('a.md', true))
+    result.current.register(handle('a.md', true, false))
 
     confirm.mockResolvedValueOnce(false)
     expect(await result.current.settle()).toBe(false)
@@ -62,11 +72,23 @@ describe('settle', () => {
   it('names how many notes when several are affected', async () => {
     confirm.mockResolvedValue(false)
     const { result } = renderHook(() => useEditorGuard())
-    result.current.register(handle('a.md', true))
-    result.current.register(handle('b.md', true))
+    result.current.register(handle('a.md', true, false))
+    result.current.register(handle('b.md', true, false))
     await result.current.settle()
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({ body: 'Hay 2 notas con cambios que no se pudieron guardar.' }),
+    )
+  })
+
+  it('does not speak of losing what this browser kept', async () => {
+    confirm.mockResolvedValue(true)
+    const { result } = renderHook(() => useEditorGuard())
+    const a = handle('a.md', true)
+    result.current.register(a)
+    await result.current.settle()
+    expect(a.kept()).toBe(true)
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '¿Salir sin guardar?' }),
     )
   })
 
@@ -77,6 +99,20 @@ describe('settle', () => {
     off()
     expect(await result.current.settle()).toBe(true)
     expect(a.flushed).toBe(0)
+  })
+})
+
+describe('files that get another name', () => {
+  it('their editors wait, the others go on, and each is told where it is', async () => {
+    const { result } = renderHook(() => useEditorGuard())
+    const [a, b] = [handle('Mat/a.md'), handle('b.md')]
+    const held = [a, b].map((h) => vi.spyOn(h, 'hold'))
+    result.current.register(a)
+    result.current.register(b)
+    const release = await result.current.hold((p) => p.startsWith('Mat/'))
+    expect(held.map((spy) => spy.mock.calls.length)).toEqual([1, 0])
+    release((p) => p.replace('Mat/', 'Análisis/'))
+    expect([a.path, b.path]).toEqual(['Análisis/a.md', 'b.md'])
   })
 })
 

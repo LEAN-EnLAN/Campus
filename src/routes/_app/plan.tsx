@@ -12,6 +12,7 @@ import {
   RemoveManualSubjectButton,
   manualSubjectsBanner,
 } from '@/features/academic/manual-subjects'
+import { computeProgress } from '@/domain/progress'
 import { filterByTerm, type TermFilter } from '@/domain/simulation'
 import { useAcademicPlan, type AcademicPlan } from '@/features/academic/queries'
 import { SubjectStatusControl } from '@/features/academic/subject-status-control'
@@ -48,7 +49,7 @@ function PlanScreen() {
     return (
       <div className="flex flex-col gap-8">
         <PageHeader title="Carrera" />
-        <ErrorState error={plan.error} illustration="gentle-error" />
+        <ErrorState error={plan.error} onRetry={plan.refetch} illustration="gentle-error" />
       </div>
     )
   }
@@ -61,10 +62,7 @@ function PlanScreen() {
           illustration="plan-unselected"
           title="Todavía no elegiste tu carrera"
           action={
-            <Link
-              to="/onboarding"
-              className="text-accent-ink text-sm font-medium underline-offset-4 hover:underline"
-            >
+            <Link to="/onboarding" className={buttonVariants({ variant: 'primary' })}>
               Elegir mi carrera
             </Link>
           }
@@ -178,6 +176,12 @@ function CareerScreen({ plan }: { plan: AcademicPlan }) {
       }
     : undefined
 
+  // The same count as over each year: imagined while simulating.
+  const { passed, equivalent } = simulating
+    ? computeProgress([...byId.values()])
+    : plan.progress
+  const earned = passed + equivalent
+
   function exit() {
     setSimulating(false)
     setTerm('all')
@@ -214,7 +218,7 @@ function CareerScreen({ plan }: { plan: AcademicPlan }) {
 
       {/* The one place the percentage is said. */}
       <ProgressLine
-        value={plan.progress.passed + plan.progress.equivalent}
+        value={earned}
         total={plan.progress.total}
         label={plural(plan.progress.total, 'materia aprobada', 'materias aprobadas')}
       />

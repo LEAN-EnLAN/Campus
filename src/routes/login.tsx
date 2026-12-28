@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Lock, Mail, User } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { CampusLogo } from '@/components/brand/campus-logo'
 import { Backdrop, GlassFill } from '@/components/glass/glass'
@@ -12,10 +12,14 @@ import {
 } from '@/features/account/account-deleted-notice'
 import { MetricsConsentCheckbox } from '@/features/account/metrics-consent-checkbox'
 import { useAuth } from '@/features/auth/auth-context'
+import { linkError } from '@/features/auth/auth-errors'
 import { useDocumentTitle } from '@/lib/hooks/use-document-title'
 import { useWorkspace } from '@/lib/runtime/workspace'
 
 export const Route = createFileRoute('/login')({
+  // `?modo=entrar`: whoever pressed "Entrar" already has an account.
+  validateSearch: (search: Record<string, unknown>): { modo?: 'entrar' } =>
+    search.modo === 'entrar' ? { modo: 'entrar' } : {},
   component: LoginScreen,
 })
 
@@ -28,11 +32,15 @@ function LoginScreen() {
   useDocumentTitle('Entrar · Campus')
   const navigate = useNavigate()
 
-  const [mode, setMode] = useState<Mode>('signup')
+  const { modo } = Route.useSearch()
+  /** An email's link that had expired comes back here with only an error in the address. */
+  const [expired] = useState(() => linkError(window.location))
+  const [mode, setMode] = useState<Mode>(modo === 'entrar' || expired ? 'signin' : 'signup')
+  const form = useRef<HTMLFormElement>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState(expired)
   const [notice, setNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -67,7 +75,16 @@ function LoginScreen() {
     setSubmitted(true)
     // Our own checks, in our own words. The form opts out of the browser's
     // (`noValidate`), whose text follows the browser language.
-    if ((mode !== 'new-password' && emailError) || (mode !== 'reset' && passwordError)) return
+    const wrong =
+      mode !== 'new-password' && emailError
+        ? 'email'
+        : mode !== 'reset' && passwordError
+          ? 'password'
+          : null
+    if (wrong) {
+      form.current?.querySelector<HTMLElement>(`input[type="${wrong}"]`)?.focus()
+      return
+    }
     setPending(true)
 
     if (mode === 'reset') {
@@ -126,7 +143,7 @@ function LoginScreen() {
     <main className="blue-onboarding">
       <Backdrop full />
       <div className="blue-onboarding-container">
-        <header className="blue-onboarding-top flex items-center justify-between gap-3">
+        <header className="blue-onboarding-top">
           <CampusLogo wordmark />
           <Button type="button" variant="ghost" size="sm" onClick={workspace.change}>
             <ArrowLeft aria-hidden="true" /> Elegir otro espacio
@@ -136,42 +153,48 @@ function LoginScreen() {
         {/* Choosing Campus Cloud was a choice, not a sentence: the way back to the
           picker (a local folder, another account) has to be on this screen. */}
         <div className="blue-onboarding-account">
-          <div className="flex flex-col gap-3">
-            <h1 className="page-title">
-              {mode === 'signup'
-                ? 'Tu recorrido empieza acá.'
-                : mode === 'reset'
-                  ? 'Recuperá tu cuenta.'
-                  : mode === 'new-password'
-                    ? 'Elegí una contraseña nueva.'
-                    : 'Bienvenido de nuevo.'}
-            </h1>
-          </div>
+          <h1 className="page-title">
+            {mode === 'signup'
+              ? 'Tu recorrido empieza acá.'
+              : mode === 'reset'
+                ? 'Recuperá tu cuenta.'
+                : mode === 'new-password'
+                  ? 'Elegí una contraseña nueva.'
+                  : 'Hola de nuevo.'}
+          </h1>
 
-          <div className="seg w-full" role="group" aria-label="Acción de cuenta">
-            <button
-              type="button"
-              aria-pressed={mode === 'signup'}
-              onClick={() => {
-                setMode('signup')
-                resetFeedback()
-              }}
-            >
-              Crear cuenta
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'signin'}
-              onClick={() => {
-                setMode('signin')
-                resetFeedback()
-              }}
-            >
-              Iniciar sesión
-            </button>
-          </div>
+          {/* A new password is the only thing to do with a recovery link. */}
+          {mode === 'new-password' ? null : (
+            <div className="seg w-full" role="group" aria-label="Acción de cuenta">
+              <button
+                type="button"
+                aria-pressed={mode === 'signup'}
+                onClick={() => {
+                  setMode('signup')
+                  resetFeedback()
+                }}
+              >
+                Crear cuenta
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === 'signin'}
+                onClick={() => {
+                  setMode('signin')
+                  resetFeedback()
+                }}
+              >
+                Iniciar sesión
+              </button>
+            </div>
+          )}
 
-          <form onSubmit={handleSubmit} noValidate className="blue-onboarding-form-panel glass">
+          <form
+            ref={form}
+            onSubmit={handleSubmit}
+            noValidate
+            className="blue-onboarding-form-panel glass"
+          >
             <GlassFill />
             {mode === 'signup' ? (
               <TextField
@@ -216,7 +239,7 @@ function LoginScreen() {
                 type="button"
                 variant="link"
                 size="sm"
-                className="self-start"
+                className="justify-self-start"
                 onClick={() => {
                   setMode('reset')
                   resetFeedback()
@@ -229,7 +252,7 @@ function LoginScreen() {
                 type="button"
                 variant="link"
                 size="sm"
-                className="self-start"
+                className="justify-self-start"
                 onClick={() => {
                   setMode('signin')
                   resetFeedback()

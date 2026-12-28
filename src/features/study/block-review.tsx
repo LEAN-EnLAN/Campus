@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 
 import { GlassFill } from '@/components/glass/glass'
 import { Button } from '@/components/ui/button'
@@ -32,14 +32,17 @@ export function BlockReview({
 }) {
   const id = useId()
   const heading = useRef<HTMLHeadingElement>(null)
-  const [amount, setAmount] = useState(suggested)
+  // As typed: a box that is being emptied to write another number is not a zero.
+  const [typed, setTyped] = useState(String(suggested))
   const clamp = (n: number) => Math.min(max, Math.max(0, Math.round(n) || 0))
+  const amount = clamp(Number(typed))
+  const step = (by: number) => setTyped(String(clamp(amount + by)))
 
   useEffect(() => heading.current?.focus(), [])
 
   return (
     <section className="review glass" aria-labelledby={`${id}-title`}>
-      <GlassFill clear />
+      <GlassFill />
       <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="display">
         {minutes} {minutes === 1 ? 'minuto' : 'minutos'}. ¿Cuánto hiciste?
       </h2>
@@ -48,7 +51,7 @@ export function BlockReview({
           variant="outline"
           size="icon-touch"
           aria-label="Uno menos"
-          onClick={() => setAmount((n) => clamp(n - 1))}
+          onClick={() => step(-1)}
         >
           <Minus aria-hidden="true" />
         </Button>
@@ -61,16 +64,20 @@ export function BlockReview({
             inputMode="numeric"
             min={0}
             max={max}
-            value={amount}
+            value={typed}
+            style={{ '--digits': Math.max(2, typed.length) } as CSSProperties}
             onFocus={(e) => e.target.select()}
-            onChange={(e) => setAmount(clamp(Number(e.target.value)))}
+            onChange={(e) =>
+              setTyped(Number(e.target.value) > max ? String(max) : e.target.value)
+            }
+            onBlur={() => setTyped(String(amount))}
           />
         </label>
         <Button
           variant="outline"
           size="icon-touch"
           aria-label="Uno más"
-          onClick={() => setAmount((n) => clamp(n + 1))}
+          onClick={() => step(1)}
         >
           <Plus aria-hidden="true" />
         </Button>

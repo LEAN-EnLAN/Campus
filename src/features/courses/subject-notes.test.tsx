@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { VaultError } from '@/lib/vault/errors'
 
 import { FilesProvider } from '@/lib/files/context'
-import { sessionFor } from '@/lib/knowledge/session-index'
+import { ensureSessionIndex, sessionFor } from '@/lib/knowledge/session-index'
 
 import { FakeDisk } from '../../../tests/support/fake-disk'
 import { SubjectNotes } from './subject-notes'
@@ -71,7 +71,7 @@ describe('Notas de esta materia', () => {
     await mount(null)
 
     expect(screen.queryByRole('heading', { name: /Notas/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Nota de esta materia/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Agregar nota/ })).toBeNull()
     expect(document.body.textContent ?? '').not.toMatch(/Ninguna nota menciona/)
   })
 
@@ -95,15 +95,14 @@ describe('Notas de esta materia', () => {
     expect(await screen.findByRole('link', { name: /Apuntes/ })).toBeInTheDocument()
   })
 
-  it('says, once, that no note mentions it yet — and the one action stays in the header', async () => {
+  it('with no note about it yet, leaves only the button to write one', async () => {
     const disk = new FakeDisk()
     disk.put('x.md', 'sin enlaces')
     await mount(disk)
 
-    expect(
-      await screen.findByText('Ninguna nota menciona esta materia todavía.'),
-    ).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '+ Nota de esta materia' })).toHaveLength(1)
+    expect(await screen.findAllByRole('button', { name: 'Agregar nota' })).toHaveLength(1)
+    // Only the title, which goes to the notebook.
+    expect(screen.getAllByRole('link')).toHaveLength(1)
   })
 
   it('shows five and offers the rest', async () => {
@@ -114,10 +113,10 @@ describe('Notas de esta materia', () => {
     await mount(disk)
 
     await screen.findByRole('link', { name: /Nota 1/ })
-    expect(screen.getAllByRole('link')).toHaveLength(5)
+    expect(screen.getAllByRole('link', { name: /Nota \d/ })).toHaveLength(5)
 
     await user.click(screen.getByRole('button', { name: 'Ver todas (7)' }))
-    expect(screen.getAllByRole('link')).toHaveLength(7)
+    expect(screen.getAllByRole('link', { name: /Nota \d/ })).toHaveLength(7)
   })
 
   it('creates a note already linked to the materia and opens it', async () => {
@@ -125,7 +124,7 @@ describe('Notas de esta materia', () => {
     const user = userEvent.setup()
     const { router } = await mount(disk)
 
-    await user.click(await screen.findByRole('button', { name: '+ Nota de esta materia' }))
+    await user.click(await screen.findByRole('button', { name: 'Agregar nota' }))
 
     const stamp = today()
     const path = `Notas/Análisis Matemático I - ${stamp}.md`
@@ -140,10 +139,11 @@ describe('Notas de esta materia', () => {
     const disk = new FakeDisk()
     const user = userEvent.setup()
     const { files } = await mount(disk)
-    await screen.findByText('Ninguna nota menciona esta materia todavía.')
+    await screen.findByRole('button', { name: 'Agregar nota' })
+    await ensureSessionIndex(files!)
     const readsBefore = disk.reads.length
 
-    await user.click(screen.getByRole('button', { name: '+ Nota de esta materia' }))
+    await user.click(screen.getByRole('button', { name: 'Agregar nota' }))
     await screen.findByText('workspace')
 
     const mentions = sessionFor(files!).index.mentions('Análisis Matemático I')
@@ -157,7 +157,7 @@ describe('Notas de esta materia', () => {
     const user = userEvent.setup()
     const { router } = await mount(disk)
 
-    await user.click(await screen.findByRole('button', { name: '+ Nota de esta materia' }))
+    await user.click(await screen.findByRole('button', { name: 'Agregar nota' }))
     await screen.findByText('workspace')
 
     expect(disk.contents(`Notas/Análisis Matemático I - ${today()}.md`)).toBe('lo de la mañana')
@@ -172,7 +172,7 @@ describe('Notas de esta materia', () => {
     const user = userEvent.setup()
     await mount(disk)
 
-    await user.click(await screen.findByRole('button', { name: '+ Nota de esta materia' }))
+    await user.click(await screen.findByRole('button', { name: 'Agregar nota' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Campus no tiene permiso para hacer eso en esa carpeta.',

@@ -23,6 +23,28 @@ body:has(.campus-blue) {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+
+  & > * {
+    flex-shrink: 1;
+    max-width: 100%;
+  }
+}
+/* A question about the whole screen goes beside its name while the two fit. */
+.blue-screen:has(> .cursada-review) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  & > * {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  & > .blue-screen-head {
+    flex: 1 0 auto;
+  }
+  & > .cursada-review {
+    flex: none;
+  }
 }
 .blue-screen-title,
 .page-title {
@@ -90,11 +112,18 @@ body:has(.campus-blue) {
   background: var(--c-glass);
   box-shadow: var(--glass-edge);
 }
+/* The same rule as in .pane-rows, and the only one: a row that brings its own loses it. */
 .blue-list > * {
+  position: relative;
   padding-inline: 1rem;
+  border-block: 0;
 }
-.blue-list > * + * {
-  border-top: var(--hairline) solid var(--color-rule);
+.blue-list > * + *::before {
+  content: '';
+  position: absolute;
+  inset: 0 1rem auto var(--rows-inset, 1rem);
+  height: var(--hairline);
+  background: var(--color-rule);
 }
 .blue-panel {
   min-width: 0;
@@ -106,13 +135,11 @@ body:has(.campus-blue) {
 .blue-section-label {
   /* The title is the part that may wrap; the link beside it never does. */
   min-width: 0;
+  margin-bottom: 0.625rem;
+  padding-left: 0.875rem;
   color: var(--color-ink);
   font-size: var(--text-md);
   font-weight: var(--font-weight-title);
-}
-.blue-section-label {
-  margin-bottom: 0.625rem;
-  padding-left: 0.875rem;
 }
 .blue-count {
   display: inline-flex;
@@ -128,27 +155,6 @@ body:has(.campus-blue) {
   font-size: var(--text-xs);
   font-weight: var(--font-weight-label);
   font-variant-numeric: tabular-nums;
-}
-/* A short "go there" link: one line, the arrow never on a line of its own. */
-.blue-text-link {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.25rem;
-  color: var(--color-accent-ink);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-label);
-  text-underline-offset: 3px;
-  white-space: nowrap;
-
-  & svg {
-    flex: none;
-    width: 0.875rem;
-    height: 0.875rem;
-  }
-  &:hover {
-    text-decoration: underline;
-  }
 }
 
 /* ---- Account menu (components/account-menu.tsx) ---------------------------- */
@@ -266,6 +272,7 @@ body:has(.campus-blue) {
 .campus-status-menu {
   position: fixed;
   z-index: 1200;
+  width: min(15rem, calc(100vw - 1rem));
   max-height: min(20rem, calc(100dvh - 1rem));
   overflow-y: auto;
 }
@@ -283,6 +290,7 @@ body:has(.campus-blue) {
   align-items: center;
   justify-content: space-between;
   gap: 0.375rem;
+  max-width: calc(100vw - 4rem);
   height: 1.875rem;
   padding: 0 0.5rem 0 0.75rem;
   border-radius: var(--radius-pill);
@@ -298,6 +306,10 @@ body:has(.campus-blue) {
     content: '';
     position: absolute;
     inset: -0.4375rem 0;
+  }
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   & .status-chevron {
     width: 1rem;
@@ -321,6 +333,12 @@ body:has(.campus-blue) {
   }
   &:disabled {
     cursor: wait;
+  }
+  &.is-pill {
+    height: var(--control);
+    padding-left: 0.625rem;
+    color: var(--color-ink);
+    font-weight: var(--font-weight-label);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

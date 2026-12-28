@@ -38,7 +38,7 @@ describe('EmptyState', () => {
 })
 
 describe('ErrorState', () => {
-  it('stays a bare alert unless the error is the whole screen', () => {
+  it('has no picture unless the error is the whole screen', () => {
     const { container, rerender } = render(<ErrorState />)
     expect(container.querySelector('.art-tile')).toBeNull()
 

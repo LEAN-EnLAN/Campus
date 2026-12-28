@@ -11,16 +11,21 @@
 //! (same meaning as the dev server), and `CAMPUS_VAULT_TOKEN` (tests only: pin
 //! the capability instead of minting one).
 
+use std::io::Read;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use campus_server::bind::assert_loopback_bind;
-use campus_server::origins::{ALLOWED_ORIGINS_ENV, vault_allowed_origins};
+use campus_server::origins::{ALLOWED_ORIGINS_ENV, is_own_host, vault_allowed_origins};
 use campus_server::{ApiOptions, Campus, DirAssets, Request, agent, api};
 
 /// A long poll holds its thread for 20 s, so requests are handled in parallel.
 const MAX_IN_FLIGHT: usize = 64;
+/// Read before knowing who asks. Far more than any note.
+const MAX_BODY: u64 = 64 << 20;
+/// From the page itself: a scanned book, a class recorded whole.
+const MAX_FILE: u64 = 512 << 20;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
     args.iter()
@@ -70,7 +75,7 @@ fn main() -> ExitCode {
         Box::new(DirAssets::new(&dist)),
     ));
     let closing = campus.clone();
-    agent::on_termination(move || closing.agent.shutdown());
+    agent::on_termination(move || closing.shutdown());
 
     let addr = format!("{bind_host}:{port}");
     let server = match tiny_http::Server::http(&addr) {
@@ -80,6 +85,16 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     };
+    // tiny_http can leave a connection waiting for a thread that never comes: when two arrive
+    // together it counts the same idle one twice. Any other connection frees it.
+    if let Some(own) = server.server_addr().to_ip() {
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                let _ = std::net::TcpStream::connect(own);
+            }
+        });
+    }
     println!("Campus\nDist   {dist}\nURL    http://{addr}");
 
     let in_flight = Arc::new(AtomicUsize::new(0));
@@ -99,8 +114,34 @@ fn main() -> ExitCode {
 }
 
 fn answer(campus: &Campus, mut request: tiny_http::Request) {
+    let host = request
+        .headers()
+        .iter()
+        .find(|h| h.field.equiv("host"))
+        .map(|h| h.value.as_str());
+    if !is_own_host(host, &campus.options.allowed_origins) {
+        // Somebody may have come through Tailscale without naming it: a blank page says nothing.
+        let says = format!("Campus no conoce este nombre. Agregalo en {ALLOWED_ORIGINS_ENV}.\n");
+        let _ = request.respond(tiny_http::Response::from_string(says).with_status_code(421));
+        return;
+    }
+    let ours = request
+        .headers()
+        .iter()
+        .any(|h| h.field.equiv("x-campus-capability") && h.value.as_str() == campus.options.token);
+    let most = if ours { MAX_FILE } else { MAX_BODY };
     let mut body = Vec::new();
-    let _ = request.as_reader().read_to_end(&mut body);
+    let read = request.as_reader().take(most + 1).read_to_end(&mut body);
+    // Half a request is not a request: half a note would replace the whole one.
+    let refused = match read {
+        Ok(_) if body.len() as u64 > most => Some(413),
+        Ok(_) => None,
+        Err(_) => Some(400),
+    };
+    if let Some(status) = refused {
+        let _ = request.respond(tiny_http::Response::empty(status));
+        return;
+    }
     let req = Request {
         method: request.method().as_str().to_owned(),
         url: request.url().to_owned(),

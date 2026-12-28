@@ -30,10 +30,24 @@ it('groups by the folder right here, counting everything inside it', () => {
 it('goes in and out of a folder with the focus where the student is', async () => {
   const user = userEvent.setup()
   const onOpen = vi.fn()
-  render(<NoteShelf notes={NOTES} onOpen={onOpen} />)
+  const onNew = vi.fn()
+  render(
+    <NoteShelf
+      notes={NOTES}
+      written={(path) => (path === 'Física/Óptica.md' ? 9 : 1)}
+      excerpt={(path) => [`Dice ${path}`]}
+      onOpen={onOpen}
+      onNew={onNew}
+    />,
+  )
+  // The last one written first, with its own words, wherever it is.
+  const sheets = screen.getAllByRole('listitem').map((item) => item.textContent)
+  expect(sheets.slice(0, 2)).toEqual(['Nota nueva', 'ÓpticaDice Física/Óptica.md'])
 
-  await user.click(screen.getByRole('button', { name: /Análisis\s*3 notas/ }))
+  await user.click(screen.getByRole('button', { name: 'Análisis, 3 notas' }))
   expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus()
+  await user.click(screen.getByRole('button', { name: 'Nota nueva' }))
+  expect(onNew).toHaveBeenCalledWith('Análisis')
   await user.click(screen.getByRole('button', { name: 'Unidad 2' }))
   expect(onOpen).toHaveBeenCalledWith('Análisis/Unidad 2.md')
 

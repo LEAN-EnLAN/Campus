@@ -6,11 +6,24 @@
  * web, `pnpm dev`) the entry points answer `null`: not an error, just not there.
  */
 
-export type AgentName = 'claude' | 'codex'
+import { currentVaultId } from '@/lib/files/session'
+
+/** `local`: a model running on this computer (Ollama, LM Studio, MLX). */
+export type AgentName = 'claude' | 'codex' | 'local'
 export type DictationEngine = 'local' | 'groq'
 
+export interface LocalModel {
+  /** `ollama/qwen3:8b` */
+  id: string
+  name: string
+  /** Which program runs it. */
+  server: string
+}
+
 export interface AgentStatus {
-  agents: Record<AgentName, { available: boolean; version: string | null }>
+  agents: Record<'claude' | 'codex', { available: boolean; version: string | null }> & {
+    local: { available: boolean; version: null; models: LocalModel[] }
+  }
   dictation: {
     /** `reason` is a code; `agentErrorText` has the sentence. */
     local: { available: boolean; reason: string | null }
@@ -63,7 +76,11 @@ export interface RunOptions {
   /** The id `openVaultSession` returned. Never a path. */
   vault: string
   prompt: string
+  /** A model of that program, by its id. Without it, the program chooses. */
+  model?: string
   resume?: string
+  /** Out to the web, and then away from the folder: it cannot open a single note. */
+  web?: boolean
   signal?: AbortSignal
   onEvent: (event: AgentEvent) => void
 }
@@ -84,6 +101,11 @@ export interface Dictation {
 const TEXT: Record<string, string> = {
   agent_unavailable: 'No encontramos ese programa en esta computadora.',
   run_in_progress: 'Ya hay una consulta en curso en esta carpeta.',
+  web_unavailable: 'Este programa no puede buscar en la web. Actualizalo y volvé a probar.',
+  local_unavailable: 'No hay ningún modelo andando en tu compu. Abrí Ollama o LM Studio.',
+  local_model_missing: 'Ese modelo ya no está en tu compu. Elegí otro.',
+  local_failed: 'El modelo de tu compu falló. Probá de nuevo.',
+  session_lost: 'Esa conversación ya no está. Empezá una nueva.',
   prompt_too_long: 'La consulta es demasiado larga.',
   not_logged_in: 'Iniciá sesión en ese programa desde la Terminal y volvé a probar.',
   agent_failed: 'El programa terminó con un error.',
@@ -201,21 +223,68 @@ export async function agentStatus(): Promise<AgentStatus | null> {
     : null
 }
 
+/** Where the run of this window is written down, for the page that comes after a reload. */
+const LEFT = 'campus.run.v1'
+const leftRun = {
+  read: (): string | null => {
+    try {
+      return sessionStorage.getItem(LEFT)
+    } catch {
+      return null
+    }
+  },
+  write(job: string | null) {
+    try {
+      if (job) sessionStorage.setItem(LEFT, job)
+      else sessionStorage.removeItem(LEFT)
+    } catch {
+      /* Without storage a run that was left ends by itself in two minutes. */
+    }
+  },
+}
+/** The runs of this page that have not ended, by folder. */
+const going = new Set<{ vault: string; isStopping: () => boolean; over: Promise<unknown> }>()
+
+/** One run per folder: what was told to stop there is given the moment it takes. */
+async function whatIsStopping(vault: string): Promise<void> {
+  if (going.size === 0) {
+    // The page that asked for it is gone, and nobody is going to read it.
+    const job = leftRun.read()
+    leftRun.write(null)
+    if (job) await call('POST', `${job}/cancel`)
+  }
+  const stopping = [...going].filter((run) => run.vault === vault && run.isStopping())
+  await Promise.allSettled(stopping.map((run) => run.over))
+}
+
 /**
  * Ask, and hear the answer through `onEvent`. Resolves when the run ends, also
  * when it ends badly (the reason is in the result); rejects with `AgentError`
  * only if it could not start or Campus went away. Call it from a click.
  */
-export async function runAgent({
-  signal,
-  onEvent,
-  ...request
-}: RunOptions): Promise<RunResult | null> {
-  const ended = { ok: false, reason: 'cancelled', sessionId: null } as const
-  if (signal?.aborted) return ended
-  const answer = await call('POST', '/run', request)
+export async function runAgent(options: RunOptions): Promise<RunResult | null> {
+  const { vault, signal } = options
+  if (signal?.aborted) return CANCELLED
+  const over = whatIsStopping(vault).then(() => (signal?.aborted ? CANCELLED : start(options)))
+  const run = { vault, isStopping: () => signal?.aborted ?? false, over }
+  going.add(run)
+  try {
+    return await over
+  } finally {
+    going.delete(run)
+  }
+}
+const CANCELLED: RunResult = { ok: false, reason: 'cancelled', sessionId: null }
+
+async function start({ signal, onEvent, ...request }: RunOptions): Promise<RunResult | null> {
+  const answer = await call('POST', '/run', {
+    ...request,
+    // A restart of the server gives the folder another session.
+    vault: currentVaultId(request.vault),
+  })
   if (!answer) return null
   const job = `/run/${String(accepted(answer).runId)}`
+  leftRun.write(job)
 
   // The poll in flight then answers with the end, so there is one way out.
   const cancel = () => void call('POST', `${job}/cancel`)
@@ -234,6 +303,7 @@ export async function runAgent({
     throw cause
   } finally {
     signal?.removeEventListener('abort', cancel)
+    if (leftRun.read() === job) leftRun.write(null)
   }
 }
 

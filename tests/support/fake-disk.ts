@@ -1,6 +1,15 @@
 import type { FilesAccess, LoadedNote } from '@/lib/files/context'
 import { VaultConflictError, VaultError } from '@/lib/vault/errors'
 
+/** jsdom's files have no `text()`. */
+const textOf = (bytes: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error ?? new Error('unreadable'))
+    reader.readAsText(bytes)
+  })
+
 /**
  * An in-memory vault with the same conflict rules as the real one (mtime check
  * before every write, a typed conflict on mismatch) and a controllable write
@@ -48,7 +57,9 @@ export class FakeDisk {
       },
       stat: async (path) => {
         const file = this.files.get(path)
-        return file ? { kind: 'file', mtimeMs: file.mtimeMs, size: file.contents.length } : null
+        if (file) return { kind: 'file', mtimeMs: file.mtimeMs, size: file.contents.length }
+        const isDir = [...this.files.keys()].some((p) => p.startsWith(path + '/'))
+        return isDir ? { kind: 'dir', mtimeMs: 0, size: 0 } : null
       },
       writeNote: async (path, contents, expected) => {
         await wait()
@@ -85,6 +96,15 @@ export class FakeDisk {
           return { name, kind, mtimeMs: file?.mtimeMs ?? 0, size: file?.contents.length ?? 0 }
         })
       },
+      readFile: async (path) => {
+        const file = this.files.get(path)
+        if (!file) throw new VaultError('not_found', 'not found')
+        return new Blob([file.contents])
+      },
+      addFile: async (path, bytes) => {
+        if (this.files.has(path)) throw new VaultConflictError(path, 'exists', 'already_exists')
+        this.put(path, await textOf(bytes))
+      },
       mkdir: async () => {},
       rename: async (from, to) => {
         const moving = [...this.files.keys()].filter(
@@ -105,8 +125,17 @@ export class FakeDisk {
           (p) => p === path || p.startsWith(path + '/'),
         )
         if (going.length === 0) throw new VaultError('not_found', 'not found')
-        for (const p of going) this.files.delete(p)
-        return { trashedTo: `.campus/trash/${path}` }
+        // Flat, with a stamp, as the real one.
+        const trashedTo = `.campus/trash/${(++this.clock).toString(36)}-${path.split('/').at(-1)}`
+        for (const p of going) {
+          this.files.set(trashedTo + p.slice(path.length), this.files.get(p)!)
+          this.files.delete(p)
+        }
+        this.put(
+          `${trashedTo}.meta.json`,
+          JSON.stringify({ originalPath: path, trashedAt: new Date().toISOString() }),
+        )
+        return { trashedTo }
       },
     }
   }

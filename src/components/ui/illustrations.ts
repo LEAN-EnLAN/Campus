@@ -25,11 +25,6 @@ export const ILLUSTRATIONS = {
     height: 400,
     alt: 'Carpeta de materias conectada con Campus Cloud',
   },
-  'vault-cloud-unavailable': {
-    width: 640,
-    height: 400,
-    alt: 'Carpeta de cuadernos separada de una nube por una conexión interrumpida',
-  },
   'calendar-empty': {
     width: 640,
     height: 400,

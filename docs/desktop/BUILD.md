@@ -24,6 +24,12 @@ WebView2 ── campus://localhost/… (origin http://campus.localhost) ──�
 - **No title bar on macOS**: the window is an overlay, and the page asks to drag or zoom it through
   `POST campus://localhost/__window/{drag,zoom,state}` (`window_gesture` in `src-tauri/src/main.rs`): move it, zoom it, or
   say whether it is full screen (then the rail needs no room for the lights), and nothing else. It is not a capability.
+- **The side bar and the menu bar on macOS are native** (`src-tauri/src/mac`). The page describes
+  the bar in `POST /__window/rail` (sections, colours, which one is current, whether it is hidden)
+  and hears back one DOM event, `campus:native`, with the id of what was pressed. The bar needs
+  `NSGlassEffectView`, so macOS 26; before that the page draws its own. The menu bar is always
+  native. Debug builds also have `/__qa/bar`, which presses a button or draws the bar to
+  `CAMPUS_QA_BAR`, so it can be checked with the screen locked; release builds do not.
 - **Zero Tauri capabilities** (`app.security.capabilities: []`, `withGlobalTauri: false`):
   the page has no IPC. Its only path to the disk is the Vault API, confined to the
   allowed roots — the user's home, or `CAMPUS_VAULT_ALLOWED_ROOTS` (same rules as the dev server).

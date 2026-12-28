@@ -8,13 +8,9 @@ import { describe, expect, it } from 'vitest'
  * A value invented anywhere else fails here, with the line that did it.
  */
 
-// The public landing page is its own design, outside the app.
-const OUTSIDE = /features\/landing\//
-
 function files(dir: string, ends: RegExp): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = `${dir}/${entry.name}`
-    if (OUTSIDE.test(`${path}/`)) return []
     if (entry.isDirectory()) return files(path, ends)
     return ends.test(entry.name) && !/\.test\./.test(entry.name) ? [path] : []
   })

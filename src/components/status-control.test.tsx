@@ -147,6 +147,34 @@ describe('StatusControl', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('Escape closes the choices and nothing around them', async () => {
+    const outside = vi.fn()
+    render(
+      <div onKeyDown={outside}>
+        <StatusControl subjectName="Álgebra" status="pending" onChange={() => undefined} />
+      </div>,
+    )
+    window.addEventListener('keydown', outside)
+    await openChoices()
+    outside.mockClear()
+    await userEvent.keyboard('{Escape}')
+    window.removeEventListener('keydown', outside)
+    expect(screen.queryByRole('group', { name: 'Elegir estado de Álgebra' })).toBeNull()
+    expect(outside).not.toHaveBeenCalled()
+  })
+
+  it('keeps the focus on the trigger while it saves', async () => {
+    let finish = () => {}
+    renderControl('pending', () => new Promise<void>((resolve) => (finish = resolve)))
+    await userEvent.click(within(await openChoices()).getByRole('button', { name: 'Cursando' }))
+    const trigger = screen.getByRole('button', { name: /Estado de Álgebra/ })
+    expect(trigger).toHaveFocus()
+    // `disabled` would drop the focus in Chromium.
+    expect(trigger).toBeEnabled()
+    await act(async () => finish())
+    expect(trigger).toHaveFocus()
+  })
+
   // QA: the first click on a toggle that had to scroll into view did not open
   // the menu — the scroll event arrived a frame late and closed it — and a
   // resize threw "Failed to execute 'contains' on 'Node'" (its target is window).

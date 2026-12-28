@@ -10,10 +10,8 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import process from 'node:process'
-import { createRequire } from 'node:module'
 
 const repo = resolve(fileURLToPath(new URL('..', import.meta.url)))
-const require = createRequire(import.meta.url)
 const vite = join(repo, 'node_modules', 'vite', 'bin', 'vite.js')
 const cli = join(repo, 'node_modules', '@playwright', 'test', 'cli.js')
 const runName =
@@ -97,14 +95,6 @@ let server
 try {
   if (!existsSync(vite)) throw new Error('Missing Vite. Run pnpm install first.')
   if (!existsSync(cli)) throw new Error('Missing Playwright. Run pnpm install first.')
-  // Fail before launching a browser against Vite's red error overlay.
-  try {
-    require.resolve('@dayflow/core/dist/styles.components.css', { paths: [repo] })
-  } catch {
-    throw new Error(
-      'Preflight: @dayflow/core/dist/styles.components.css is unavailable. Repair the @dayflow dependency installation outside this QA-only scope; Vite would render an error overlay instead of Campus.',
-    )
-  }
   mkdirSync(artifacts, { recursive: true })
   const port = await findUnusedPort()
   const url = `http://127.0.0.1:${port}`

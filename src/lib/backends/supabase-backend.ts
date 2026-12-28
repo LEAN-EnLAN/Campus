@@ -25,7 +25,10 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { supabase as defaultClient } from '@/lib/supabase'
+import { readStudy, type StudyData } from '@/domain/study-data'
 import type { PrerequisiteEdge } from '@/domain/types'
+
+import { removeUploads } from './cloud-files'
 
 import {
   assertUniformBatch,
@@ -63,6 +66,9 @@ const ITEM_COLUMNS =
   'id, curriculum_subject_id, manual_subject_id, kind, title, starts_at, due_at, status, notes'
 const RESOURCE_COLUMNS =
   'id, curriculum_subject_id, manual_subject_id, kind, title, url, storage_path, mime_type, size_bytes, body, created_at'
+
+/** Postgres: another device wrote the first row a moment before. */
+const UNIQUE_VIOLATION = '23505'
 
 /** Private bucket; RLS on storage.objects keys every object under `<auth.uid()>/`. */
 const MATERIALS_BUCKET = 'materials'
@@ -104,6 +110,17 @@ export function createSupabaseBackend(client?: SupabaseClient): CampusBackend {
   // real test user's JWT so RLS applies exactly as it does in the app. The
   // default is the module singleton, so production behaviour is unchanged.
   const supabase = client ?? defaultClient
+
+  /** The study document and its version; null when there is none yet. */
+  async function studyRow() {
+    const { data, error } = await supabase
+      .from('user_study')
+      .select('data, version')
+      .maybeSingle()
+    if (error) backendError('No pudimos cargar tu plan de estudio', error.message)
+    const row = data as { data: Partial<StudyData>; version: number } | null
+    return { data: readStudy(row?.data ?? null), version: row?.version ?? null }
+  }
 
   async function setSubjectStatuses(inputs: SetSubjectStatusInput[]): Promise<void> {
     if (inputs.length === 0) return
@@ -569,6 +586,37 @@ export function createSupabaseBackend(client?: SupabaseClient): CampusBackend {
       },
     },
 
+    study: {
+      async get() {
+        return (await studyRow()).data
+      },
+
+      // Two devices can be open at once: a write that finds another version reads it and
+      // repeats the same change on top, so neither loses what the other did.
+      async update(change) {
+        for (let tries = 0; tries < 6; tries++) {
+          const { data: current, version } = await studyRow()
+          const next = change(current)
+          const { data, error } =
+            version === null
+              ? await supabase.from('user_study').insert({ data: next }).select('version')
+              : await supabase
+                  .from('user_study')
+                  .update({
+                    data: next,
+                    version: version + 1,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq('version', version)
+                  .select('version')
+          if (error && error.code !== UNIQUE_VIOLATION)
+            backendError('No pudimos guardar tu plan de estudio', error.message)
+          if (!error && data.length === 1) return next
+        }
+        return backendError('No pudimos guardar tu plan de estudio', 'cambió en otro lado')
+      },
+    },
+
     profile: {
       async get() {
         const userId = await requireUserId(supabase)
@@ -597,6 +645,8 @@ export function createSupabaseBackend(client?: SupabaseClient): CampusBackend {
 
     account: {
       async delete() {
+        const left = await removeUploads(supabase)
+        if (left) backendError('No pudimos borrar tus archivos', left)
         const { error } = await supabase.rpc('delete_my_account')
         if (error) backendError('No pudimos borrar tu cuenta', error.message)
       },

@@ -102,16 +102,33 @@ const CODEX_OFF: [&str; 17] = [
     "daemon_auto_start",
 ];
 
-/// Of `codex features list`, the names in `CODEX_OFF`.
-pub fn codex_features_off(list: &str) -> Vec<&'static str> {
+/// What lets Codex run commands and open files. Off when it goes out to the web: a page
+/// can ask for things, and what cannot read the disk cannot be talked into it.
+const CODEX_HANDS: [&str; 3] = ["shell_tool", "unified_exec", "view_image"];
+
+/// What a run may reach. Never both: what the web says cannot get to the notes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// The opened folder, to read it. No network.
+    Folder,
+    /// The web, from an empty directory and with no way to open a file.
+    Web,
+}
+
+/// Of `codex features list`, the names in `CODEX_OFF`, and those in `CODEX_HANDS`.
+pub fn codex_features(list: &str) -> (Vec<&'static str>, Vec<&'static str>) {
     let known: Vec<&str> = list
         .lines()
         .filter_map(|l| l.split_whitespace().next())
         .collect();
-    CODEX_OFF
-        .into_iter()
-        .filter(|f| known.contains(f))
-        .collect()
+    let listed = |names: &[&'static str]| -> Vec<&'static str> {
+        names
+            .iter()
+            .copied()
+            .filter(|f| known.contains(f))
+            .collect()
+    };
+    (listed(&CODEX_OFF), listed(&CODEX_HANDS))
 }
 
 /// Both CLIs name sessions with a UUID. Anything else could be read as a flag,
@@ -124,10 +141,22 @@ pub fn is_session_id(id: &str) -> bool {
         })
 }
 
+/// A model's id as the CLIs take it. It goes in the argument list, so it cannot
+/// start like a flag or hold anything but a name.
+pub fn is_model_id(id: &str) -> bool {
+    id.len() <= 80
+        && id.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-/:".contains(&b))
+}
+
 /// The argument list. The prompt is never here: it goes through stdin.
 pub fn arguments(
     cli: Cli,
-    vault: &Path,
+    reach: Reach,
+    dir: &Path,
+    model: Option<&str>,
     resume: Option<&str>,
     features_off: &[&str],
 ) -> Vec<OsString> {
@@ -143,11 +172,22 @@ pub fn arguments(
             // No CLAUDE.md, hooks, plugins, skills, custom agents or MCP servers.
             add(&["--safe-mode", "--strict-mcp-config"]);
             add(&["--disable-slash-commands", "--no-chrome"]);
-            // The only tools that exist; whatever would ask is denied. No
-            // `--allowedTools`: that grants permission, and reading the vault needs none.
-            add(&["--tools", "Read,Grep,Glob"]);
+            // The only tools that exist; whatever would ask is denied. Reading the vault
+            // needs no permission, so none is granted; going out does.
+            match reach {
+                Reach::Folder => add(&["--tools", "Read,Grep,Glob"]),
+                Reach::Web => add(&[
+                    "--tools",
+                    "WebSearch,WebFetch",
+                    "--allowedTools",
+                    "WebSearch,WebFetch",
+                ]),
+            }
             add(&["--permission-mode", "dontAsk"]);
             add(&["--permission-prompts", "none"]);
+            if let Some(model) = model {
+                add(&["--model", model]);
+            }
             if let Some(id) = resume {
                 add(&["--resume", id]);
             }
@@ -160,15 +200,24 @@ pub fn arguments(
             // `resume` takes no --sandbox of its own: said twice on purpose.
             add(&["-c", r#"sandbox_mode="read-only""#]);
             add(&["-c", r#"approval_policy="never""#]);
-            add(&["-c", r#"web_search="disabled""#]);
+            add(&[
+                "-c",
+                match reach {
+                    Reach::Folder => r#"web_search="disabled""#,
+                    Reach::Web => r#"web_search="live""#,
+                },
+            ]);
             add(&["-c", "project_doc_max_bytes=0"]);
             add(&["-c", "allow_login_shell=false"]);
             add(&["-c", r#"shell_environment_policy.inherit="core""#]);
             for feature in features_off {
                 add(&["--disable", feature]);
             }
+            if let Some(model) = model {
+                add(&["--model", model]);
+            }
             args.push("--cd".into());
-            args.push(vault.into());
+            args.push(dir.into());
             if let Some(id) = resume {
                 args.extend(["resume".into(), id.into()]);
             }
@@ -302,7 +351,7 @@ impl Reader {
                     match block["type"].as_str() {
                         Some("tool_use") => {
                             let input = &block["input"];
-                            let detail = ["file_path", "pattern", "path"]
+                            let detail = ["file_path", "pattern", "path", "url", "query"]
                                 .iter()
                                 .find_map(|k| input[*k].as_str())
                                 .unwrap_or("");
@@ -353,13 +402,22 @@ impl Reader {
                 vec![]
             }
             (kind @ ("item.started" | "item.completed"), Some(what)) => {
-                // One event per tool, whether or not it announced its start.
-                if kind == "item.completed" && self.started_item == id {
+                // One event per tool, whether or not it announced its start. A search only
+                // says what it looked for, or which page it opened, when it ends.
+                if what == "web_search" {
+                    if kind == "item.started" {
+                        return vec![];
+                    }
+                } else if kind == "item.completed" && self.started_item == id {
                     return vec![];
                 }
                 self.started_item = id;
                 let command = item["command"].as_str();
-                let detail = command.or_else(|| item["tool"].as_str()).unwrap_or("");
+                let detail = command
+                    .or_else(|| item["action"]["url"].as_str())
+                    .or_else(|| item["query"].as_str())
+                    .or_else(|| item["tool"].as_str())
+                    .unwrap_or("");
                 // `/bin/zsh -c 'cat nota.md'` → `cat nota.md`
                 let detail = detail
                     .split_once(" -c ")

@@ -11,6 +11,8 @@
  * `.campus/`.
  */
 
+import { isTextName } from '@/lib/files/kind'
+
 export interface Pane {
   readonly id: string
   /** Vault-relative note paths, in tab-strip order. */
@@ -63,6 +65,8 @@ export interface OpenNoteOptions {
  * duplicate — a tab strip with the same note twice is two tabs fighting over
  * one file. The same path open in the OTHER pane is fine: two panes showing
  * the same note side by side is a legitimate reading mode.
+ *
+ * Only a note gets a tab, whoever asks: a tab is an editor, and an editor saves.
  */
 export function openNote(
   state: WorkspaceState,
@@ -71,7 +75,7 @@ export function openNote(
 ): WorkspaceState {
   const paneId = opts?.paneId ?? state.activePaneId
   const pane = findPane(state, paneId)
-  if (!pane) return state
+  if (!pane || !isTextName(path)) return state
 
   const alreadyOpen = pane.tabs.includes(path)
   if (alreadyOpen && opts?.background) return state
@@ -245,7 +249,8 @@ export function deserialize(raw: string | null): WorkspaceState {
     const p = entry as { id?: unknown; tabs?: unknown; activeTab?: unknown }
     if (typeof p.id !== 'string' || p.id === '' || seenIds.has(p.id)) continue
     const tabs = Array.isArray(p.tabs)
-      ? p.tabs.filter((t): t is string => typeof t === 'string')
+      ? // A layout from before may still hold a PDF.
+        p.tabs.filter((t): t is string => typeof t === 'string' && isTextName(t))
       : []
     // activeTab must point at an open tab; anything else restores as null.
     const activeTab =
@@ -272,4 +277,17 @@ export function deserialize(raw: string | null): WorkspaceState {
  */
 export function workspaceStorageKey(vaultPath: string): string {
   return 'campus.workspace.v1:' + vaultPath
+}
+
+/** The folder is somewhere else now: its tabs go with it, unless it already has some there. */
+export function moveLayout(from: string, to: string): void {
+  try {
+    const layout = localStorage.getItem(workspaceStorageKey(from))
+    localStorage.removeItem(workspaceStorageKey(from))
+    if (layout !== null && localStorage.getItem(workspaceStorageKey(to)) === null) {
+      localStorage.setItem(workspaceStorageKey(to), layout)
+    }
+  } catch {
+    // Without storage there was nothing to carry.
+  }
 }

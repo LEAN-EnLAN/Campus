@@ -35,6 +35,7 @@ const SUPABASE_IMPORT = /from\s+['"](@supabase\/supabase-js|@\/lib\/supabase)['"
 const ALLOWED = [
   'src/lib/supabase.ts',
   'src/lib/backends/supabase-backend.ts',
+  'src/lib/backends/cloud-files.ts',
   'src/features/auth/auth-context.tsx',
   'src/routes/dev.tsx',
   // The composition root. It is the one place allowed to know that BOTH

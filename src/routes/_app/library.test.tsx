@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { subject } from '@/domain/test-fixtures'
 import type { Resource } from '@/domain/types'
@@ -12,6 +12,10 @@ import {
   renderScreen,
 } from '../../../tests/support/fake-campus-backend'
 import { Route as LibraryRoute } from './library'
+
+const { askToConfirm } = vi.hoisted(() => ({ askToConfirm: vi.fn<() => Promise<boolean>>() }))
+// jsdom has no showModal.
+vi.mock('@/components/ui/confirm', () => ({ askToConfirm }))
 
 const Library = LibraryRoute.options.component!
 
@@ -55,7 +59,7 @@ describe('Material', () => {
     await renderScreen(<Library />, backend)
     const user = userEvent.setup()
 
-    expect(await screen.findByText('Todavía no guardaste nada')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no agregaste material')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cerrar formulario' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /Título/ })).not.toBeInTheDocument()
 
@@ -118,5 +122,32 @@ describe('Material', () => {
     await waitFor(() => expect(resources).toHaveLength(2))
     expect(resources[1]).toMatchObject({ kind: 'note', curriculumSubjectId: null, body: '' })
     expect(await screen.findByRole('heading', { name: /Sin materia/ })).toBeInTheDocument()
+  }, 20_000)
+
+  it('asks before it deletes', async () => {
+    const { backend, resources } = backendWithResources([
+      {
+        id: 'r1',
+        curriculumSubjectId: 'am1',
+        kind: 'link',
+        title: 'Apunte',
+        url: 'https://example.com/a',
+        storagePath: null,
+        body: null,
+        createdAt: '2026-11-01T12:00:00Z',
+      },
+    ])
+    await renderScreen(<Library />, backend)
+    const user = userEvent.setup()
+
+    askToConfirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    await user.click(await screen.findByRole('button', { name: 'Borrar Apunte' }))
+    expect(askToConfirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: '¿Borrar «Apunte»?', body: 'No se puede recuperar.' }),
+    )
+    expect(resources).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Borrar Apunte' }))
+    await waitFor(() => expect(resources).toHaveLength(0))
   }, 20_000)
 })

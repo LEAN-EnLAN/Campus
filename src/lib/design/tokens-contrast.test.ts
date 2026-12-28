@@ -115,7 +115,7 @@ describe('calendar chips (text, 4.5:1)', () => {
 })
 
 describe('text colours chosen in code (4.5:1)', () => {
-  const editorTheme = readFileSync('src/components/workspace/editor-theme.ts', 'utf8')
+  const editorTheme = readFileSync('src/components/workspace/editor/theme.ts', 'utf8')
 
   /** The token a highlight rule paints with, e.g. `{ tag: tags.link, color: 'var(--color-x)' }`. */
   function highlightColor(tag: string): string {

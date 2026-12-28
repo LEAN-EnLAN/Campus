@@ -19,7 +19,13 @@ function readDismissed(): boolean {
  * types a real deadline into a workspace that forgets it. Dismissible for the
  * tab (the account menu's "Cambiar de espacio" still leaves the demo).
  */
-export function DemoBanner() {
+export function DemoBanner({
+  toSignUp,
+}: {
+  /** Shows the form for a new account. It goes first: the way in sends whoever has no
+      session to the one for signing in. */
+  toSignUp: () => Promise<void>
+}) {
   const demo = useDemo()
   const [dismissed, setDismissed] = useState(readDismissed)
   const [leaving, setLeaving] = useState(false)
@@ -38,6 +44,7 @@ export function DemoBanner() {
   async function createAccount() {
     setLeaving(true)
     try {
+      await toSignUp()
       await demo.toCloud()
     } catch {
       // This build has no cloud to sign up in: just leave the demo.

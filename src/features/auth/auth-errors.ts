@@ -35,10 +35,27 @@ const UNREACHABLE = [
   '504',
 ]
 
+export const EXPIRED_LINK = 'Ese enlace ya no sirve. Pedí otro.'
+
+/** What the link of an email brought instead of a session: `#error_code=otp_expired&…`. */
+export function linkError({ hash, search }: { hash: string; search: string }): string | null {
+  const from = [new URLSearchParams(hash.replace(/^#/, '')), new URLSearchParams(search)]
+  return from.some((params) => params.has('error') || params.has('error_code'))
+    ? EXPIRED_LINK
+    : null
+}
+
 /** Supabase error messages are in English; students are not. */
 export function translateAuthError(message: string, online: boolean): string {
   const m = message.toLowerCase()
   if (m.includes('invalid login credentials')) return 'Email o contraseña incorrectos.'
+  if (m.includes('email not confirmed'))
+    return 'Todavía no confirmaste tu email. Abrí el enlace que te mandamos.'
+  if (m.includes('should be different from the old'))
+    return 'Elegí una contraseña distinta de la que tenías.'
+  if (m.includes('known to be weak') || m.includes('weak password'))
+    return 'Esa contraseña es muy fácil de adivinar. Elegí otra.'
+  if (m.includes('session missing')) return EXPIRED_LINK
   if (m.includes('user already registered')) return 'Ya existe una cuenta con ese email.'
   if (m.includes('password should be at least'))
     return 'La contraseña tiene que tener al menos 6 caracteres.'

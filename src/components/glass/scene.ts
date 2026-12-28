@@ -26,6 +26,14 @@ export const TONES = {
   dark: [0.028, 0.135],
 } as const
 
+/** The same for the clouds: they stand out from the cloth behind them. */
+export const CLOUDS = {
+  light: [0.86, 1],
+  dark: [0.04, 0.21],
+} as const
+/** There is always some cloud to look at, on the clearest day too. */
+export const LEAST_CLOUD = 0.46
+
 /** The air of a clear sky, behind the clouds. Text sits on it too. */
 export const AIR = {
   light: [0.835, 0.91, 0.985],

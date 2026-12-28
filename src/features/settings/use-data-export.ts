@@ -4,7 +4,10 @@ import type { AcademicItem } from '@/domain/types'
 import { itemsToIcs } from '@/features/items/ics'
 import { useBackend } from '@/lib/backends/context'
 import { downloadFile } from '@/lib/download'
+import { useFiles } from '@/lib/files/context'
+import { zip } from '@/lib/zip'
 
+import { archiveEntries } from './export-archive'
 import {
   buildExport,
   calendarFileName,
@@ -12,7 +15,7 @@ import {
   type ExportProfile,
 } from './export-data'
 
-type Pending = 'json' | 'ics' | null
+type Pending = 'all' | 'ics' | null
 
 /**
  * The two exports in Ajustes. Each reads fresh from the backend (Local or
@@ -20,6 +23,7 @@ type Pending = 'json' | 'ics' | null
  */
 export function useDataExport() {
   const backend = useBackend()
+  const files = useFiles()
   const [pending, setPending] = useState<Pending>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -36,26 +40,36 @@ export function useDataExport() {
     }
   }
 
-  const downloadJson = (profile: ExportProfile) =>
-    run('json', async () => {
-      const [academicContext, subjectStates, manualSubjects, items, resources] =
+  /** In a folder the notes and the uploads are files already; an account's come along. */
+  const downloadAll = (profile: ExportProfile) =>
+    run('all', async () => {
+      const [academicContext, subjectStates, manualSubjects, items, resources, study] =
         await Promise.all([
           backend.academic.context(),
           backend.academic.subjectStates(),
           backend.academic.manualSubjects(),
           backend.items.list(),
           backend.resources.list(),
+          backend.study.get(),
         ])
       const now = new Date()
       const data = buildExport(
-        { profile, academicContext, subjectStates, manualSubjects, items, resources },
+        { profile, academicContext, subjectStates, manualSubjects, items, resources, study },
         now,
       )
-      downloadFile(
-        exportFileName(now),
-        JSON.stringify(data, null, 2),
-        'application/json;charset=utf-8',
-      )
+      const json = JSON.stringify(data, null, 2)
+      if (profile.workspace === 'local' || !files) {
+        downloadFile(exportFileName(now), json, 'application/json;charset=utf-8')
+        return
+      }
+      const entries = await archiveEntries({
+        json,
+        now,
+        files,
+        resources,
+        openUrl: backend.resources.files?.openUrl,
+      })
+      downloadFile(exportFileName(now, 'zip'), await zip(entries), 'application/zip')
     })
 
   const downloadCalendar = (subjectName: (item: AcademicItem) => string | null) =>
@@ -69,5 +83,5 @@ export function useDataExport() {
       )
     })
 
-  return { downloadJson, downloadCalendar, pending, error }
+  return { downloadAll, downloadCalendar, pending, error }
 }

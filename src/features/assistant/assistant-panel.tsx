@@ -1,9 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowUp, CalendarPlus, RotateCcw, Square, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 
+import { ErrorState } from '@/components/empty-state'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { tabbables } from '@/components/ui/tabbable'
+import { useLayer } from '@/components/ui/layers'
+import type { AssistantErrorKind } from '@/lib/ai/errors'
+import { PROVIDERS } from '@/lib/ai/providers'
 import { cn } from '@/lib/utils'
 
 import { useAssistantData } from './context'
@@ -19,6 +22,15 @@ export const SUGGESTED_PROMPTS = [
   '¿Qué curso el cuatri que viene?',
 ] as const
 
+/** What is solved where the key and the model are chosen. */
+const IN_SETTINGS: ReadonlySet<AssistantErrorKind> = new Set([
+  'invalid_key',
+  'permission',
+  'billing',
+  'not_found',
+  'too_long',
+])
+
 /**
  * The study assistant: a right-side sheet on desktop, a bottom sheet on a phone.
  *
@@ -29,8 +41,11 @@ export function AssistantPanel({
   open,
   onOpenChange,
   onProposeItem,
+  asked = null,
 }: {
   open: boolean
+  /** A question that came with the opening: it is sent as soon as there is data. */
+  asked?: { text: string } | null
   onOpenChange: (open: boolean) => void
   /** "Revisar y guardar" on a proposal: open Quick capture with it. Nothing is saved here. */
   onProposeItem: (proposal: ItemProposal) => void
@@ -41,65 +56,51 @@ export function AssistantPanel({
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const settings = useAssistantSettings()
-  const { data, isLoading } = useAssistantData()
+  const { data, isLoading, retry } = useAssistantData()
   const chat = useAssistantChat(settings, data)
   const [draft, setDraft] = useState('')
 
-  const close = () => onOpenChange(false)
-  const closeRef = useRef(close)
-  closeRef.current = close
-
-  // Focus in, Tab trapped, Escape closes, focus back where it came from.
+  const sent = useRef<{ text: string } | null>(null)
+  const { send, busy } = chat
+  const ready = open && settings !== null && data !== null && !busy
   useEffect(() => {
-    if (!open) return
-    const restore = document.activeElement as HTMLElement | null
-    const timer = window.setTimeout(() => {
-      const panel = panelRef.current
-      ;(inputRef.current ?? (panel ? tabbables(panel)[0] : undefined))?.focus()
-    }, 20)
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeRef.current()
-        return
-      }
-      if (event.key !== 'Tab' || !panelRef.current) return
-      const focusable = tabbables(panelRef.current)
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (!first || !last) return
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = overflow
-      restore?.focus()
-    }
-  }, [open])
+    if (!ready || !asked || sent.current === asked) return
+    sent.current = asked
+    void send(asked.text)
+    // `send` is made again on every render; what matters is the question.
+  }, [ready, asked])
 
-  // Follow the answer as it streams in.
-  const lastText = chat.entries.at(-1)?.text
+  const close = () => onOpenChange(false)
+  useLayer(open, panelRef, { onClose: close, initialFocus: inputRef })
+
+  // Follow the answer as it streams in, unless the student went up to read.
+  const following = useRef(true)
   useEffect(() => {
     const list = listRef.current
-    if (list) list.scrollTop = list.scrollHeight
-  }, [chat.entries.length, lastText])
+    if (list && following.current) list.scrollTop = list.scrollHeight
+  }, [open, chat.entries])
+
+  // The box grows with what is typed, up to its `max-h`.
+  useLayoutEffect(() => {
+    const box = inputRef.current
+    if (!box) return
+    box.style.height = 'auto'
+    box.style.height = `${box.scrollHeight}px`
+  }, [open, draft])
 
   if (!open) return null
 
   function submit(text: string) {
     if (!text.trim() || chat.busy) return
+    following.current = true
     void chat.send(text)
     setDraft('')
+  }
+
+  /** What was pressed goes away with the press: the focus stays in the conversation. */
+  function ask(text: string) {
+    submit(text)
+    listRef.current?.focus({ preventScroll: true })
   }
 
   function onInputKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -121,27 +122,32 @@ export function AssistantPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={purposeId}
+        aria-describedby={settings ? purposeId : undefined}
         className={cn(
-          'border-rule bg-paper-elevated relative flex w-full flex-col border shadow-lg',
+          'bg-paper-elevated shadow-overlay relative flex w-full flex-col',
           'max-h-sheet rounded-t-3xl md:m-3 md:max-h-none md:w-md md:rounded-3xl',
           'motion-safe:animate-fade-in',
         )}
       >
-        <header className="border-rule flex items-start gap-3 border-b px-5 pt-5 pb-4">
+        <div className="border-rule flex items-center gap-3 border-b-(length:--hairline) px-5 pt-5 pb-4">
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="text-ink text-lg font-semibold tracking-tight">
               Agente
             </h2>
-            <p id={purposeId} className="text-ink-muted text-sm leading-snug">
-              Lo que preguntás va a Anthropic.
-            </p>
+            {settings ? (
+              <p id={purposeId} className="text-ink-muted text-sm leading-snug">
+                Lo que preguntás va a {PROVIDERS[settings.provider].name}.
+              </p>
+            ) : null}
           </div>
           {settings && chat.entries.length > 0 ? (
             <Button
               variant="ghost"
               size="icon-touch"
-              onClick={chat.reset}
+              onClick={() => {
+                chat.reset()
+                inputRef.current?.focus()
+              }}
               aria-label="Nueva conversación"
             >
               <RotateCcw aria-hidden="true" />
@@ -150,7 +156,7 @@ export function AssistantPanel({
           <Button variant="ghost" size="icon-touch" onClick={close} aria-label="Cerrar agente">
             <X aria-hidden="true" />
           </Button>
-        </header>
+        </div>
 
         {!settings ? (
           <NoKeyState onNavigate={close} />
@@ -161,23 +167,36 @@ export function AssistantPanel({
               role="log"
               aria-label="Conversación"
               aria-busy={chat.busy}
-              className="flex min-h-48 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 py-4"
+              tabIndex={0}
+              onScroll={({ currentTarget: list }) => {
+                following.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48
+              }}
+              className="flex min-h-48 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 py-4 -outline-offset-2"
             >
-              {chat.entries.length === 0 ? (
-                <Suggestions
-                  disabled={!data || chat.busy}
-                  loading={isLoading}
-                  onPick={submit}
+              {chat.entries.length === 0 && !data && !isLoading ? (
+                <ErrorState
+                  quiet
+                  title="No pudimos leer tus fechas"
+                  onRetry={retry}
+                  className="my-auto"
                 />
+              ) : chat.entries.length === 0 ? (
+                <Suggestions disabled={!data || chat.busy} loading={isLoading} onPick={ask} />
               ) : (
-                chat.entries.map((entry) => (
-                  <Bubble key={entry.id} entry={entry} onProposeItem={onProposeItem} />
+                chat.entries.map((entry, i) => (
+                  <Bubble
+                    key={entry.id}
+                    entry={entry}
+                    onProposeItem={onProposeItem}
+                    onRetry={i === chat.entries.length - 1 ? chat.retry : null}
+                    onSettings={close}
+                  />
                 ))
               )}
             </div>
 
             <form
-              className="border-rule border-t px-4 pt-3 pb-4"
+              className="border-rule border-t-(length:--hairline) px-4 pt-3 pb-4"
               onSubmit={(event) => {
                 event.preventDefault()
                 submit(draft)
@@ -201,9 +220,10 @@ export function AssistantPanel({
                 {chat.busy ? (
                   <Button
                     variant="secondary"
-                    size="icon-touch"
-                    className="rounded-full"
-                    onClick={chat.stop}
+                    size="icon"
+                    className="size-11 rounded-full"
+                    // The second click of a double one on "Enviar" lands here.
+                    onClick={(event) => (event.detail > 1 ? undefined : chat.stop())}
                     aria-label="Frenar respuesta"
                   >
                     <Square aria-hidden="true" className="size-3.5 fill-current" />
@@ -212,8 +232,8 @@ export function AssistantPanel({
                   <Button
                     type="submit"
                     variant="primary"
-                    size="icon-touch"
-                    className="rounded-full"
+                    size="icon"
+                    className="size-11 rounded-full"
                     disabled={!draft.trim() || !data}
                     aria-label="Enviar pregunta"
                   >
@@ -235,14 +255,14 @@ export function AssistantPanel({
 function NoKeyState({ onNavigate }: { onNavigate: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-12 text-center">
-      <p className="text-ink max-w-72 text-sm leading-relaxed">Falta tu clave de Anthropic.</p>
+      <p className="text-ink max-w-72 text-sm leading-relaxed">Falta elegir quién responde.</p>
       <Link
         to="/settings"
         search={{ seccion: 'asistente' }}
         onClick={onNavigate}
         className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'rounded-full')}
       >
-        Poner la clave
+        Elegir
       </Link>
     </div>
   )
@@ -267,11 +287,7 @@ function Suggestions({
               type="button"
               disabled={disabled}
               onClick={() => onPick(prompt)}
-              className={cn(
-                'border-rule bg-paper text-ink min-h-11 rounded-full border px-4 text-left text-sm',
-                'hover:border-accent hover:bg-accent-soft transition-colors duration-150',
-                'disabled:cursor-not-allowed disabled:opacity-50',
-              )}
+              className="btn-quiet text-ink min-h-11 rounded-3xl px-4 text-left text-sm transition-[background-color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {prompt}
             </button>
@@ -286,9 +302,14 @@ function Suggestions({
 function Bubble({
   entry,
   onProposeItem,
+  onRetry,
+  onSettings,
 }: {
   entry: ChatEntry
   onProposeItem: (proposal: ItemProposal) => void
+  /** Only the last one can be asked again. */
+  onRetry: (() => void) | null
+  onSettings: () => void
 }) {
   if (entry.role === 'user') {
     return (
@@ -306,7 +327,7 @@ function Bubble({
         </p>
       ) : entry.text ? (
         <div className="bg-fill-strong text-ink rounded-2xl rounded-bl-md px-4 py-2.5 text-sm leading-relaxed">
-          <RichText text={entry.text} />
+          <RichText text={entry.text} arriving={entry.state === 'streaming'} />
           {entry.state === 'streaming' ? (
             <span
               aria-hidden="true"
@@ -325,10 +346,32 @@ function Bubble({
       {entry.state === 'stopped' ? (
         <p className="text-ink-muted text-xs">Frenaste la respuesta.</p>
       ) : null}
-      {entry.state === 'error' ? (
-        <p role="alert" className="text-danger text-sm font-medium">
-          {entry.error}
-        </p>
+      {entry.tooLong ? (
+        <p className="text-ink-muted text-xs">Se cortó por lo larga. Pedile que siga.</p>
+      ) : null}
+      {entry.error ? (
+        <>
+          <p role="alert" className="text-danger text-sm font-medium">
+            {entry.error.message}
+          </p>
+          {onRetry ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={onRetry}>
+                Probar de nuevo
+              </Button>
+              {IN_SETTINGS.has(entry.error.kind) ? (
+                <Link
+                  to="/settings"
+                  search={{ seccion: 'asistente' }}
+                  onClick={onSettings}
+                  className={buttonVariants({ size: 'sm' })}
+                >
+                  Ver agentes
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </>
       ) : null}
     </div>
   )
@@ -342,7 +385,7 @@ function ProposalCard({
   onReview: () => void
 }) {
   return (
-    <div className="border-rule bg-paper rounded-2xl border p-4">
+    <div className="bg-fill rounded-2xl p-4">
       <p className="text-ink-muted text-xs font-medium">{proposal.kindLabel}</p>
       <p className="text-ink mt-1 text-sm font-semibold">{proposal.title}</p>
       <p className="text-ink-muted text-sm">

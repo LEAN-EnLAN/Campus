@@ -1,7 +1,8 @@
 # Agentes y dictado — el puente nativo
 
 Campus puede preguntarle al **Claude Code** y al **Codex** que el estudiante ya tiene
-instalados, con su propia sesión, sobre la carpeta abierta; y puede dictar con el micrófono de
+instalados, con su propia sesión, sobre la carpeta abierta; a un **modelo que corra en la
+compu** (Ollama, LM Studio o MLX); y puede dictar con el micrófono de
 la Mac. Todo vive en `campus-server`, así que lo tienen la app de escritorio y `campus-serve`.
 La web y `pnpm dev` no lo tienen: el cliente responde `null`.
 
@@ -9,6 +10,8 @@ La web y `pnpm dev` no lo tienen: el cliente responde `null`.
 | ------------------------------------------- | ----------------------------------------------------------- |
 | `desktop/crates/campus-server/src/agent.rs` | rutas, un trabajo por carpeta, cierre                       |
 | `…/agent/cli.rs`                            | dónde están los CLI, sus argumentos, su salida → eventos    |
+| `…/agent/local.rs`                          | modelos de la compu: quién escucha y cómo se le habla       |
+| `…/agent/paint.rs`                          | una imagen por vez con Codex, para los videos               |
 | `…/agent/process.rs`                        | procesos sin shell, con límites, y muerte del árbol entero  |
 | `…/agent/events.rs`                         | registro de eventos y espera larga                          |
 | `…/agent/dictation.rs`                      | protocolo con el ayudante                                   |
@@ -21,16 +24,16 @@ Pasa por la misma puerta que la API de la carpeta (`api::admit`), en el mismo or
 (403), token `x-campus-capability` (401), verbo (405), cuerpo (400). Un rechazo es
 `{ ok: false, code, error }`.
 
-| Pedido                                        | Respuesta                                                                                                                                    |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /status`                                 | `{ agents: { claude: { available, version }, codex: … }, dictation: { local: { available, reason }, groq: { available, hasKey, reason } } }` |
-| `POST /run { agent, vault, prompt, resume? }` | `{ runId }`. `vault` es el id de sesión de la carpeta, nunca una ruta. 409 `run_in_progress` si ya hay uno                                   |
-| `GET /run/<id>?after=<n>`                     | espera hasta 20 s: `{ events, done }`                                                                                                        |
-| `POST /run/<id>/cancel`                       | responde cuando el proceso ya no existe                                                                                                      |
-| `POST /dictation/start { engine, locale }`    | `{ id }`                                                                                                                                     |
-| `GET /dictation/<id>?after=<n>`               | igual que un run                                                                                                                             |
-| `POST /dictation/<id>/stop` · `/cancel`       | terminar y transcribir · descartar                                                                                                           |
-| `PUT /groq-key { key }` · `DELETE /groq-key`  | `{ ok: true }`. No hay forma de leerla                                                                                                       |
+| Pedido                                                      | Respuesta                                                                                                                                                                                          |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /status`                                               | `{ agents: { claude: { available, version }, codex: …, local: { available, models: [{ id, name, server }] } }, dictation: { local: { available, reason }, groq: { available, hasKey, reason } } }` |
+| `POST /run { agent, vault, prompt, model?, resume?, web? }` | `{ runId }`. `vault` es el id de sesión de la carpeta, nunca una ruta. `model` es un id de hasta 80 letras, números y `._-/:`; sin él decide el CLI. 409 `run_in_progress` si ya hay uno           |
+| `GET /run/<id>?after=<n>`                                   | espera hasta 20 s: `{ events, done }`                                                                                                                                                              |
+| `POST /run/<id>/cancel`                                     | responde cuando el proceso ya no existe                                                                                                                                                            |
+| `POST /dictation/start { engine, locale }`                  | `{ id }`                                                                                                                                                                                           |
+| `GET /dictation/<id>?after=<n>`                             | igual que un run                                                                                                                                                                                   |
+| `POST /dictation/<id>/stop` · `/cancel`                     | terminar y transcribir · descartar                                                                                                                                                                 |
+| `PUT /groq-key { key }` · `DELETE /groq-key`                | `{ ok: true }`. No hay forma de leerla                                                                                                                                                             |
 
 Eventos de un run: `session { sessionId }`, `text { text }` (se agrega), `tool { name, detail }`
 (qué miró, nunca lo que encontró), `error { code, message }`, `done { ok, reason }`.
@@ -48,7 +51,7 @@ stdin. El directorio de trabajo es la carpeta abierta.
 claude --print --input-format text --output-format stream-json --verbose
        --include-partial-messages --restricted --safe-mode --strict-mcp-config
        --disable-slash-commands --no-chrome --tools Read,Grep,Glob
-       --permission-mode dontAsk --permission-prompts none [--resume <uuid>]
+       --permission-mode dontAsk --permission-prompts none [--model <id>] [--resume <uuid>]
 
 codex exec --json --color never --sandbox read-only --skip-git-repo-check
       --ignore-user-config --ignore-rules --strict-config
@@ -56,7 +59,7 @@ codex exec --json --color never --sandbox read-only --skip-git-repo-check
       -c project_doc_max_bytes=0 -c allow_login_shell=false
       -c shell_environment_policy.inherit="core"
       --disable <apps, plugins, hooks, browser_use, computer_use, multi_agent, …>
-      --cd <carpeta> [resume <uuid>] -
+      --cd <carpeta> [--model <id>] [resume <uuid>] -
 ```
 
 - `--restricted` limita Claude a la carpeta e ignora la configuración del usuario y del
@@ -70,9 +73,41 @@ codex exec --json --color never --sandbox read-only --skip-git-repo-check
 - Los CLI se buscan en `~/.local/bin`, `~/.claude/local`, `~/.npm-global/bin`, `~/.bun/bin`,
   `~/.volta/bin`, `/opt/homebrew/bin` y `/usr/local/bin`. Uno instalado con nvm o fnm no aparece.
 
+### Con `web: true`
+
+Para investigar. Un programa que sale a la web no ve la carpeta, ni al revés: lo que diga una
+página no puede llegar a los apuntes.
+
+- Corre en una carpeta vacía de Campus (`~/Library/Caches/ar.campus.desktop/investigar`). Si no
+  está vacía, no arranca: 409 `web_unavailable`.
+- Claude recibe `--tools WebSearch,WebFetch` y el permiso para esas dos, sin `Read`.
+- Codex recibe `web_search="live"` y se le apagan `shell_tool`, `unified_exec` y `view_image`: sin
+  comandos no puede abrir archivos. Si esa versión no lista `shell_tool`, no sale.
+- Los eventos `tool` dicen qué buscó o qué dirección abrió.
+- Una conversación no cambia de lado: `resume` con otro `web` que el que la empezó responde 409
+  `session_lost`. Codex encuentra una sesión desde cualquier carpeta, con los apuntes que ya leyó.
+
+Comprobado el 2026-12-27 con los dos programas reales contra un servidor de mentira: a Claude le
+quedan `WebFetch` y `WebSearch`; a Codex, `web__run` y ningún comando.
+
+## Un modelo en la compu
+
+`local.rs` le pregunta a Ollama (11434), LM Studio (1234) y MLX (8080), siempre en `127.0.0.1`.
+Es gratis y nada sale. Los modelos en la nube de Ollama (`-cloud`) y los de vectores no se listan.
+
+- No puede abrir la carpeta: los pasajes van con la pregunta.
+- Campus guarda la conversación en memoria (12 como mucho, 40.000 letras cada una). Al cerrarse se
+  pierde: `session_lost`.
+- Lo que piensa en `<think>` no se muestra.
+
 Límites: 10 minutos, 2 MB de texto, 64 MB de salida, pedido de 200 kB, y 2 minutos sin que
 nadie lea (15 s en el dictado). Al cancelar, vencer o cerrar Campus se termina el grupo de
-procesos y también los descendientes con grupo propio: Codex le da uno a cada comando.
+procesos y también los descendientes con grupo propio: Codex le da uno a cada comando. Primero
+`SIGTERM`; si a los 2 segundos siguen, `SIGKILL`. Campus retiene `SIGTERM` para poder limpiar al
+cerrarse, así que cada hijo la libera antes de arrancar (`signals::release`).
+
+Preguntar de nuevo mientras la anterior se está frenando espera a que termine (`runAgent`). Una
+recarga no deja una consulta colgada: la página nueva frena la que dejó la anterior.
 
 ## Lo que hay que saber
 
@@ -110,3 +145,28 @@ procesos y también los descendientes con grupo propio: Codex le da uno a cada c
 El ayudante lo compila `src-tauri/build.rs` (hace falta Xcode 26) y Tauri lo copia a
 `Campus.app/Contents/MacOS/campus-dictation`. `node desktop/scripts/desktop.mjs check` corre
 también sus pruebas, sin micrófono ni Groq.
+
+## Clases: "Aprender"
+
+`src/features/learn` usa el mismo puente: no hay rutas nuevas en Rust.
+
+- Quien enseña es el agente elegido en Ajustes → Agentes: Claude Code, Codex o un proveedor con
+  clave. Sin ninguno hay una clase de muestra, escrita a mano, que no se guarda.
+- `teacher.ts` tiene las instrucciones y el formato de cada paso; `lesson.ts` lleva la clase. Si
+  un paso falla o llega vacío, la pantalla ofrece "Probar de nuevo".
+- Un agente lee la carpeta por su cuenta. A un proveedor con clave, `find-notes.ts` le manda hasta
+  tres notas que hablan del tema, de 6.000 caracteres cada una como mucho. Antes de la primera
+  clase se dice qué se envía, igual que en las consultas.
+- La clase terminada queda en los datos de estudio (`lessons`) con el día en que vuelve.
+- La clase en curso queda en este dispositivo (`kept-lesson.ts`, `localStorage`): tras una recarga,
+  Aprender ofrece "Seguir la clase". Una por carpeta o cuenta, las tres últimas, 120.000 letras cada
+  una y una semana como mucho. Se borra al terminar, al salir o al descartarla. No guarda claves.
+  Al seguir empieza una conversación nueva con lo que se dijo hasta ahí, así que puede seguirla otro.
+- El método es medir, armar el plan, enseñar solo lo que falta y practicar. Está inspirado en
+  LearnHarness, que es AGPL-3.0: se tomó la idea, no el código.
+- Quien enseña dice las ideas del tema con `PLAN:` y de cuál pregunta con `IDEA:`. `pathOf`
+  arma con eso el camino de la clase; sin plan quedan los puntos de siempre.
+- Cada idea se guarda con cómo salió (`LessonRecord.ideas`) y se ve en Aprender, por materia.
+  Tocar una empieza una clase sobre esa idea.
+- Probado el 2026-12-26 con Claude Code: cuatro pasos sobre un apunte de prueba, unos 6 s cada
+  uno. **Sin probar:** Codex y los proveedores con clave.

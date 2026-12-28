@@ -10,7 +10,7 @@ import { ensureSessionIndex, sessionFor } from './session-index'
  *
  * No second scanner: the first time search opens in a session the shared index
  * is built (every later consumer — this one, the workspace — reuses it), and
- * typing only ever queries memory. Without a vault (cloud mode) there is
+ * typing only ever queries memory. With no notebook open there is
  * nothing to search and `available` is false, so callers can say nothing about
  * notes at all.
  */

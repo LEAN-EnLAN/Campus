@@ -87,9 +87,15 @@ const TIME = String.raw`(\d{1,2})(?:[:.](\d{2}))?\s*(?:hs?\b|horas?\b)?`
 const weekday = (word: string) =>
   DAYS.indexOf(word.replace(/^(sabado|domingo)s$/, '$1')) as Weekday
 
+/** "20hs", "20 h", "20:30", "a las 20": an hour on its own, and never a bare number. */
+const ONE_HOUR =
+  /\ba\s+las?\s+(\d{1,2})(?:[:.](\d{2}))?|\b(\d{1,2})(?:[:.](\d{2})\b|\s*(?:hs?|horas?)\b)/
+
 /**
  * "Laburo de lunes a viernes de 9 a 17", "curso martes y jueves 19 a 22:30".
- * Null when there is no day or no pair of hours: it never guesses either.
+ * Null when there is no day or no hour: it never guesses either. Said when it starts
+ * and not when it ends ("gimnasio lunes 20hs"), it is an hour long: the student sees it
+ * before adding it, and stretches it.
  */
 export function parseCommitment(raw: string): Omit<Commitment, 'key'> | null {
   const text = normalizeText(raw)
@@ -109,12 +115,20 @@ export function parseCommitment(raw: string): Omit<Commitment, 'key'> | null {
     for (const d of [0, 1, 2, 3, 4, 5, 6] as const) days.add(d)
 
   const hours = new RegExp(`${TIME}\\s*(?:a|hasta|-|–)\\s*(?:las\\s+)?${TIME}`).exec(rest)
-  if (days.size === 0 || !hours) return null
-  const start = Number(hours[1]) * 60 + Number(hours[2] ?? 0)
-  let end = Number(hours[3]) * 60 + Number(hours[4] ?? 0)
+  // "A las 8 de la noche" is not eight in the morning.
+  const alone = hours || /\bde la (tarde|noche)\b/.test(rest) ? null : ONE_HOUR.exec(rest)
+  if (days.size === 0 || !(hours || alone)) return null
+  const start = hours
+    ? Number(hours[1]) * 60 + Number(hours[2] ?? 0)
+    : Number(alone![1] ?? alone![3]) * 60 + Number(alone![2] ?? alone![4] ?? 0)
+  let end = hours ? Number(hours[3]) * 60 + Number(hours[4] ?? 0) : start + 60
   // "de 9 a 5": nobody finishes before starting.
-  if (end <= start && end + 720 > start && end < 720) end += 720
-  if (start >= 1440 || end >= 1440 || end <= start) return null
+  if (end === 0) end = 1440
+  else if (end <= start && end + 720 > start && end < 720) end += 720
+  if (end > 1440) return null
+  // The day ends at 23:59, as everywhere else.
+  end = Math.min(end, 1439)
+  if (end <= start) return null
   return {
     kind: /\b(trabaj|labur|ofici|pasanti|guardia)/.test(text) ? 'work' : 'class',
     from: toTime(start),

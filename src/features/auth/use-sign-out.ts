@@ -22,7 +22,7 @@ export function useSignOut() {
     setError(null)
     try {
       await signOut()
-      void navigate({ to: '/login' })
+      void navigate({ to: '/login', search: { modo: 'entrar' } })
       return null
     } catch {
       setError(SIGN_OUT_ERROR)

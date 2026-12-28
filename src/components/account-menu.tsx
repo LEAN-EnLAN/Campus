@@ -3,7 +3,12 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 
 /** Who/where the student is. Local has no account: the identity IS the folder. */
 export type AccountIdentity =
-  { kind: 'cloud'; email: string | null } | { kind: 'local'; folderName: string }
+  | {
+      kind: 'cloud'
+      email: string | null
+      /** What they said to be called. */ name?: string | null
+    }
+  | { kind: 'local'; folderName: string }
 
 export interface AccountMenuProps {
   identity: AccountIdentity
@@ -59,8 +64,9 @@ export function AccountMenu({
   const identityId = `${baseId}-identity`
 
   const isLocal = identity.kind === 'local'
-  const name = isLocal ? identity.folderName : (identity.email ?? 'Cuenta de Campus Cloud')
-  const initial = isLocal ? null : initialOf(identity.email)
+  const called = isLocal ? null : identity.name?.trim() || null
+  const name = isLocal ? identity.folderName : (called ?? identity.email ?? 'Tu cuenta')
+  const initial = isLocal ? null : initialOf(name)
   const ModeIcon = isLocal ? FolderOpen : Cloud
 
   useEffect(() => {
@@ -155,7 +161,7 @@ export function AccountMenu({
                   <ModeIcon aria-hidden="true" className="size-3.5" />
                   {isLocal ? 'Local' : 'Cloud'}
                 </span>
-                {isLocal ? 'Sin cuenta' : null}
+                {isLocal ? 'Sin cuenta' : called ? identity.email : null}
               </span>
             </span>
           </div>

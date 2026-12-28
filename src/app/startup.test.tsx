@@ -1,12 +1,22 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CampusBackend } from '@/lib/backends/types'
 import { RuntimeProvider } from '@/lib/runtime/context'
-import { rememberVault, type DeviceConfig, type DeviceStore } from '@/lib/runtime/device-config'
+import {
+  browserDeviceStore,
+  readDeviceConfig,
+  rememberVault,
+  writeDeviceConfig,
+  type DeviceConfig,
+  type DeviceStore,
+} from '@/lib/runtime/device-config'
 import type { RuntimeCapabilities } from '@/lib/runtime/resolve'
 import type { CampusRuntime } from '@/lib/runtime/types'
+import { VaultError } from '@/lib/vault/errors'
+import { NoteDrafts } from '@/lib/workspace/drafts'
+import { workspaceStorageKey } from '@/lib/workspace/model'
 
 import { Startup } from './startup'
 
@@ -68,9 +78,9 @@ describe('Startup on a hosted build (no Vault API)', () => {
     mount({ store: memoryStore(), vaultAvailable: false, openCloud })
 
     const button = await screen.findByRole('button', { name: 'Entrar o crear cuenta' })
-    // `primary` is the one loud variant (bg-accent); the plain bordered button
+    // `primary` is the one loud variant (btn-lit); the plain bordered button
     // is what the Vault-first picker uses.
-    expect(button.className).toContain('bg-ink ')
+    expect(button.className).toContain('btn-lit ')
 
     await user.click(button)
     expect(await screen.findByText('app abierta')).toBeTruthy()
@@ -108,5 +118,77 @@ describe('Campus Cloud failing to open', () => {
     expect(
       screen.getByRole('heading', { name: 'Solo en esta computadora, sin cuenta' }),
     ).toBeTruthy()
+  })
+})
+
+describe('a folder that is not where it was', () => {
+  const listFolders = async () => ({
+    path: '/home/estudiante',
+    parent: null,
+    dirs: ['Facultad'],
+  })
+  const lost = (over: Partial<RuntimeCapabilities> = {}) =>
+    mount({
+      store: browserDeviceStore(),
+      vaultExists: async (path) => path !== VAULT.path,
+      listFolders,
+      ...over,
+    })
+
+  beforeEach(() => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      get length() {
+        return kept.size
+      },
+      key: (i: number) => [...kept.keys()][i] ?? null,
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    })
+    writeDeviceConfig(
+      browserDeviceStore(),
+      rememberVault({ recentVaults: [], lastRuntime: null }, VAULT),
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is shown by the student, and its tabs and unsaved text come along', async () => {
+    const user = userEvent.setup()
+    new NoteDrafts(VAULT.path, 'a.md').keep('mío', 1)
+    localStorage.setItem(workspaceStorageKey(VAULT.path), 'tabs')
+    lost()
+    await user.click(await screen.findByRole('button', { name: 'Mostrar dónde está' }))
+    await screen.findByText('Facultad')
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Usar esta carpeta' }),
+    )
+    expect(await screen.findByText('app abierta')).toBeInTheDocument()
+
+    const now = '/home/estudiante'
+    expect(readDeviceConfig(browserDeviceStore()).recentVaults.map((v) => v.path)).toEqual([
+      now,
+    ])
+    expect(new NoteDrafts(now, 'a.md').latest()?.text).toBe('mío')
+    expect(localStorage.getItem(workspaceStorageKey(now))).toBe('tabs')
+  })
+
+  it('that turns out not to open keeps everything where it was', async () => {
+    const user = userEvent.setup()
+    lost({ openLocal: async () => Promise.reject(new VaultError('folder_outside_roots')) })
+    await user.click(await screen.findByRole('button', { name: 'Mostrar dónde está' }))
+    await screen.findByText('Facultad')
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Usar esta carpeta' }),
+    )
+    expect(await screen.findByText(/^No encontramos «/)).toBeInTheDocument()
+    expect(readDeviceConfig(browserDeviceStore()).recentVaults).toHaveLength(1)
+  })
+
+  it('without a picker, the button goes to the path field', async () => {
+    const user = userEvent.setup()
+    lost({ listFolders: undefined })
+    await user.click(await screen.findByRole('button', { name: 'Mostrar dónde está' }))
+    expect(screen.getByLabelText('Ruta de la carpeta')).toHaveFocus()
   })
 })

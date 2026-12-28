@@ -14,6 +14,8 @@ use campus_core::repo::{VaultEntry, VaultStat};
 use campus_core::sessions::random_token;
 use serde_json::{Map, Value, json};
 
+use crate::assets::percent_decode;
+
 pub const PREFIX: &str = "/__campus/vault";
 
 /// Exactly `VaultAccess`. Adding to this list is adding to the attack surface.
@@ -209,9 +211,40 @@ pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> 
     }
 
     let reply = |status: u16, value: Value| json_response(status, &value, echo);
+    let path = req.path();
+    let unknown_vault = || {
+        reply(
+            404,
+            json!({ "ok": false, "code": "unknown_vault", "error": "unknown vault" }),
+        )
+    };
 
-    let text = String::from_utf8_lossy(&req.body);
-    let text = if text.is_empty() { "{}" } else { &text };
+    // --- file: what a student attaches. Its body is the file, so it goes before anything
+    // reads the body as JSON.
+    if let Some(id) = vault_of(path, "/file") {
+        let Some(repo) = sessions.get(id) else {
+            return unknown_vault();
+        };
+        let relative = req
+            .url
+            .split_once('?')
+            .and_then(|(_, query)| query.split('&').find_map(|part| part.strip_prefix("path=")))
+            .and_then(percent_decode)
+            .filter(|path| !path.is_empty());
+        let Some(relative) = relative else {
+            return bad(&reply, "path required");
+        };
+        return match repo.add_file(&relative, &req.body) {
+            Ok(()) => reply(200, json!({ "ok": true, "value": null })),
+            Err(e) => failed(&reply, e),
+        };
+    }
+
+    // Strict: a lossy read here would write the loss into the note.
+    let Ok(text) = std::str::from_utf8(&req.body) else {
+        return bad(&reply, "invalid JSON");
+    };
+    let text = if text.is_empty() { "{}" } else { text };
     let payload: Map<String, Value> = match serde_json::from_str::<Value>(text) {
         // A non-object payload has no fields, exactly as property access on a
         // JS primitive yields `undefined`.
@@ -220,7 +253,6 @@ pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> 
         Err(_) => return bad(&reply, "invalid JSON"),
     };
     let field = |k: &str| payload.get(k);
-    let path = req.path();
 
     // --- open: the one and only place an absolute path is accepted --------
     if path == format!("{PREFIX}/open") {
@@ -269,16 +301,8 @@ pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> 
     }
 
     // --- everything else is vault-scoped and relative ---------------------
-    let Some(id) = path
-        .strip_prefix(&format!("{PREFIX}/"))
-        .and_then(|rest| rest.strip_suffix("/op"))
-        .filter(|id| {
-            !id.is_empty()
-                && id
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-        })
-    else {
+    let pieces = vault_of(path, "/bytes");
+    let Some(id) = pieces.or_else(|| vault_of(path, "/op")) else {
         return reply(
             404,
             json!({ "ok": false, "code": "bad_request", "error": "unknown endpoint" }),
@@ -287,11 +311,38 @@ pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> 
 
     // An unknown id is refused rather than reopened from the payload.
     let Some(repo) = sessions.get(id) else {
-        return reply(
-            404,
-            json!({ "ok": false, "code": "unknown_vault", "error": "unknown vault" }),
-        );
+        return unknown_vault();
     };
+
+    // --- bytes: a file to be shown, a piece at a time.
+    if pieces.is_some() {
+        let Some(Value::String(relative)) = field("path") else {
+            return bad(&reply, "path must be a string");
+        };
+        let Some(from) = field("from").map_or(Some(0), Value::as_u64) else {
+            return bad(&reply, "from must be a number");
+        };
+        return match repo.read_piece(relative, from) {
+            Ok((piece, whole)) => {
+                let place = if piece.is_empty() {
+                    "*".to_owned()
+                } else {
+                    format!("{from}-{}", from + piece.len() as u64 - 1)
+                };
+                let mut answer = reply(200, Value::Null);
+                answer.headers[0].1 = "application/octet-stream".into();
+                answer
+                    .headers
+                    .push(("x-content-type-options".into(), "nosniff".into()));
+                answer
+                    .headers
+                    .push(("content-range".into(), format!("bytes {place}/{whole}")));
+                answer.body = piece;
+                answer
+            }
+            Err(e) => failed(&reply, e),
+        };
+    }
 
     let op = match field("op") {
         Some(Value::String(op)) if OPERATIONS.contains(&op.as_str()) => op.as_str(),
@@ -315,7 +366,7 @@ pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> 
                 _ => return bad(&reply, "expectedMtimeMs must be a number or null"),
             };
             repo.write_note(relative, contents, expected)
-                .map(|()| Value::Null)
+                .map(|mtime| json!({ "mtimeMs": js_number(mtime) }))
         }
         "listDir" => repo
             .list_dir(relative)
@@ -338,24 +389,39 @@ pub fn handle(req: &Request, sessions: &VaultSessions, options: &ApiOptions) -> 
 
     match result {
         Ok(value) => reply(200, json!({ "ok": true, "value": value })),
-        Err(e) => {
-            // Absence is the ordinary state of a fresh vault, not a protocol
-            // error; security refusals keep their own code and a 400.
-            let not_found = e.code == ErrorCode::NotFound;
-            let conflict = e.is_conflict();
-            let error = e.conflict.clone().unwrap_or(e.message);
-            reply(
-                if not_found { 200 } else { 400 },
-                json!({
-                    "ok": false,
-                    "notFound": not_found,
-                    "code": e.code.as_str(),
-                    "error": error,
-                    "conflict": conflict,
-                }),
-            )
-        }
+        Err(e) => failed(&reply, e),
     }
+}
+
+fn failed(reply: &dyn Fn(u16, Value) -> Response, e: VaultError) -> Response {
+    // Absence is the ordinary state of a fresh vault, not a protocol
+    // error; security refusals keep their own code and a 400.
+    let not_found = e.code == ErrorCode::NotFound;
+    let conflict = e.is_conflict();
+    let error = e.conflict.clone().unwrap_or(e.message);
+    reply(
+        if not_found { 200 } else { 400 },
+        json!({
+            "ok": false,
+            "notFound": not_found,
+            "code": e.code.as_str(),
+            "error": error,
+            "conflict": conflict,
+        }),
+    )
+}
+
+/// `/__campus/vault/<id><what>`: the session it names.
+fn vault_of<'a>(path: &'a str, what: &str) -> Option<&'a str> {
+    path.strip_prefix(PREFIX)?
+        .strip_prefix('/')?
+        .strip_suffix(what)
+        .filter(|id| {
+            !id.is_empty()
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        })
 }
 
 #[cfg(test)]

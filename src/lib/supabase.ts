@@ -25,6 +25,26 @@ export const supabaseUrl =
     ? `${window.location.origin}${configuredUrl}`
     : (configuredUrl ?? '')
 
+/**
+ * A session a fraction of a second old can reach a database whose clock is that much
+ * behind: "JWT issued at future". It is only early, so it is asked once more.
+ */
+export async function patientFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const answer = await fetch(input, init)
+  if (answer.status !== 401) return answer
+  const why = (await answer
+    .clone()
+    .json()
+    .catch(() => null)) as { message?: unknown } | null
+  if (typeof why?.message !== 'string' || !why.message.includes('issued at future'))
+    return answer
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  return fetch(input, init)
+}
+
 let client: SupabaseClient | null = null
 
 /**
@@ -35,6 +55,7 @@ let client: SupabaseClient | null = null
 function realClient(): SupabaseClient {
   if (!supabaseConfigured) throw new Error(CONFIG_ERROR)
   client ??= createClient(supabaseUrl, anonKey!, {
+    global: { fetch: patientFetch },
     auth: {
       persistSession: true,
       autoRefreshToken: true,

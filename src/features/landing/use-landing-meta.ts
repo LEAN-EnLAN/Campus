@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 
-export const LANDING_TITLE = 'Campus — tu plan de estudios, convertido en qué hacer hoy'
+export const LANDING_TITLE = 'Campus — son cinco, laburan tres. ¿Cuánto te toca hoy?'
 export const LANDING_DESCRIPTION =
-  'Campus es gratis para estudiantes: cargá tu carrera, lo que ya aprobaste y tus fechas, y mirá qué hacer hoy, qué cursar y qué final destraba más. Web, celu y Windows.'
+  'Tu parte del proyecto final, repartida día por día, con los días libres que quieras. Y tu carrera, correlativas, finales y fechas. Gratis, de estudiantes para estudiantes.'
 
 /** Title and description for as long as the landing is on screen. */
 export function useLandingMeta(): void {

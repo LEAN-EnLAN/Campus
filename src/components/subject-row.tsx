@@ -21,7 +21,8 @@ const TERM_LABEL: Record<SubjectView['term'], string> = {
  * Three columns that line up down the whole list, so it scans like a table
  * without being one: the status glyph (its shape says where the student is),
  * the name, and on the right the year/term and the status control. Every column
- * is centred on the same axis, and the whole row is the link.
+ * is centred on the same axis, and the whole row is the link. The columns depend on
+ * the width of the row in letters, not on the window: at 200 % text there are fewer.
  */
 export function SubjectRow({
   subject,
@@ -62,7 +63,7 @@ export function SubjectRow({
   return (
     <div
       className={cn(
-        'group relative flex min-h-12 items-center gap-3 rounded-(--row-radius,var(--radius-md)) px-3 py-1.5',
+        'group @container relative flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-(--row-radius,var(--radius-md)) px-3 py-1.5',
         'hover:bg-fill focus-within:bg-fill transition-colors duration-(--duration-quick)',
         className,
       )}
@@ -74,7 +75,8 @@ export function SubjectRow({
         params={{ courseId: subject.id }}
         className={cn(
           // The whole row is the target; the ring follows the row, not the text.
-          'grid min-w-0 flex-1 gap-x-4 gap-y-0.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center',
+          'grid min-w-0 grow basis-[min(6rem,calc(100%-2rem))] gap-x-4 gap-y-0.5',
+          '@xl:grid-cols-[minmax(0,1fr)_auto] @xl:items-center',
           'after:absolute after:inset-0 after:rounded-[inherit]',
           'focus-visible:after:outline-focus focus-visible:outline-none! focus-visible:after:outline-2 focus-visible:after:-outline-offset-2',
         )}
@@ -88,20 +90,21 @@ export function SubjectRow({
           {subject.name}
         </span>
         <span
-          className="text-ink-muted text-xs lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:text-right"
+          className="text-ink-muted text-xs @xl:col-start-2 @xl:row-span-2 @xl:row-start-1 @xl:text-right"
           data-numeric
         >
           {when}
         </span>
         {notes.length > 0 ? (
-          <span className="text-ink-muted text-xs lg:col-start-1">{notes.join(' · ')}</span>
+          <span className="text-ink-muted text-xs @xl:col-start-1">{notes.join(' · ')}</span>
         ) : null}
       </Link>
 
       {control ? (
         // A fixed-width, right-aligned column: chips of different lengths must
         // not push the year/term column around, so both line up down the list.
-        <div className="relative z-10 flex shrink-0 items-center justify-end lg:min-w-44">
+        // With large text it goes under the name instead of squeezing it.
+        <div className="relative z-10 ml-auto flex shrink-0 items-center justify-end @xl:min-w-44">
           {control}
         </div>
       ) : (

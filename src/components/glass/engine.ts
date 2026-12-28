@@ -2,8 +2,8 @@ import type { StudyPart } from '@/domain/study-data'
 
 import type { Sky } from '@/domain/weather'
 
-import { AIR, LAMPS, TONES, type SceneLook } from './scene'
-import { BALL, PANE, SCENE, SKY, VERTEX } from './shaders'
+import { AIR, CLOUDS, LAMPS, LEAST_CLOUD, TONES, type SceneLook } from './scene'
+import { BALL, DAYLIGHT, PANE, SCENE, SKY, VERTEX } from './shaders'
 
 /**
  * One WebGL context for every piece of glass in the window, and one for the sky.
@@ -47,6 +47,9 @@ const SOFT_SIZE = 48
 const MAX_DPR = 2
 
 let gl: Gl | null | undefined
+/** Has it ever worked here? Then a failure is the graphics card's, and passes. */
+let worked = false
+let retry = 0
 let look: SceneLook | null = null
 let view = { width: 1, height: 1 }
 let surface: readonly number[] = [1, 1, 1]
@@ -120,10 +123,11 @@ function square(context: WebGLRenderingContext) {
 
 function start(): Gl | null {
   if (gl !== undefined) return gl
+  if (retry) return null
   if (!canDrawGlass()) return (gl = null)
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('webgl', { alpha: true, antialias: false })
-  if (!context) return (gl = null)
+  if (!context) return failed()
   try {
     square(context)
     gl = {
@@ -138,14 +142,30 @@ function start(): Gl | null {
     }
     clearWeather(gl)
   } catch {
-    return (gl = null)
+    return failed()
   }
-  // The GPU can take the context back (sleep, driver reset): start over next time.
+  worked = true
+  // The system can take the context back (sleep, driver reset): start over on another.
+  // Until then the panes keep their last picture, which is in their own canvas.
   canvas.addEventListener('webglcontextlost', () => {
     gl = undefined
-    window.setTimeout(repaint, 200)
+    tryLater(200)
   })
   return gl
+}
+
+function failed(): null {
+  if (worked) tryLater(4000)
+  else gl = null
+  return null
+}
+
+function tryLater(ms: number) {
+  window.clearTimeout(retry)
+  retry = window.setTimeout(() => {
+    retry = 0
+    repaint()
+  }, ms)
 }
 
 let backdrop: HTMLCanvasElement | null = null
@@ -190,12 +210,13 @@ function repaint() {
   // Not the window: a classic scrollbar takes its width off the page.
   view = { width: backdrop.clientWidth, height: backdrop.clientHeight }
   if (!view.width || !view.height) return
+  // Before the canvas is sized, which empties it: with nothing to draw with, what was
+  // there stays.
+  const g = start()
+  const ctx = backdrop.getContext('2d')
+  if (!g || !ctx) return
   backdrop.width = Math.round(view.width * dpr)
   backdrop.height = Math.round(view.height * dpr)
-  const ctx = backdrop.getContext('2d')
-  if (!ctx) return
-  const g = start()
-  if (!g) return
   const { dark, full } = look
   const lamp = LAMPS[preview ?? look.part]
   fit(g, backdrop.width, backdrop.height)
@@ -237,6 +258,11 @@ export function redraw() {
   })
 }
 
+/** A backdrop that left the page: nothing is painted for it any more. */
+export function dropBackdrop(canvas: HTMLCanvasElement) {
+  if (backdrop === canvas) backdrop = null
+}
+
 export function setBackdrop(
   canvas: HTMLCanvasElement,
   next: SceneLook,
@@ -270,19 +296,20 @@ let weather: { canvas: HTMLCanvasElement; sky: Sky; time: number; last: number }
 let drifting = 0
 
 /**
- * The sky is the one thing that never stops, so it draws straight onto its own
- * canvas: copying every picture out of the shared context cost more than drawing it.
+ * The two skies draw straight onto their own canvas, because one never stops and the
+ * other follows a finger: copying every picture out of the shared context cost more
+ * than drawing it.
  */
 const skies = new WeakMap<HTMLCanvasElement, { gl: WebGLRenderingContext; sky: Program }>()
 
-function startSky(canvas: HTMLCanvasElement) {
+function startSky(canvas: HTMLCanvasElement, fragment = SKY) {
   const made = skies.get(canvas)
   if (made) return made
   const context = canvas.getContext('webgl', { alpha: true, antialias: false })
   if (!context || context.isContextLost()) return null
   try {
     square(context)
-    const next = { gl: context, sky: compile(context, SKY) }
+    const next = { gl: context, sky: compile(context, fragment) }
     skies.set(canvas, next)
     canvas.addEventListener(
       'webglcontextlost',
@@ -293,10 +320,34 @@ function startSky(canvas: HTMLCanvasElement) {
       },
       { once: true },
     )
+    // Nothing else may be moving, and a sky that comes back empty would stay empty.
+    canvas.addEventListener(
+      'webglcontextrestored',
+      () => (canvas === weather?.canvas ? repaint() : daylight.get(canvas)?.()),
+      { once: true },
+    )
     return next
   } catch {
     return null
   }
+}
+
+/** The last picture of each sky of the hours, to paint it again. */
+const daylight = new WeakMap<HTMLCanvasElement, () => void>()
+
+/**
+ * A canvas that left the page gives its context back at once. A window has about
+ * sixteen: left to the garbage collector, visits to Ajustes used them up and the
+ * system took away the oldest, the one all the glass is drawn with.
+ */
+function releaseSky(canvas: HTMLCanvasElement) {
+  // Later: an effect that runs twice takes the canvas away and brings the same one.
+  window.setTimeout(() => {
+    const own = skies.get(canvas)
+    if (!own || canvas.isConnected) return
+    skies.delete(canvas)
+    own.gl.getExtension('WEBGL_lose_context')?.loseContext()
+  })
 }
 
 /** Across the window, CSS pixels a second. Still air moves the clouds too, barely. */
@@ -327,17 +378,17 @@ function paintSky(forGlass: boolean) {
   own.gl.viewport(0, 0, width, height)
   own.sky.use({
     u_size: [view.width, view.height],
-    u_tone: TONES[dark ? 'dark' : 'light'],
+    u_tone: CLOUDS[dark ? 'dark' : 'light'],
     u_lamp: lamp.from,
     u_tint: lamp.tint,
     u_dark: dark ? 1 : 0,
     u_air: AIR[dark ? 'dark' : 'light'],
-    u_cover: sky.cover,
+    u_cover: Math.max(LEAST_CLOUD, sky.cover),
     u_rain: raining ? sky.rain : 0,
     u_fog: sky.fog ? 1 : 0,
     u_storm: sky.storm ? 1 : 0,
     u_blue: part === 'day' || dark ? 1 - sky.cover ** 2 : 0,
-    u_strength: full ? 0.92 : 0.5,
+    u_strength: full ? 0.95 : 0.8,
     u_time: time,
     // Sideways mostly: this is a window, not a map.
     u_drift: [time * cloudSpeed(sky), time * sky.wind[1] * 0.08],
@@ -353,38 +404,43 @@ function paintSky(forGlass: boolean) {
 /**
  * The weather over the cloth, or none. Clouds move a few pixels a second, so they are
  * drawn three to six times a second and the glass follows every two; rain is drawn
- * at twenty. Nothing runs in a hidden window, in one that is not being used, or for
- * someone who asked for less motion.
+ * at twenty.
  */
 export function setWeather(canvas: HTMLCanvasElement, sky: Sky | null) {
-  window.clearTimeout(drifting)
   weather = sky && { canvas, sky, time: weather?.time ?? 600, last: performance.now() }
   if (!sky) {
+    window.clearTimeout(drifting)
     canvas.width = 0
     if (gl) clearWeather(gl)
+    releaseSky(canvas)
     return repaint()
   }
   repaint()
+  drift()
+}
+
+/** Since the glass was last given the sky, in milliseconds. */
+let turn = 0
+
+/** Keeps the sky moving while somebody is looking, and otherwise sets no timer at all. */
+export function drift() {
+  window.clearTimeout(drifting)
+  if (!weather || document.hidden || !document.hasFocus()) return
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  let turn = 0
-  const next = () => {
-    const raining = look?.full && sky.rain > 0
-    const pause =
-      1000 / (raining ? 20 : Math.max(3, Math.min(6, Math.abs(cloudSpeed(sky)) / 1.5)))
-    drifting = window.setTimeout(() => {
-      if (!document.hidden && document.hasFocus()) {
-        turn += pause
-        const glassToo = turn >= 2000
-        paintSky(glassToo)
-        if (glassToo) {
-          turn = 0
-          redraw()
-        }
-      }
-      next()
-    }, pause)
-  }
-  next()
+  const { sky } = weather
+  const raining = look?.full && sky.rain > 0
+  const pause =
+    1000 / (raining ? 20 : Math.max(3, Math.min(6, Math.abs(cloudSpeed(sky)) / 1.5)))
+  drifting = window.setTimeout(() => {
+    turn += pause
+    const glassToo = turn >= 2000
+    paintSky(glassToo)
+    if (glassToo) {
+      turn = 0
+      redraw()
+    }
+    drift()
+  }, pause)
 }
 
 export function resizeBackdrop() {
@@ -399,7 +455,10 @@ export function previewPart(part: StudyPart | null) {
 export function addPiece(piece: Piece): () => void {
   pieces.add(piece)
   redraw()
-  return () => void pieces.delete(piece)
+  return () => {
+    pieces.delete(piece)
+    releaseSky(piece.canvas)
+  }
 }
 
 function render(
@@ -465,3 +524,59 @@ export const drawBall = (
     u_sway: liquid.sway,
     u_light: liquid.lamp,
   })
+
+/** A place in a drawing: its middle and half its size, CSS pixels. */
+export interface Spot {
+  at: readonly [number, number]
+  half: readonly [number, number]
+}
+
+/** The sky over the hours of study. False when there is nothing to draw it with. */
+export function drawDaylight(
+  canvas: HTMLCanvasElement,
+  size: { width: number; height: number },
+  sky: {
+    /** How much of each light there is: day, dusk and night. */
+    part: readonly [number, number, number]
+    sun: Spot
+    moon: Spot
+    /** What is written on it: the sky is quiet behind. */
+    words: Spot
+    lens: Spot
+    radius: number
+    phase: number
+    /** Its minute of the day: clouds and stars go with it. */
+    time: number
+    /** Where it starts to thin out, and where nothing is left. */
+    fade: readonly [number, number]
+    dark: boolean
+  },
+): boolean {
+  daylight.set(canvas, () => drawDaylight(canvas, size, sky))
+  const own = size.width < 1 ? null : startSky(canvas, DAYLIGHT)
+  if (!own) return false
+  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR)
+  const width = Math.round(size.width * dpr)
+  const height = Math.round(size.height * dpr)
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
+  own.gl.viewport(0, 0, width, height)
+  own.sky.use({
+    u_size: [size.width, size.height],
+    u_part: sky.part,
+    u_sun: sky.sun.at,
+    u_moon: sky.moon.at,
+    u_disc: [sky.sun.half[0], sky.moon.half[0]],
+    u_words: sky.words.at,
+    u_words_half: sky.words.half,
+    u_lens: sky.lens.at,
+    u_lens_half: sky.lens.half,
+    u_radius: sky.radius,
+    u_phase: sky.phase,
+    u_time: sky.time,
+    u_fade: sky.fade,
+    u_dark: sky.dark ? 1 : 0,
+  })
+  own.gl.drawArrays(own.gl.TRIANGLE_STRIP, 0, 4)
+  return true
+}

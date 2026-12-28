@@ -1,0 +1,142 @@
+/* What the person asked of their system, over everything else: imported last. */
+
+/* ---- Less transparency: nothing is seen through anything ---- */
+@media (prefers-reduced-transparency: reduce) {
+  *,
+  *::before,
+  *::backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .phone-top {
+    background: var(--c-canvas);
+  }
+  :is(.event-peek, .panel-anchored.panel-anchored, .folder-front) {
+    background: var(--color-paper-elevated);
+  }
+}
+
+/* ---- The system's own colours (Windows, high contrast) ----
+ * Shadows and fills are gone there, and with them every edge, thumb and mask of ours.
+ * Edges come back as outlines, so nothing moves; what is chosen wears the system's
+ * selection, and the masked shapes its text colour. */
+@media (forced-colors: active) {
+  .glass-backdrop {
+    display: none;
+  }
+  :is(
+    .glass,
+    .pane,
+    .blue-list,
+    .blue-panel,
+    .workspace-pane,
+    .empty-pane,
+    .seg,
+    .rail-dock,
+    .pick,
+    .art-tile
+  ),
+  :is(.note-bar, .note-side, .md-card, .cm-tooltip, .md-embed-body, .md-pager),
+  :is(.sheet-of-paper, .notes-tab[data-active]),
+  :is(.date-picker, .menu-pop, .tip, .confirm, .event-peek, dialog),
+  :is([aria-modal='true'], .bottom-toast > p),
+  :is(.btn-lit, .btn-quiet):not(:focus-visible),
+  :is(input, textarea, select):not([data-bare], [type='range'], :focus-visible, .pick > *) {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  /* The ring was a shadow. */
+  .pick:has(select:focus-visible),
+  input[type='range']:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  :is(.seg, .date-picker-days) > [aria-pressed='true'],
+  :is(.rail-link, .settings-nav-item, .phone-tab, .dock-action)[aria-current='page'],
+  :is(.note-tool, .notes-tool)[aria-pressed='true'],
+  .md-choices li[aria-selected='true'],
+  .palette-row[aria-selected='true'],
+  input:is([type='checkbox'], [type='radio']):checked {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+
+    & :is(.art-icon, .palette-title, .palette-detail, mark, kbd) {
+      background: none;
+      color: inherit;
+    }
+  }
+  input:is([type='checkbox'], [type='radio'])::before {
+    forced-color-adjust: none;
+    background: HighlightText;
+  }
+  input[type='checkbox'][role='switch']:not(:checked)::before {
+    background: CanvasText;
+  }
+  input::-webkit-search-cancel-button,
+  select::picker-icon,
+  option::checkmark,
+  summary:not(:has(svg))::after,
+  .date-field-open span {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  /* What is chosen or done, where the fill is the whole of it. */
+  :is(.progress-fill, .nights-strip li[data-studied] .nights-bar, .lane-free, .bars-bar),
+  .course-now-bar::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .nights-strip li:not([data-studied]) .nights-bar {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+  .plan-row-bar {
+    forced-color-adjust: none;
+    background: linear-gradient(to right, Highlight var(--done), GrayText 0);
+  }
+  /* Today, the day being given to a date, and the answers of Agregar. */
+  [aria-current='date'] .day-number,
+  .hours-day[data-today] b,
+  .capture-days [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .capture-pill:not(:focus, :focus-within) {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  /* What is in the way of the week: a box, or the days look free. */
+  .lane-block {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+  /* Here the colour is the content. */
+  :is(.swatch, .event-kind, .day-marks i),
+  .event-kind::before,
+  .plot-key [data-series]::before {
+    forced-color-adjust: none;
+  }
+  .event-kind {
+    color: CanvasText;
+  }
+  .swatches [aria-pressed='true'] .swatch {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+  input[type='range'] {
+    forced-color-adjust: none;
+
+    &::-webkit-slider-runnable-track {
+      background: linear-gradient(
+        to right,
+        Highlight calc(var(--grip-w) / 2 + (100% - var(--grip-w)) * var(--fill)),
+        GrayText 0
+      );
+    }
+    &::-webkit-slider-thumb {
+      background: ButtonFace;
+      box-shadow: 0 0 0 2px ButtonText;
+    }
+  }
+}

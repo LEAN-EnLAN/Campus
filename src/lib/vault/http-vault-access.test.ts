@@ -170,3 +170,56 @@ describe('opening a folder that may not exist yet', () => {
     ])
   })
 })
+
+describe('a server that restarted', () => {
+  /** Knows one session; anything else is refused before being looked at. */
+  const server = (valid: () => string) =>
+    vi.fn(async (url: string, init: RequestInit) => {
+      const token = (init.headers as Record<string, string>)['x-campus-capability']
+      const id = /vault\/(.+)\/op/.exec(url)![1]
+      const code =
+        token !== valid() ? 'unauthorized' : id !== valid() ? 'unknown_vault' : undefined
+      return Response.json(code ? { ok: false, code } : { ok: true, value: { mtimeMs: 7 } }, {
+        status: code ? 401 : 200,
+      })
+    })
+
+  it('is opened again once for everything that was refused, and each is repeated', async () => {
+    const fetch = server(() => 'new')
+    vi.stubGlobal('fetch', fetch)
+    const reopen = vi.fn(async () => ({ vaultId: 'new', token: 'new' }))
+    const access = httpVaultAccess({ vaultId: 'old', token: 'old', baseUrl: '', reopen })
+    const answers = await Promise.all([
+      access.writeNote('a.md', 'x', 1),
+      access.stat('b.md'),
+      access.stat('c.md'),
+    ])
+    expect(answers.map((a) => a?.mtimeMs)).toEqual([7, 7, 7])
+    expect(reopen).toHaveBeenCalledOnce()
+    await access.stat('d.md')
+    expect(fetch).toHaveBeenCalledTimes(7)
+  })
+
+  it('that refuses the new session too is an error, not a loop', async () => {
+    vi.stubGlobal(
+      'fetch',
+      server(() => 'nobody'),
+    )
+    const reopen = vi.fn(async () => ({ vaultId: 'new', token: 'new' }))
+    const access = httpVaultAccess({ vaultId: 'old', token: 'old', baseUrl: '', reopen })
+    await expect(access.stat('a.md')).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(reopen).toHaveBeenCalledOnce()
+  })
+
+  it('that never answers is a failure after a while', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort())
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+      init.signal?.throwIfAborted()
+      return new Promise(() => {})
+    })
+    await expect(httpVaultAccess(TRANSPORT).writeNote('a.md', 'x', 1)).rejects.toMatchObject({
+      code: 'unavailable',
+    })
+    timeout.mockRestore()
+  })
+})

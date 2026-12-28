@@ -70,6 +70,17 @@ pub fn vault_allowed_origins(scheme: &str, port: u16, extra: Option<&str>) -> Ve
     list
 }
 
+/// Was the server called by one of its own names? The page carries the capability, and a
+/// site that points its own name at this computer must not get to read it.
+pub fn is_own_host(host: Option<&str>, allowed_origins: &[String]) -> bool {
+    host.is_none_or(|host| {
+        allowed_origins
+            .iter()
+            .filter_map(|origin| origin.split_once("://"))
+            .any(|(_, own)| own.eq_ignore_ascii_case(host))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     //! Ported from `src/server/vault-origins.test.ts`.
@@ -136,6 +147,28 @@ mod tests {
             extra_allowed_origins(Some("http://h:8080")),
             vec!["http://h:8080"]
         );
+    }
+
+    #[test]
+    fn only_its_own_names_get_the_page() {
+        let own = vault_allowed_origins("http", 4815, Some("https://casa.ts.net"));
+        for host in [
+            "127.0.0.1:4815",
+            "LocalHost:4815",
+            "[::1]:4815",
+            "casa.ts.net",
+        ] {
+            assert!(is_own_host(Some(host), &own), "{host}");
+        }
+        for host in [
+            "evil.example:4815",
+            "127.0.0.1",
+            "127.0.0.1:4815.evil.example",
+            "",
+        ] {
+            assert!(!is_own_host(Some(host), &own), "{host}");
+        }
+        assert!(is_own_host(None, &own));
     }
 
     #[test]

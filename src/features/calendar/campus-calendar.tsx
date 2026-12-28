@@ -1,402 +1,329 @@
-import {
-  createDayView,
-  createMonthView,
-  createWeekView,
-  DayFlowCalendar,
-  useCalendarApp,
-  en,
-  registerLocale,
-  ViewType,
-  type CalendarType,
-  type EventContentSlotArgs,
-  type EventDetailContentProps,
-  type EventDetailDialogProps,
-  type Locale,
-} from '@dayflow/react'
-import { CalendarPlus, ChevronLeft, ChevronRight, Pencil, Share2, Trash2 } from 'lucide-react'
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-  type CSSProperties,
-} from 'react'
-import { createPortal } from 'react-dom'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { itemKindLabel } from '@/components/deadline-row'
+import { QuickCapture, type QuickCaptureValues } from '@/components/quick-capture'
+import { useToast } from '@/components/toast'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { Modal } from '@/components/ui/modal'
 import type { AcademicItem } from '@/domain/types'
+import { studyBandsOn, without } from '@/domain/study-hours'
+import type { Weekday } from '@/domain/study-plan'
+import { toMinutes } from '@/domain/study-week'
 import { useAcademicPlan } from '@/features/academic/queries'
-import { dueTimeLabel } from '@/features/items/due'
-import { icsUnavailableReason } from '@/features/items/ics'
-import { useAcademicItems } from '@/features/items/queries'
+import { dateOnlyDueAt } from '@/features/items/due'
+import { useAcademicItems, useCreateAcademicItem } from '@/features/items/queries'
 import { useCompleteItem } from '@/features/items/use-complete-item'
 import { useItemActions } from '@/features/items/use-item-actions'
-import type { PaletteTheme } from '@/lib/design/palette'
+import { useRadarClock } from '@/features/radar/use-radar'
+import { useStudy } from '@/features/study/use-study'
+import { useMedia } from '@/lib/hooks/use-media'
 import { useTheme } from '@/lib/theme/theme-context'
-import { cn } from '@/lib/utils'
 
-import { chipTitle, projectAcademicItems, UNASSIGNED_CALENDAR } from './academic-events'
+import { addDays, projectAcademicItems, weekOf } from './academic-events'
 import { AgendaList } from './agenda-list'
-import { parseCalendarDay } from './calendar-search'
-import { openableChip } from './openable-chip'
+import {
+  calendarDayParam,
+  parseCalendarDay,
+  type CalendarSearch,
+  type CalendarView,
+} from './calendar-search'
+import { DayCard, DayEntries } from './day-list'
+import { EventCard } from './event-card'
+import type { EventHandlers } from './event-chip'
+import { eventPaint, hueForSubject } from './event-paint'
+import { EventPeek } from './event-peek'
+import { MonthGrid } from './month-grid'
 import { undatedNote } from './undated-note'
-import { eventPaint, hueForSubject, type EventPaint } from './event-paint'
+import { WeekGrid, type WeekBand } from './week-grid'
 
 /**
- * The calendar, wearing Campus.
+ * The calendar: a month of tiles, a week by its hours, or the list of what is coming.
  *
- * DayFlow renders the grid; every pixel of CONTENT inside it is ours, through
- * the slot renderers. That split is the whole point of the adaptation: we get
- * a real month/week/agenda engine — layout, overlap resolution, all-day rows,
- * timezones — without inheriting somebody else's visual language.
- *
- * Colour is the one place a calendar library will fight a design system, so it
- * is settled here: DayFlow groups events into "calendars", and ours are the
- * student's SUBJECTS. Hue says which subject, shade says how much the event
- * matters — see `event-paint.ts`.
+ * Hue says which subject, shade how much it matters (`event-paint.ts`). An event opens
+ * in a card that grows out of its chip. There is no day view: a month already shows its
+ * days, and one that does not fit opens in place.
  */
-
-/**
- * The four ways to read the calendar. Month, week and day are DayFlow's; the
- * agenda is a list of our own (see `agenda-list.tsx`), so it is not a DayFlow view.
- *
- * The day view is where a busy day becomes legible: two things at the same hour
- * sit side by side (DayFlow's layout calculator splits the column — pinned in
- * `overlap-layout.test.ts`), and it is where the month's "+N más" lands.
- */
-type Mode = 'month' | 'week' | 'day' | 'agenda'
+type Mode = 'month' | 'week' | 'agenda'
 
 const MODES: { value: Mode; label: string }[] = [
   { value: 'month', label: 'Mes' },
   { value: 'week', label: 'Semana' },
-  { value: 'day', label: 'Día' },
   { value: 'agenda', label: 'Agenda' },
 ]
 
-const VIEW_OF: Record<Exclude<Mode, 'agenda'>, ViewType> = {
-  month: ViewType.MONTH,
-  week: ViewType.WEEK,
-  day: ViewType.DAY,
-}
+const MODE_OF: Record<CalendarView, Mode> = { semana: 'week', agenda: 'agenda' }
+const VIEW_OF: Partial<Record<Mode, CalendarView>> = { week: 'semana', agenda: 'agenda' }
 
-/** Where the week grid opens: a student's day starts in the morning, not at midnight. */
-const WEEK_OPENS_AT_HOUR = 7
-const HOUR_HEIGHT_PX = 72
+const MONTH = new Intl.DateTimeFormat('es-AR', { month: 'long' })
+const SHORT_MONTH = new Intl.DateTimeFormat('es-AR', { month: 'short' })
+const BAND_LABEL = { class: 'Cursada', work: 'Trabajo' } as const
 
-/**
- * Spanish chrome.
- *
- * Only `en-US` ships in the bundle, and passing the string `'es-AR'` reaches
- * Intl — day and month names — but not the library's own strings, which is how
- * an agenda ends up saying "No events" in the middle of a Spanish app. Built by
- * EXTENDING `en` rather than listing our own keys: a partial dictionary renders
- * `undefined` the day the vendor adds a message.
- */
-const ES_AR: Locale = {
-  code: 'es-AR',
-  messages: {
-    ...en.messages,
-    allDay: 'Todo el día',
-    noEvents: 'Nada este día',
-    more: 'más',
-    today: 'Hoy',
-    day: 'Día',
-    week: 'Semana',
-    month: 'Mes',
-    year: 'Año',
-    agenda: 'Agenda',
-    tomorrow: 'Mañana',
-    calendar: 'Calendario',
-    calendars: 'Calendarios',
-    search: 'Buscar',
-    noResults: 'Nada coincide.',
-    untitled: 'Sin título',
-    starts: 'Empieza',
-    ends: 'Termina',
-    notes: 'Notas',
-    note: 'Nota',
-    done: 'Hecho',
-    cancel: 'Cancelar',
-    confirm: 'Confirmar',
-    delete: 'Eliminar',
-    viewEvent: 'Ver',
-    editEvent: 'Editar',
-  },
-}
+const monthOf = (day: Date) => day.getFullYear() * 12 + day.getMonth()
 
-// Registered, not just passed: the config's `locale` resolves a CODE against
-// the global registry, so handing it a loose object leaves the dictionary on
-// the English default.
-registerLocale(ES_AR)
-
-/**
- * One DayFlow calendar per SUBJECT.
- *
- * This reverses the first design, and the reversal is the point. It used to be
- * one calendar per KIND because a palette with a single accent cannot carry
- * forty subjects. The palette now GENERATES a harmonic hue per subject, so the
- * two channels can finally say different things: the hue says which subject,
- * the shade says how much the event matters. See `event-paint.ts`.
- *
- * A calendar per subject also hands the student a subject filter for free,
- * which is the one they actually want.
- */
-function buildCalendars(
-  subjectIds: readonly string[],
-  names: Map<string, string>,
-  theme: PaletteTheme,
-): CalendarType[] {
-  const entry = (id: string, name: string): CalendarType => {
-    // The calendar's own colour is the subject at full emphasis. Per-event
-    // shading happens in the chip, which paints over this.
-    const paint = eventPaint(
-      hueForSubject(id === UNASSIGNED_CALENDAR ? null : id, subjectIds),
-      'midterm',
-      theme,
-      false,
-    )
-    return {
-      id,
-      name,
-      colors: {
-        eventColor: paint.bg,
-        eventSelectedColor: paint.bg,
-        lineColor: paint.line,
-        textColor: paint.ink,
-      },
-    }
-  }
-
-  return [
-    ...subjectIds.map((id) => entry(id, names.get(id) ?? id)),
-    entry(UNASSIGNED_CALENDAR, 'Sin materia'),
-  ]
-}
-
-const TITLE_FORMAT = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' })
-const DAY_TITLE_FORMAT = new Intl.DateTimeFormat('es-AR', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-
-/** The domain object every slot needs, recovered from the event we built. */
-function itemOf(meta: Record<string, unknown> | undefined): AcademicItem | null {
-  const item = meta?.item
-  return item ? (item as AcademicItem) : null
-}
-
-const timeLabel = dueTimeLabel
-
-function chipStyle(paint: EventPaint): CSSProperties {
-  return {
-    '--chip': paint.bg,
-    '--chip-ink': paint.ink,
-    '--chip-mark': paint.line,
-  } as CSSProperties
+/** "Diciembre", or "Diciembre y enero" for a week that has both ("Dic y ene" on a phone). */
+function monthTitle(cursor: Date, mode: Mode, narrow: boolean): string {
+  if (mode !== 'week') return MONTH.format(cursor)
+  const [from, to] = [weekOf(cursor)[0]!, weekOf(cursor)[6]!]
+  if (from.getMonth() === to.getMonth()) return MONTH.format(from)
+  const name = narrow ? SHORT_MONTH : MONTH
+  return `${name.format(from)} y ${name.format(to)}`
 }
 
 export function CampusCalendar({
   focusDate,
+  view: startsOn,
+  day: startsAt,
+  onPlace,
 }: {
-  /** `YYYY-MM-DD` from the URL: open the day view on that date (search deep-links here). */
+  /** `YYYY-MM-DD` from the URL: open on that day (search deep-links here). */
   focusDate?: string
+  /** Where the student had left it, from the URL too. */
+  view?: CalendarView
+  day?: string
+  /** They moved: what the URL has to say to find this again. */
+  onPlace?: (place: CalendarSearch) => void
 } = {}) {
-  const focusDay = useMemo(() => parseCalendarDay(focusDate), [focusDate])
+  // The line of the week moves, and midnight (or a Mac that slept through it) changes the day.
+  const now = useRadarClock()
   const plan = useAcademicPlan()
   const itemsQuery = useAcademicItems()
+  const items = useMemo(() => itemsQuery.data ?? [], [itemsQuery.data])
+  const { data: study } = useStudy()
   const { theme } = useTheme()
+  const toast = useToast()
+  const createItem = useCreateAcademicItem()
+  const narrow = useMedia('(max-width: 639px)')
 
-  // The ORDER is the colour assignment, so it has to be the plan's own order —
-  // stable across reloads, and the same one the student sees everywhere else.
+  const [mode, setMode] = useState<Mode>(focusDate || !startsOn ? 'month' : MODE_OF[startsOn])
+  const [view, setView] = useState(() => ({
+    cursor: parseCalendarDay(focusDate) ?? parseCalendarDay(startsAt) ?? new Date(),
+    direction: 0,
+  }))
+  const [selected, setSelected] = useState<string | null>(focusDate ?? null)
+  // `open: false` keeps the card where it was while it leaves.
+  const [card, setCard] = useState<{ id: string; anchor: DOMRect; open: boolean } | null>(null)
+  const [more, setMore] = useState<{ day: Date; anchor: DOMRect; open: boolean } | null>(null)
+  const closeMore = () => setMore((now) => now && { ...now, open: false })
+  const [peek, setPeek] = useState<{ item: AcademicItem; chip: HTMLElement } | null>(null)
+  const [adding, setAdding] = useState<{ dueAt: string } | null>(null)
+
+  // A NEW date in the URL while the calendar is already open (a second search from the
+  // palette) moves it there; the same one never drags the student back.
+  const [appliedFocus, setAppliedFocus] = useState(focusDate)
+  if (focusDate !== appliedFocus) {
+    setAppliedFocus(focusDate)
+    const day = parseCalendarDay(focusDate)
+    if (day) {
+      setMode('month')
+      setSelected(focusDate!)
+      setView({ cursor: day, direction: 0 })
+    }
+  }
+
+  // A link to a day stays in the address while that is what is on screen. Today's month
+  // or week is where it opens anyway, and an address that says nothing says that.
+  const place = ((): CalendarSearch => {
+    const vista = VIEW_OF[mode]
+    const at = calendarDayParam(view.cursor)
+    if (!vista && focusDate === at) return { date: focusDate }
+    const first = (day: Date) => (mode === 'week' ? +weekOf(day)[0]! : monthOf(day))
+    const away = mode !== 'agenda' && first(view.cursor) !== first(now)
+    return { ...(vista ? { vista } : {}), ...(away ? { dia: at } : {}) }
+  })()
+  const kept = `${place.date}/${place.vista}/${place.dia}`
+  const inUrl = `${focusDate}/${startsOn}/${startsAt}`
+  useEffect(() => {
+    if (kept !== inUrl) onPlace?.(place)
+    // `place` is `kept`, taken apart.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kept, inUrl, onPlace])
+
+  // The ORDER is the colour assignment, so it has to be the plan's own: stable across
+  // reloads, and the same one the student sees everywhere else.
   const subjectIds = useMemo(() => plan.views.map((v) => v.id), [plan.views])
-  const subjectNames = useMemo(
-    () => new Map(plan.views.map((v) => [v.id, v.name])),
-    [plan.views],
-  )
-  const calendars = useMemo(
-    () => buildCalendars(subjectIds, subjectNames, theme),
-    [subjectIds, subjectNames, theme],
-  )
+  const names = useMemo(() => new Map(plan.views.map((v) => [v.id, v.name])), [plan.views])
+  const nameOf = useCallback((id: string | null) => (id && names.get(id)) || null, [names])
+  const { byDay, undated } = useMemo(() => projectAcademicItems(items, nameOf), [items, nameOf])
 
-  /** One event's paint: its subject's hue, shaded by what kind of event it is. */
-  const paintFor = useCallback(
-    (item: AcademicItem) =>
+  const { complete, isPending, dialog } = useCompleteItem(nameOf)
+  const actions = useItemActions({ subjects: plan.views, items })
+
+  // The peek waits a moment for the first chip and follows at once after that.
+  const waiting = useRef<number>(undefined)
+  useEffect(() => () => window.clearTimeout(waiting.current), [])
+  const showPeek = (next: typeof peek, wait: number) => {
+    window.clearTimeout(waiting.current)
+    waiting.current = window.setTimeout(() => setPeek(next), wait)
+  }
+  const events: EventHandlers = {
+    subjectOf: (item) => nameOf(item.curriculumSubjectId),
+    paintOf: (item) =>
       eventPaint(
         hueForSubject(item.curriculumSubjectId, subjectIds),
         item.kind,
         theme,
         item.status === 'done',
       ),
-    [subjectIds, theme],
-  )
-
-  const { events, undated } = useMemo(
-    () => projectAcademicItems(itemsQuery.data ?? [], (id) => subjectNames.get(id) ?? null),
-    [itemsQuery.data, subjectNames],
-  )
-
-  // "+N más" in a crowded month cell opens that day. The vendor only navigates
-  // on its own when NO app-level handler exists, and the app always has one
-  // (it forwards to `callbacks`), so without this the "+N" did nothing at all.
-  // A ref, because the config is built before the app it would navigate.
-  const openDayRef = useRef<(date: Date) => void>(() => {})
-
-  // `dataUpdatedAt` is the version: it changes exactly when the item list does,
-  // which is what tells the calendar app to adopt a new event set.
-  const calendar = useCalendarApp(
-    {
-      views: [
-        // 22px, not the 16px default: at our reading size a chip's line box is
-        // 23px, so the default cropped every ascender and descender. Set
-        // through the config because the height is written as an INLINE style
-        // — CSS could only win it with `!important`.
-        createMonthView({ startOfWeek: 1, gridDateClick: 'week-view', eventHeight: 22 }),
-        // Not `scrollToCurrentTime`: opened at 04:00 or at 23:40 it parks the
-        // grid on a night-time window. The effect below opens it at the morning.
-        createWeekView({ startOfWeek: 1, scrollToCurrentTime: false }),
-        // Where "+N más" in a crowded month cell lands, and where a deep link opens.
-        createDayView({ scrollToCurrentTime: false }),
-      ],
-      // A deep link to a date opens THAT day; otherwise the month, as always.
-      defaultView: focusDay ? ViewType.DAY : ViewType.MONTH,
-      ...(focusDay ? { initialDate: focusDay } : {}),
-      events,
-      calendars,
-      locale: ES_AR.code,
-      // The header is ours and lives outside the grid (see below), so the agenda
-      // list can share it.
-      useCalendarHeader: false,
-      // Dragging an event would move a deadline, and the items capability has
-      // no way to persist a new date — only `setDone`. A grid that lets you
-      // move something and silently forgets is worse than one that does not.
-      readOnly: { draggable: false, viewable: true },
-      // The detail is OUR dialog (see `EventDetailDialog`), not the vendor's
-      // floating panel: that one is placed beside the event with a fixed height
-      // guess, so for a chip low or right in the grid it ran past the viewport
-      // and took "Editar" and "Eliminar" with it.
-      useEventDetailDialog: true,
-      // One click opens it. The default ("dbClick", Mac Calendar style) left a
-      // single click doing nothing a student could see.
-      eventDetailTrigger: 'click',
-      timeFormat: '24h',
-      callbacks: { onMoreEventsClick: (date) => openDayRef.current(date) },
+    markOf: (item) =>
+      eventPaint(hueForSubject(item.curriculumSubjectId, subjectIds), 'task', theme, false)
+        .line,
+    onOpen: (item, chip) => {
+      showPeek(null, 0)
+      closeMore()
+      setCard({ id: item.id, anchor: chip.getBoundingClientRect(), open: true })
     },
-    // Re-key on the palette too: a theme or accent change repaints every
-    // calendar, and the app has to adopt the new colours.
-    `${itemsQuery.dataUpdatedAt}:${theme}:${calendars.length}`,
-  )
+    onPeek: (item, chip) =>
+      item && chip ? showPeek({ item, chip }, peek ? 0 : 180) : showPeek(null, 90),
+  }
 
-  const subjectName = (item: AcademicItem) =>
-    item.curriculumSubjectId
-      ? (plan.subjectById.get(item.curriculumSubjectId)?.name ?? null)
-      : null
-
-  const { complete, isPending, dialog } = useCompleteItem((id) =>
-    id ? (plan.subjectById.get(id)?.name ?? null) : null,
-  )
-  const actions = useItemActions({ subjects: plan.views, items: itemsQuery.data ?? [] })
-
-  const [agendaOpen, setAgendaOpen] = useState(false)
-  const mode: Mode = agendaOpen
-    ? 'agenda'
-    : calendar.currentView === ViewType.WEEK
-      ? 'week'
-      : calendar.currentView === ViewType.DAY
-        ? 'day'
-        : 'month'
-  const now = useMemo(() => new Date(), [])
-
-  // A NEW date in the URL while the calendar is already open (a second search
-  // from the palette) moves the grid there. The first one is the config's
-  // `initialDate`; re-applying it on every item refresh would yank the student
-  // back to it after each "marcar como hecho".
-  useEffect(() => {
-    openDayRef.current = (date) => {
-      calendar.setCurrentDate(date)
-      calendar.changeView(ViewType.DAY)
-    }
-  }, [calendar])
-
-  const appliedFocus = useRef(focusDate)
-  useEffect(() => {
-    if (focusDate === appliedFocus.current) return
-    appliedFocus.current = focusDate
-    if (!focusDay) return
-    setAgendaOpen(false)
-    calendar.setCurrentDate(focusDay)
-    calendar.changeView(ViewType.DAY)
-  }, [focusDate, focusDay, calendar])
-
-  const gridRef = useRef<HTMLDivElement>(null)
-  // Where the detail dialog mounts: beside our other dialogs, inside the Campus
-  // Blue scope (for its tokens) and outside the vendor's grid, whose boxes clip.
-  const [dialogHost, setDialogHost] = useState<HTMLDivElement | null>(null)
-  useSpanishVendorLabels(gridRef)
-  useEffect(() => {
-    if (mode !== 'week' && mode !== 'day') return
-    const frame = window.requestAnimationFrame(() => {
-      const scroller = gridRef.current?.querySelector<HTMLElement>(
-        '.df-week-time-grid-scroller, .df-day-content-grid',
-      )
-      if (scroller) scroller.scrollTop = WEEK_OPENS_AT_HOUR * HOUR_HEIGHT_PX
+  const move = (direction: number) => {
+    showPeek(null, 0)
+    setView(({ cursor }) => ({
+      direction,
+      cursor:
+        mode === 'week'
+          ? addDays(cursor, 7 * direction)
+          : new Date(cursor.getFullYear(), cursor.getMonth() + direction, 1),
+    }))
+  }
+  const goTo = (day: Date) =>
+    setView(({ cursor }) => ({ cursor: day, direction: Math.sign(+day - +cursor) }))
+  const goToday = () => {
+    setSelected(null)
+    goTo(now)
+  }
+  const add = (day: Date, minutes?: number) =>
+    setAdding({
+      dueAt:
+        minutes === undefined
+          ? dateOnlyDueAt(day.getFullYear(), day.getMonth() + 1, day.getDate())
+          : new Date(
+              day.getFullYear(),
+              day.getMonth(),
+              day.getDate(),
+              0,
+              minutes,
+            ).toISOString(),
     })
-    return () => window.cancelAnimationFrame(frame)
-  }, [mode])
 
-  const renderDetail = (args: ComponentProps<typeof EventDetailDialog>['args']) =>
-    dialogHost
-      ? createPortal(
-          <EventDetailDialog
-            args={args}
-            subjectName={subjectName}
-            onToggle={complete}
-            onShare={(item) => void actions.share(item)}
-            onDownloadIcs={actions.downloadIcs}
-            onEdit={actions.edit}
-            onDelete={actions.remove}
-          />,
-          dialogHost,
-        )
-      : null
+  async function handleCapture(values: QuickCaptureValues) {
+    try {
+      await createItem.mutateAsync(values)
+      setAdding(null)
+      toast.show({ message: `Guardado: ${values.title}` })
+    } catch {
+      /* surfaced through createItem.error, inside the dialog */
+    }
+  }
 
-  const selectMode = (next: Mode) => {
-    setAgendaOpen(next === 'agenda')
-    if (next !== 'agenda') calendar.changeView(VIEW_OF[next])
+  const { week, hours, travel } = study.preferences
+  const bandsOf = (day: Date): WeekBand[] => {
+    const taken = week
+      .filter((slot) => slot.day === day.getDay())
+      .map((slot) => ({
+        key: slot.id,
+        kind: slot.kind,
+        label: BAND_LABEL[slot.kind],
+        from: toMinutes(slot.from),
+        to: toMinutes(slot.to),
+      }))
+    // The way there is not time to study either: the same rule as in Ajustes.
+    const busy = taken.map(({ from, to }) => ({ from: from - travel, to }))
+    const free = (hours ? studyBandsOn(day.getDay() as Weekday, hours) : []).flatMap((band) =>
+      without(band, busy),
+    )
+    return [
+      ...free.map((band) => ({
+        key: `estudio-${band.from}`,
+        kind: 'study' as const,
+        label: 'Estudio',
+        ...band,
+      })),
+      ...taken,
+    ]
+  }
+
+  const current = card ? (items.find((item) => item.id === card.id) ?? null) : null
+  const { cursor, direction } = view
+  // Only another year is said, and a week with two in it may have this one second.
+  const years = (mode === 'week' ? weekOf(cursor) : [cursor]).map((day) => day.getFullYear())
+  const otherYear = years.includes(now.getFullYear()) ? null : years[0]
+  // On a phone one day of the month is always open under it: the chosen one, today, or
+  // the first of a month that has neither.
+  const inMonth = (key: string | null) => key?.startsWith(calendarDayParam(cursor).slice(0, 7))
+  const today = calendarDayParam(now)
+  const shownDay = inMonth(selected)
+    ? selected!
+    : inMonth(today)
+      ? today
+      : `${calendarDayParam(cursor).slice(0, 7)}-01`
+  const shownDate = parseCalendarDay(shownDay)!
+  const title = monthTitle(cursor, mode, narrow)
+  const grid = {
+    byDay,
+    events,
+    direction,
+    selected: mode === 'month' && narrow ? shownDay : selected,
+    onGo: goTo,
+    onAdd: add,
+    onMore: (day: Date, from: HTMLElement) => {
+      showPeek(null, 0)
+      setMore({ day, anchor: from.getBoundingClientRect(), open: true })
+    },
   }
 
   return (
-    <div className="blue-calendar flex min-h-0 flex-1 flex-col">
-      {dialog}
-      {actions.dialogs}
-      <div ref={setDialogHost} />
-      <CalendarChrome
-        // The agenda names its own period in its own header; a month title
-        // above it would say something else.
-        title={
-          mode === 'agenda'
-            ? null
-            : (mode === 'day' ? DAY_TITLE_FORMAT : TITLE_FORMAT).format(calendar.currentDate)
-        }
-        mode={mode}
-        onMode={selectMode}
-        onPrevious={() => calendar.app.goToPrevious()}
-        onNext={() => calendar.app.goToNext()}
-        onToday={() => calendar.app.goToToday()}
-      />
+    <div className="calendar">
+      <header className="calendar-head">
+        {mode === 'agenda' ? (
+          <h1 className="calendar-title">Agenda</h1>
+        ) : (
+          <>
+            <h1 className="calendar-title" aria-live="polite">
+              {/* A new month is a new word, not the same one with other letters. */}
+              <span key={`${mode}-${title}`}>{title}</span>
+              {otherYear ? <small>{otherYear}</small> : null}
+            </h1>
+            <div className="calendar-move">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={mode === 'week' ? 'Semana anterior' : 'Mes anterior'}
+                onClick={() => move(-1)}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <Button variant="ghost" size="sm" onClick={goToday}>
+                Hoy
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={mode === 'week' ? 'Semana siguiente' : 'Mes siguiente'}
+                onClick={() => move(1)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
+          </>
+        )}
+        <SegmentedControl
+          label="Vista del calendario"
+          className="ml-auto"
+          options={MODES}
+          value={mode}
+          onChange={(next) => {
+            setMode(next)
+            setView({ cursor, direction: 0 })
+          }}
+        />
+      </header>
 
       {mode === 'agenda' ? (
         <AgendaList
-          items={itemsQuery.data ?? []}
+          items={items}
           now={now}
-          subjectName={subjectName}
+          subjectName={events.subjectOf}
           onToggle={complete}
           onShare={(item) => void actions.share(item)}
           onDownloadIcs={actions.downloadIcs}
@@ -404,374 +331,88 @@ export function CampusCalendar({
           onEdit={actions.edit}
           onDelete={actions.remove}
         />
+      ) : (
+        <div data-testid="calendar-grid" className="calendar-grid">
+          {mode === 'month' ? (
+            <MonthGrid
+              {...grid}
+              month={cursor}
+              today={now}
+              onSelect={(day) => setSelected(calendarDayParam(day))}
+            />
+          ) : (
+            <WeekGrid {...grid} week={cursor} now={now} bandsOf={bandsOf} />
+          )}
+          {mode === 'month' && narrow ? (
+            <section className="day-below" aria-labelledby="day-below">
+              <header>
+                <h2 id="day-below" className="first-letter:uppercase">
+                  {new Intl.DateTimeFormat('es-AR', {
+                    weekday: 'long',
+                    day: 'numeric',
+                  }).format(shownDate)}
+                </h2>
+                <Button size="sm" onClick={() => add(shownDate)}>
+                  Agregar
+                </Button>
+              </header>
+              <DayEntries entries={byDay.get(shownDay) ?? []} events={events} />
+            </section>
+          ) : null}
+        </div>
+      )}
+
+      {undated.length > 0 ? (
+        <p className="calendar-note">{undatedNote(undated.length)}</p>
       ) : null}
 
-      {/* The stretch rule is scoped to THIS box. It used to sit on the outer
-          column, where `[&>*]:flex-1` also caught the "sin fecha" footnote and
-          split the viewport 50/50 between it and the grid — the "400px blank
-          band" whenever an undated item existed. */}
-      <div
-        ref={gridRef}
-        data-testid="calendar-grid"
-        hidden={mode === 'agenda'}
-        className="flex min-h-0 flex-1 flex-col [&>*]:min-h-0 [&>*]:flex-1"
-      >
-        <DayFlowCalendar
-          calendar={calendar}
-          eventContentMonth={(args) => (
-            <MonthChip args={args} subjectName={subjectName} paintFor={paintFor} />
-          )}
-          // All-day items (a date with no time) are one-line chips in every view;
-          // left to the library they were painted with its own light-on-light
-          // style and, in the week header, were close to invisible.
-          eventContentAllDayMonth={(args) => (
-            <MonthChip args={args} subjectName={subjectName} paintFor={paintFor} />
-          )}
-          eventContentAllDayWeek={(args) => (
-            <MonthChip args={args} subjectName={subjectName} paintFor={paintFor} />
-          )}
-          eventContentAllDayDay={(args) => (
-            <MonthChip args={args} subjectName={subjectName} paintFor={paintFor} />
-          )}
-          eventContentWeek={(args) => (
-            <GridChip args={args} subjectName={subjectName} paintFor={paintFor} />
-          )}
-          eventContentDay={(args) => (
-            <GridChip args={args} subjectName={subjectName} paintFor={paintFor} />
-          )}
-          eventDetailDialog={(args) => renderDetail(args)}
-          // On a narrow screen the vendor swaps in its own editing drawer (title
-          // field, time pickers, "Eliminar" that bypasses our confirmation).
-          // Same dialog there: on a phone the Modal is a bottom sheet.
-          mobileEventDetail={(args) =>
-            args.draftEvent
-              ? renderDetail({
-                  event: args.draftEvent,
-                  isOpen: args.isOpen,
-                  onClose: args.onClose,
-                })
-              : null
-          }
+      {peek && !card?.open ? (
+        <EventPeek
+          item={peek.item}
+          chip={peek.chip}
+          subject={events.subjectOf(peek.item)}
+          mark={events.markOf(peek.item)}
+          now={now}
         />
-      </div>
-
-      {undated.length > 0 && (
-        <p className="text-ink-muted border-rule border-t-(length:--hairline) px-5 py-2.5 text-xs">
-          {undatedNote(undated.length)}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** Our header, our controls. DayFlow only draws the grid under it. */
-function CalendarChrome({
-  title,
-  mode,
-  onMode,
-  onPrevious,
-  onNext,
-  onToday,
-}: {
-  title: string | null
-  mode: Mode
-  onMode: (mode: Mode) => void
-  onPrevious: () => void
-  onNext: () => void
-  onToday: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-3 pl-2">
-      <div className="flex items-center gap-1">
-        {mode === 'agenda' ? null : (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Período anterior"
-              onClick={onPrevious}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Período siguiente" onClick={onNext}>
-              <ChevronRight aria-hidden="true" />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onToday}>
-              Hoy
-            </Button>
-          </>
-        )}
-        {title ? (
-          <h2 className="tracking-title ml-2 text-xl font-semibold first-letter:uppercase">
-            {title}
-          </h2>
-        ) : null}
-      </div>
-
-      <SegmentedControl
-        label="Vista del calendario"
-        options={MODES}
-        value={mode}
-        onChange={onMode}
+      ) : null}
+      {more ? (
+        <DayCard
+          {...more}
+          entries={byDay.get(calendarDayParam(more.day)) ?? []}
+          events={events}
+          onClose={closeMore}
+        />
+      ) : null}
+      <EventCard
+        item={current}
+        subject={current ? events.subjectOf(current) : null}
+        mark={current ? events.markOf(current) : undefined}
+        now={now}
+        anchor={card?.anchor}
+        open={card?.open}
+        onClose={() => setCard((now) => now && { ...now, open: false })}
+        onToggle={complete}
+        onShare={(item) => void actions.share(item)}
+        onDownloadIcs={actions.downloadIcs}
+        onEdit={actions.edit}
+        onDelete={actions.remove}
       />
-    </div>
-  )
-}
-
-/**
- * The calendar library's navigation buttons carry English `aria-label`s
- * ("Previous month") that no locale dictionary reaches. They sit inside a header
- * we hide, so a screen reader should never meet them — but "should never" is not
- * a guarantee worth leaving to a stylesheet, so they are translated as they appear.
- */
-const VENDOR_LABELS: Record<string, string> = {
-  'Previous month': 'Mes anterior',
-  'Next month': 'Mes siguiente',
-}
-
-function useSpanishVendorLabels(ref: React.RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const root = ref.current
-    if (!root) return
-    const translate = () => {
-      for (const [english, spanish] of Object.entries(VENDOR_LABELS)) {
-        for (const el of root.querySelectorAll(`[aria-label="${english}"]`)) {
-          el.setAttribute('aria-label', spanish)
-        }
-      }
-    }
-    translate()
-    const observer = new MutationObserver(translate)
-    observer.observe(root, { childList: true, subtree: true })
-    return () => observer.disconnect()
-  }, [ref])
-}
-
-/**
- * The month cell chip: one 22px line at rest, the whole item on hover.
- *
- * A month grid is scanned for "when", so the resting state shows only what
- * survives a 170px cell — time, then a truncated title. The rest is rendered
- * anyway and revealed on hover, where the chip lifts out of its cell and
- * shows the full title, the kind and the subject.
- *
- * The reveal is CSS, in `globals.css`, because it has to defeat the vendor's
- * `overflow: hidden` on both the chip and the day cell. The markup's job is to
- * put the content there and name the parts.
- */
-function MonthChip({
-  args,
-  subjectName,
-  paintFor,
-}: {
-  args: EventContentSlotArgs
-  subjectName: (item: AcademicItem) => string | null
-  paintFor: (item: AcademicItem) => EventPaint
-}) {
-  const item = itemOf(args.event.meta)
-  if (!item) return null
-  const time = timeLabel(item)
-  const subject = subjectName(item)
-  const done = item.status === 'done'
-  const detail = [itemKindLabel(item.kind), subject].filter(Boolean).join(' · ')
-  const paint = paintFor(item)
-
-  return (
-    <span
-      {...openableChip}
-      className="df-campus-chip"
-      data-done={done || undefined}
-      style={chipStyle(paint)}
-    >
-      <span className="df-campus-chip-line">
-        {time && <span className="df-campus-chip-time">{time}</span>}
-        <span className={cn('df-campus-chip-title', done && 'line-through')}>
-          {chipTitle(item, subject)}
-        </span>
-      </span>
-      {/* Present at rest, clipped by the chip's own height; the hover rule is
-          what gives it room rather than a second render. */}
-      <span className="df-campus-chip-detail">{detail}</span>
-    </span>
-  )
-}
-
-/** The week/day block: there is room for the subject here, so it earns its place. */
-function GridChip({
-  args,
-  subjectName,
-  paintFor,
-}: {
-  args: EventContentSlotArgs
-  subjectName: (item: AcademicItem) => string | null
-  paintFor: (item: AcademicItem) => EventPaint
-}) {
-  const item = itemOf(args.event.meta)
-  if (!item) return null
-  const subject = subjectName(item)
-  const done = item.status === 'done'
-  const paint = paintFor(item)
-
-  // The SAME chip family as the month view. The week grid used to be a bare
-  // flex column with square corners while the month was rounded and lifted —
-  // one calendar should not look like two products depending on the view.
-  return (
-    <span
-      {...openableChip}
-      className="df-campus-chip df-campus-chip-block"
-      data-done={done || undefined}
-      style={chipStyle(paint)}
-    >
-      <span className={cn('df-campus-chip-title', done && 'line-through')}>{item.title}</span>
-      {subject && <span className="df-campus-chip-detail">{subject}</span>}
-    </span>
-  )
-}
-
-/**
- * The event's detail as a real dialog: under the header on a wide screen, a
- * bottom sheet on a phone, never taller than the viewport (it scrolls inside),
- * focus trapped, Escape to close. It replaced a floating panel that could open
- * half off-screen.
- */
-export function EventDetailDialog({
-  args,
-  ...detail
-}: { args: Pick<EventDetailDialogProps, 'event' | 'isOpen' | 'onClose'> } & Omit<
-  ComponentProps<typeof EventDetail>,
-  'args' | 'titleId'
->) {
-  const titleId = useId()
-  // Only for one of OUR events: a vendor draft with no item has nothing to show.
-  if (!itemOf(args.event.meta)) return null
-  return (
-    // The vendor dismisses its selection on any document mousedown outside the
-    // elements it marks; without this mark a press inside the dialog closed it
-    // before the click landed, so "Editar" never opened anything.
-    <div data-event-detail-dialog="true">
-      <Modal
-        open={args.isOpen}
-        onClose={args.onClose}
-        labelledBy={titleId}
-        className="sm:max-w-md"
-      >
-        <EventDetail args={args} titleId={titleId} {...detail} />
-      </Modal>
-    </div>
-  )
-}
-
-/**
- * The detail panel — the one place the calendar becomes useful rather than
- * decorative, because it is where a student marks something done, fixes it,
- * or removes it.
- */
-export function EventDetail({
-  args,
-  subjectName,
-  onToggle,
-  onShare,
-  onDownloadIcs,
-  onEdit,
-  onDelete,
-  titleId,
-}: {
-  args: Pick<EventDetailContentProps, 'event' | 'onClose'>
-  subjectName: (item: AcademicItem) => string | null
-  onToggle: (item: AcademicItem, done: boolean) => void
-  onShare?: (item: AcademicItem) => void
-  onDownloadIcs?: (item: AcademicItem) => void
-  onEdit: (item: AcademicItem) => void
-  onDelete: (item: AcademicItem) => void
-  /** Id for the heading, so a dialog around this can be named by it. */
-  titleId?: string
-}) {
-  const item = itemOf(args.event.meta)
-  if (!item) return null
-  const subject = subjectName(item)
-  const time = timeLabel(item)
-  const done = item.status === 'done'
-  const icsBlocked = icsUnavailableReason(item)
-
-  return (
-    <div className="flex flex-col gap-4 p-5">
-      <div className="flex flex-col gap-1">
-        <h3 id={titleId} className="text-ink tracking-title text-lg font-semibold text-balance">
-          {item.title}
-        </h3>
-        <p className="text-ink-muted text-sm">
-          {[itemKindLabel(item.kind), subject].filter(Boolean).join(' · ')}
-        </p>
-        <p className="text-ink-muted text-sm">
-          {time ? `A las ${time}` : 'Sin hora — cuenta para todo el día.'}
-        </p>
-      </div>
-
-      {item.notes && <p className="text-ink text-sm text-pretty">{item.notes}</p>}
-
-      <div className="flex items-center gap-0.5">
-        <Button
-          variant={done ? 'secondary' : 'primary'}
-          className="mr-auto"
-          onClick={() => {
-            onToggle(item, !done)
-            args.onClose?.()
-          }}
-        >
-          {done ? 'Marcar como pendiente' : 'Marcar como hecho'}
-        </Button>
-        {/* Copying and downloading keep the popover open: no dialog follows them. */}
-        {onShare ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Copiar para WhatsApp"
-            title="Copiar para WhatsApp"
-            onClick={() => onShare(item)}
-          >
-            <Share2 aria-hidden="true" />
-          </Button>
-        ) : null}
-        {onDownloadIcs ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Descargar .ics"
-            aria-disabled={icsBlocked ? true : undefined}
-            title={icsBlocked ?? 'Descargar .ics'}
-            onClick={icsBlocked ? undefined : () => onDownloadIcs(item)}
-            className={cn(icsBlocked && 'cursor-not-allowed opacity-40')}
-          >
-            <CalendarPlus aria-hidden="true" />
-          </Button>
-        ) : null}
-        {/* The popover closes first, so the dialog it opens owns the focus. */}
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Editar"
-          title="Editar"
-          onClick={() => {
-            args.onClose?.()
-            onEdit(item)
-          }}
-        >
-          <Pencil aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Eliminar"
-          title="Eliminar"
-          className="hover:text-danger"
-          onClick={() => {
-            args.onClose?.()
-            onDelete(item)
-          }}
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
-      </div>
+      <QuickCapture
+        open={adding !== null}
+        onOpenChange={(isOpen) => {
+          if (isOpen) return
+          createItem.reset()
+          setAdding(null)
+        }}
+        subjects={plan.views}
+        items={items}
+        initialValues={adding}
+        onSubmit={handleCapture}
+        isPending={createItem.isPending}
+        error={createItem.error instanceof Error ? createItem.error.message : null}
+      />
+      {dialog}
+      {actions.dialogs}
     </div>
   )
 }

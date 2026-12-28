@@ -9,7 +9,8 @@ afterEach(() => {
 
 // jsdom implements neither of these; several components read them.
 if (!window.matchMedia) {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+  // Not a mock itself: `restoreAllMocks` in one test would leave the next without it.
+  window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,
     onchange: null,
@@ -18,7 +19,7 @@ if (!window.matchMedia) {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
     dispatchEvent: vi.fn(),
-  }))
+  })) as unknown as typeof window.matchMedia
 }
 
 if (!window.HTMLElement.prototype.scrollIntoView) {
@@ -28,3 +29,18 @@ if (!window.HTMLElement.prototype.scrollIntoView) {
 // jsdom exposes scrollTo but throws "Not implemented" whenever a screen
 // navigates; no browser viewport exists in a unit-test environment.
 window.scrollTo = vi.fn()
+
+// jsdom's Blob holds bytes and has no way to give them back; every browser's does.
+if (!Blob.prototype.arrayBuffer) {
+  Blob.prototype.arrayBuffer = function () {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as ArrayBuffer)
+      reader.onerror = () => reject(reader.error ?? new Error('unreadable'))
+      reader.readAsArrayBuffer(this)
+    })
+  }
+  Blob.prototype.text = async function () {
+    return new TextDecoder().decode(await this.arrayBuffer())
+  }
+}

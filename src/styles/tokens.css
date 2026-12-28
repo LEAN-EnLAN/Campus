@@ -38,7 +38,7 @@
   --color-danger-soft: #fdecec;
   --color-on-danger: #ffffff;
 
-  /* ---- Type: nine sizes ---------------------------------------------------- */
+  /* ---- Type: ten sizes ---------------------------------------------------- */
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui,
     ui-sans-serif, Roboto, sans-serif;
@@ -48,7 +48,8 @@
     ui-sans-serif, Roboto, sans-serif;
   /* The wordmark only. */
   --font-brand: 'Coolvetica', 'Coolvetica Rg', 'Campus Display', 'Helvetica Neue', sans-serif;
-  --font-serif: var(--font-sans);
+  /* A note that reads like a book. */
+  --font-serif: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
 
   --text-2xs: 0.6875rem; /* 11: key caps, day initials */
@@ -69,7 +70,7 @@
   --text-2xl--line-height: 1.15;
   --text-3xl: 2.25rem; /* 36: the name of the screen */
   --text-3xl--line-height: 1.1;
-  --text-hero: 4.25rem; /* 68: the number of the day, and nothing else */
+  --text-hero: 4.25rem; /* 68: the number of the day, and what the public page says */
   --text-hero--line-height: 0.95;
 
   --font-weight-body: 400;
@@ -80,8 +81,6 @@
   --tracking-title: -0.018em;
   --tracking-large: -0.032em;
   --tracking-hero: -0.045em;
-  --tracking-eyebrow: 0.04em;
-  --tracking-caps: 0.06em;
 
   /* ---- Shape: a corner inside another shares its centre --------------------
      radius of the child = radius of the parent - the gap between them. */
@@ -118,7 +117,9 @@
   --duration-enter: 220ms;
   --ease-out-quiet: cubic-bezier(0.22, 0.8, 0.3, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* What a `transition-*` utility does when nobody says how: the same as the rest. */
+  --default-transition-duration: var(--duration-quick);
+  --default-transition-timing-function: var(--ease-out-quiet);
   --animate-fade-in: fade-in var(--duration-quick) var(--ease-out-quiet);
   --animate-sheet-in: sheet-in var(--spring-glide) both;
   --animate-sheet-up: sheet-up var(--spring-glide) both;
@@ -129,8 +130,6 @@
   --spacing-rail: 16.25rem;
   --spacing-measure: 52rem;
   --spacing-dialog-top: min(12vh, 6rem);
-  --spacing-rule-gutter: var(--rule-gutter);
-  --spacing-rule-inset: var(--rule-text-inset);
 }
 
 :root {
@@ -153,6 +152,48 @@
   --control-bg: color-mix(in srgb, var(--color-paper-elevated) 72%, transparent);
   --control-ring:
     0 0 0 var(--hairline) var(--color-field), inset 0 1px 1.5px rgb(var(--shadow-tint) / 0.05);
+  /* A button is lit from above: light on its upper half, a lit edge, a dark one below. */
+  --button-light: linear-gradient(rgb(255 255 255 / 0.15), rgb(255 255 255 / 0));
+  --button-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(0 0 0 / 0.4),
+    0 1px 2px rgb(var(--shadow-tint) / 0.2), 0 6px 16px -4px rgb(var(--shadow-tint) / 0.28);
+  --button-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(0 0 0 / 0.4),
+    0 1px 2px rgb(var(--shadow-tint) / 0.2), 0 10px 24px -6px rgb(var(--shadow-tint) / 0.42);
+  --button-shadow-pressed:
+    inset 0 2px 4px rgb(0 0 0 / 0.45), inset 0 0 0 rgb(0 0 0 / 0),
+    0 1px 1px rgb(var(--shadow-tint) / 0.2), 0 0 0 rgb(var(--shadow-tint) / 0);
+  --button-quiet: rgb(255 255 255 / 0.72);
+  --button-quiet-hover: rgb(255 255 255 / 0.96);
+  --button-quiet-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.16),
+    0 1px 2px rgb(var(--shadow-tint) / 0.08), 0 3px 8px -2px rgb(var(--shadow-tint) / 0.1);
+  --button-quiet-pressed:
+    inset 0 1px 3px rgb(var(--shadow-tint) / 0.18),
+    0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.16), 0 0 0 rgb(var(--shadow-tint) / 0),
+    0 0 0 rgb(var(--shadow-tint) / 0);
+  /* The one box you write in, with its button inside. */
+  --composer-shadow:
+    0 0 0 var(--hairline) var(--color-field), 0 1px 2px rgb(var(--shadow-tint) / 0.06),
+    0 12px 32px -12px rgb(var(--shadow-tint) / 0.24);
+  --composer-focus:
+    0 0 0 2px var(--color-ink), 0 0 0 6px color-mix(in srgb, var(--color-ink) 12%, transparent),
+    0 12px 32px -12px rgb(var(--shadow-tint) / 0.24);
+  /* What slides along a track. */
+  --grip: #ffffff;
+  --grip-shadow:
+    0 0 0 1px rgb(var(--shadow-tint) / 0.55), inset 0 -2px 3px rgb(var(--shadow-tint) / 0.08),
+    0 2px 6px rgb(var(--shadow-tint) / 0.24);
+  /* Glass that bends what is behind it (components/glass/liquid.ts). */
+  --liquid-tint: rgb(255 255 255 / 0.72);
+  /* A sheet of paper hung on a line, and how it falls from it. */
+  --sheet: #ffffff;
+  --sheet-light: rgb(255 255 255 / 0.4);
+  --color-on-sheet: #111110;
+  --fall: 760ms cubic-bezier(0.5, 0, 0.85, 0.5);
+  --sheet-shadow:
+    0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.08),
+    0 2px 3px rgb(var(--shadow-tint) / 0.08), 0 24px 32px -16px rgb(var(--shadow-tint) / 0.3);
   --focus-ring:
     0 0 0 1.5px var(--color-focus),
     0 0 0 4.5px color-mix(in srgb, var(--color-focus) 20%, transparent);
@@ -166,13 +207,6 @@
   --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
   --icon-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='3.5' width='13' height='12' rx='3'/%3E%3Cpath d='M2.5 7.5h13M6 2v3M12 2v3'/%3E%3C/svg%3E");
   --icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='m5 5 6 6m0-6-6 6'/%3E%3C/svg%3E");
-
-  /* The editor's line grid. */
-  --rule-height: 1.75rem;
-  --rule-margin: 4rem;
-  --rule-gutter: 1.5rem;
-  --rule-text-inset: calc(var(--rule-margin) + var(--rule-gutter));
-  --font-editor: var(--font-sans);
 
   --color-dot-on: var(--color-accent);
   /* Behind the whole window: <html>, the scrollbar gutter. */
@@ -188,12 +222,12 @@
   --c-fill: var(--color-fill);
   --c-fill-2: var(--color-fill-strong);
   --c-line: var(--color-rule);
-  --c-line-2: var(--color-rule-soft);
   --c-accent: var(--color-accent);
   --c-accent-ink: var(--color-accent-ink);
-  --c-good: var(--color-success);
+  /* What every pane is made of: the plain ones here, the ones that bend in components/glass. */
+  --glass-body: #ffffff;
   /* A plain pane on the page: a list, an empty state, a card. */
-  --c-glass: color-mix(in srgb, var(--color-paper-elevated) 74%, transparent);
+  --c-glass: color-mix(in srgb, var(--glass-body) 60%, transparent);
   --glass-edge:
     inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 var(--hairline) rgb(var(--shadow-tint) / 0.09),
     0 1px 2px rgb(var(--shadow-tint) / 0.04);
@@ -201,33 +235,45 @@
     0 1px 2px rgb(var(--shadow-tint) / 0.05), 0 6px 14px -4px rgb(var(--shadow-tint) / 0.07),
     0 24px 48px -16px rgb(var(--shadow-tint) / 0.18);
 
-  /* The logo's own colours: only <CampusLogo> and the pictures use them. */
+  /* The logo's own colours: only <CampusLogo> and the pictures and the public page use them. */
   --brand-navy: #0e0f11;
   --brand-blue: #ff5a1f;
+  --brand-on-blue: #1a0a03;
   --brand-on-navy: #f3f3f5;
   --brand-blue-light: #ff7a45;
-  --art-outline: #0e0f11;
-  --art-outline-night: #f3f3f5;
-  --art-blue: #ff5a1f;
-  --art-blue-mid: #ff8c5e;
-  --art-blue-soft: #ffd2be;
-  --art-wash: #f0f1f3;
-  --art-paper: #ffffff;
-  --art-ring: #dddfe3;
-  --art-shade: rgb(15 20 34 / 0.08);
 
   --shelf-paper: #ffffff;
   --shelf-ink: #111110;
   --shelf-shine: 0.95;
+  /* A chart's lines, in this order: told apart by every pair of eyes (docs, Piezas). */
+  --series-1: #f47230;
+  --series-2: #257de0;
+  --series-3: #00a888;
+  /* The liquid on the back of a folder, in the order it runs. */
+  --folder-art: var(--color-ink) #2b2c31 #8d9097 #16171a var(--color-accent-ink)
+    var(--color-accent) var(--color-accent-soft);
+  --folder-shade: 0.34;
 
   --swatch-azul: #155dd6;
   --swatch-verde: #1d7f45;
   --swatch-coral: #ff5a1f;
   --swatch-violeta: #7c3aed;
-  /* The three skies of the first run. Pictures, not roles. */
-  --sky-day: radial-gradient(circle at 34% 26%, #fff6dc, #ffd27a 28%, #7cc0ee 72%);
-  --sky-dusk: radial-gradient(circle at 34% 26%, #ffe3b8, #ff8a4c 40%, #6d3f86 92%);
-  --sky-night: radial-gradient(circle at 34% 26%, #c9d3ff, #4a58b4 34%, #12142e 86%);
+  /* The sky of the study hours (features/study/day-sky). It is the same by day and by
+     night, so what goes over it does not follow the theme. */
+  --on-sky: #ffffff;
+  /* Behind the title of a film: the sky it opens with (desktop/native/voice/Film.swift). */
+  --film-sky: linear-gradient(#1d45ae, #3b74dd 60%, #5e94e8);
+  --on-day: #12305c;
+  --on-sky-shade: 0 0 14px rgb(8 20 60 / 0.35), 0 1px 2px rgb(8 20 60 / 0.25);
+  --ray-light: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0));
+  --ray-day: #2f7be0;
+  --ray-dusk: #e2694f;
+  --ray-night: #4450a8;
+  --plain-day: linear-gradient(#1c5bc0, #a9d2f5);
+  --plain-dusk: linear-gradient(#262e70, #a5557f 60%, #f8a56f);
+  --plain-night: linear-gradient(#070a1c, #2c3868);
+  --plain-orb: #fff4d2;
+  --plain-lens: rgb(255 255 255 / 0.3);
 }
 @media (pointer: fine) {
   :root {
@@ -334,7 +380,10 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-paper: #0b0b0d;
-  --color-paper-elevated: #18191c;
+  --color-paper-elevated: #1f2024;
+  --ray-day: #5b9df2;
+  --ray-dusk: #f08a6c;
+  --ray-night: #7f8cec;
   --color-paper-sunken: #060607;
   --color-ink: #f3f3f5;
   --color-ink-muted: #a3a5ab;
@@ -357,18 +406,57 @@
   --swatch-verde: #6fcf97;
   --swatch-coral: #ff9468;
   --swatch-violeta: #b79bff;
-  --shelf-paper: #2b2c31;
+  --shelf-paper: #3a3b42;
   --shelf-ink: #f3f3f5;
   --shelf-shine: 0.16;
+  --series-1: #e76624;
+  --series-2: #338ced;
+  --series-3: #00a888;
+  --folder-art: #060607 #1f2024 #5a5d66 #0b0b0d var(--color-accent-soft) var(--color-accent)
+    var(--color-accent-ink);
+  --folder-shade: 0.62;
   --shadow-tint: 0 0 0;
   --control-bg: color-mix(in srgb, var(--color-ink) 5%, transparent);
   --thumb: color-mix(in srgb, var(--color-ink) 14%, var(--color-paper-elevated));
   --thumb-shadow: inset 0 var(--hairline) 0 rgb(255 255 255 / 0.16), 0 1px 4px rgb(0 0 0 / 0.5);
   --scrim: rgb(0 0 0 / 0.5);
-  --c-glass: color-mix(in srgb, var(--color-paper-elevated) 66%, transparent);
+  --button-light: linear-gradient(rgb(255 255 255 / 0.7), rgb(0 0 0 / 0.09));
+  --button-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 1), inset 0 -1px 0 rgb(0 0 0 / 0.16),
+    0 1px 2px rgb(0 0 0 / 0.5), 0 6px 20px -6px rgb(0 0 0 / 0.7);
+  --button-shadow-hover:
+    inset 0 1px 0 rgb(255 255 255 / 1), inset 0 -1px 0 rgb(0 0 0 / 0.16),
+    0 1px 2px rgb(0 0 0 / 0.5), 0 10px 26px -6px rgb(0 0 0 / 0.9);
+  --button-shadow-pressed:
+    inset 0 2px 4px rgb(0 0 0 / 0.3), inset 0 0 0 rgb(0 0 0 / 0), 0 1px 1px rgb(0 0 0 / 0.5),
+    0 0 0 rgb(0 0 0 / 0);
+  --button-quiet: rgb(255 255 255 / 0.1);
+  --button-quiet-hover: rgb(255 255 255 / 0.17);
+  --button-quiet-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.12),
+    0 1px 2px rgb(0 0 0 / 0.3), 0 3px 8px -2px rgb(0 0 0 / 0.3);
+  --button-quiet-pressed:
+    inset 0 1px 4px rgb(0 0 0 / 0.5), inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.12),
+    0 0 0 rgb(0 0 0 / 0), 0 0 0 rgb(0 0 0 / 0);
+  --composer-shadow:
+    0 0 0 var(--hairline) var(--color-field), inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 16px 40px -12px rgb(0 0 0 / 0.8);
+  --composer-focus:
+    0 0 0 2px var(--color-ink), 0 0 0 6px color-mix(in srgb, var(--color-ink) 16%, transparent),
+    0 16px 40px -12px rgb(0 0 0 / 0.8);
+  --grip: #f3f3f5;
+  --grip-shadow:
+    inset 0 -2px 3px rgb(0 0 0 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.6);
+  --liquid-tint: rgb(31 32 36 / 0.7);
+  --sheet: #dcdce0;
+  --sheet-light: rgb(255 255 255 / 0.3);
+  --sheet-shadow: 0 24px 40px -16px rgb(0 0 0 / 0.9);
+  /* A step over the sky, clouds and all; what floats over a pane is solid (scene.test.ts). */
+  --glass-body: #2a2c32;
+  --c-glass: color-mix(in srgb, var(--glass-body) 58%, transparent);
   --glass-edge:
-    inset 0 var(--hairline) 0 rgb(255 255 255 / 0.16),
-    inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.09);
+    inset 0 var(--hairline) 0 rgb(255 255 255 / 0.22),
+    inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.12);
   --shadow-raised:
     inset 0 var(--hairline) 0 rgb(255 255 255 / 0.12), 0 1px 3px rgb(0 0 0 / 0.5);
   --shadow-floating:
@@ -378,6 +466,17 @@
     inset 0 0 0 var(--hairline) rgb(255 255 255 / 0.14), 0 0 0 var(--hairline) rgb(0 0 0 / 0.7),
     0 16px 32px rgb(0 0 0 / 0.4), 0 48px 96px -16px rgb(0 0 0 / 0.75);
   --shadow-glass: 0 18px 48px -16px rgb(0 0 0 / 0.7);
+}
+
+/* Less transparency, asked of the system: the same surfaces, solid. */
+@media (prefers-reduced-transparency: reduce) {
+  :root:root {
+    --c-glass: var(--color-paper-elevated);
+    --control-bg: var(--color-paper-elevated);
+    --button-quiet: var(--color-paper-elevated);
+    --button-quiet-hover: color-mix(in srgb, var(--color-ink) 6%, var(--color-paper-elevated));
+    --liquid-tint: var(--color-paper-elevated);
+  }
 }
 
 /* ---- The four accents a student can pick ----------------------------------- */
@@ -449,7 +548,6 @@
 }
 
 /* ---- Utilities Tailwind has no word for ------------------------------------ */
-/* A bottom sheet on a phone leaves a sliver of the page visible above it. */
 /* A text link inside a row: 44px to a thumb, without the row growing. */
 @utility tap {
   @media (pointer: coarse) {
@@ -457,6 +555,7 @@
     margin-block: -0.8rem;
   }
 }
+/* A bottom sheet on a phone leaves a sliver of the page visible above it. */
 @utility max-h-sheet {
   max-height: calc(100dvh - 2rem);
 }

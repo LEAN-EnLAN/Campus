@@ -30,6 +30,7 @@ pub enum ErrorCode {
     ConflictMissing,
     PermissionDenied,
     IoError,
+    NotText,
     FolderNotAbsolute,
     FolderNotFound,
     FolderNotDirectory,
@@ -40,10 +41,11 @@ pub enum ErrorCode {
     BadRequest,
     Unavailable,
     Unknown,
+    TooLarge,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 30] = [
+    pub const ALL: [ErrorCode; 32] = [
         Self::PathEmpty,
         Self::PathAbsolute,
         Self::PathTraversal,
@@ -64,6 +66,7 @@ impl ErrorCode {
         Self::ConflictMissing,
         Self::PermissionDenied,
         Self::IoError,
+        Self::NotText,
         Self::FolderNotAbsolute,
         Self::FolderNotFound,
         Self::FolderNotDirectory,
@@ -74,6 +77,7 @@ impl ErrorCode {
         Self::BadRequest,
         Self::Unavailable,
         Self::Unknown,
+        Self::TooLarge,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -98,6 +102,7 @@ impl ErrorCode {
             Self::ConflictMissing => "conflict_missing",
             Self::PermissionDenied => "permission_denied",
             Self::IoError => "io_error",
+            Self::NotText => "not_text",
             Self::FolderNotAbsolute => "folder_not_absolute",
             Self::FolderNotFound => "folder_not_found",
             Self::FolderNotDirectory => "folder_not_directory",
@@ -108,6 +113,7 @@ impl ErrorCode {
             Self::BadRequest => "bad_request",
             Self::Unavailable => "unavailable",
             Self::Unknown => "unknown",
+            Self::TooLarge => "too_large",
         }
     }
 }
@@ -234,6 +240,7 @@ mod tests {
             "conflict_missing",
             "permission_denied",
             "io_error",
+            "not_text",
             "folder_not_absolute",
             "folder_not_found",
             "folder_not_directory",
@@ -244,6 +251,7 @@ mod tests {
             "bad_request",
             "unavailable",
             "unknown",
+            "too_large",
         ];
         let actual: Vec<_> = ErrorCode::ALL.iter().map(|c| c.as_str()).collect();
         assert_eq!(actual, expected);

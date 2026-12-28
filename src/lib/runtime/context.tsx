@@ -240,9 +240,11 @@ export function RuntimeProvider({
           }}
         >
           <BackendProvider backend={runtime.backend}>
-            {/* Files are a capability, not a mode: cloud simply has none, and
-              every file surface renders its no-vault state from that null. */}
-            <FilesProvider access={runtime.mode === 'cloud' ? null : runtime.access}>
+            {/* An account's files wait for whose they are: see `AccountFiles`. */}
+            <FilesProvider
+              access={runtime.mode === 'cloud' ? null : runtime.access}
+              place={runtime.mode === 'local' ? runtime.vault.path : null}
+            >
               {children}
             </FilesProvider>
           </BackendProvider>

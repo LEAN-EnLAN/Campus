@@ -24,6 +24,15 @@ describe('buildContextHeader', () => {
   })
 })
 
+it('without a carrera, claims nothing about subjects nor correlativas', () => {
+  const header = buildContextHeader(
+    assistantData({ programName: null, views: [], prerequisitesKnown: false }),
+  )
+  expect(header).toContain('Carrera: sin cargar')
+  expect(header).toContain('Fechas abiertas cargadas: 5')
+  expect(header).not.toMatch(/materias \(|oficial/)
+})
+
 describe('getUpcoming', () => {
   it('splits overdue, next days and undated, and counts what is further out', () => {
     const out = getUpcoming(assistantData(), 14)

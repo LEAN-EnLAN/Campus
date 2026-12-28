@@ -7,12 +7,13 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ToastProvider } from '@/components/toast'
+import { readAssistantKeys, saveProviderKey } from '@/features/assistant/storage'
 import { BackendProvider } from '@/lib/backends/context'
 import type { CampusBackend } from '@/lib/backends/types'
 import { Route } from '@/routes/_app/settings'
@@ -114,6 +115,7 @@ function mount(
 const FOLDER = { name: 'Campus', path: '/home/estudiante/Campus' }
 
 beforeEach(() => {
+  sessionStorage.clear()
   plan.value = { hasContext: false }
   auth.session = null
   auth.signOut = vi.fn(async () => undefined)
@@ -334,8 +336,6 @@ describe('Privacidad', () => {
 })
 
 describe('Borrar mi cuenta', () => {
-  beforeEach(() => sessionStorage.clear())
-
   it('sits under the download of everything', async () => {
     mount({ folder: null, change: vi.fn() }, true, undefined, '/settings?seccion=cuenta')
     const download = await screen.findByRole('button', { name: 'Todo' })
@@ -346,6 +346,7 @@ describe('Borrar mi cuenta', () => {
   })
 
   it('deletes only after the student types BORRAR, then signs out', async () => {
+    saveProviderKey('groq', { apiKey: 'gsk_prueba', model: 'm', name: 'M', low: false })
     const user = userEvent.setup()
     const { backend, calls } = fakeBackend(true)
     mount({ folder: null, change: vi.fn() }, true, backend, '/settings?seccion=cuenta')
@@ -369,6 +370,7 @@ describe('Borrar mi cuenta', () => {
 
     await waitFor(() => expect(auth.signOut).toHaveBeenCalled())
     expect(calls.deleteAccount).toHaveBeenCalledTimes(1)
+    expect(readAssistantKeys().keys).toEqual({})
     expect(sessionStorage.getItem('campus.accountDeleted')).toBe('1')
   })
 
@@ -435,6 +437,15 @@ describe('section navigation', () => {
   it('deep-links a section by ?seccion=', async () => {
     mount(local(), false, undefined, '/settings?seccion=asistente')
     expect(await screen.findByRole('region', { name: 'Agentes' })).toBeInTheDocument()
+  })
+
+  it('reopens where it was left', async () => {
+    mount(local(), false, undefined, '/settings?seccion=carrera')
+    await screen.findByRole('region', { name: 'Carrera' })
+    cleanup()
+
+    mount(local(), false)
+    expect(await screen.findByRole('region', { name: 'Carrera' })).toBeInTheDocument()
   })
 
   it('drops an unknown section and shows the default one', async () => {

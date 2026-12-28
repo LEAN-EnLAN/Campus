@@ -56,13 +56,16 @@ export interface VaultRequest {
   /** Path and query only, e.g. `/__campus/vault/abc/op`. */
   url: string
   headers: Record<string, string | string[] | undefined>
-  body: string
+  /** Bytes when the transport has them: text that is not UTF-8 is refused, not repaired. */
+  body: string | Uint8Array
 }
 
 export interface VaultResponse {
   status: number
   headers: Record<string, string>
   body: string
+  /** What goes out instead of `body` when the answer is a piece of a file. */
+  bytes?: Uint8Array
 }
 
 export interface VaultApiOptions {
@@ -78,6 +81,9 @@ export interface VaultApiOptions {
 }
 
 export const PREFIX = '/__campus/vault'
+
+/** What one answer of `/bytes` carries: a recording comes in several. */
+export const PIECE = 8 << 20
 
 /** A fresh capability, minted once per process and never persisted. */
 export function mintToken(): string {
@@ -95,6 +101,8 @@ const json = (status: number, value: unknown, origin?: string): VaultResponse =>
   },
   body: JSON.stringify(value),
 })
+
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
 /** A refusal in the one shape every failure uses: a code, plus English for logs. */
 const refusal = (
@@ -336,9 +344,34 @@ export async function handleVaultRequest(
   const reply = (status: number, value: unknown) =>
     json(status, value, allowed ? origin : undefined)
 
+  // --- file: what a student attaches. Its body is the file, so it goes before anything
+  // reads the body as JSON.
+  const attach = /^\/__campus\/vault\/([A-Za-z0-9_-]+)\/file$/.exec(req.url.split('?')[0] ?? '')
+  if (attach) {
+    const session = sessions.get(attach[1]!)
+    if (!session)
+      return reply(404, { ok: false, code: 'unknown_vault', error: 'unknown vault' })
+    let relative: string
+    try {
+      relative = decodeURIComponent(/[?&]path=([^&]*)/.exec(req.url)?.[1] ?? '')
+    } catch {
+      relative = ''
+    }
+    if (relative === '')
+      return reply(400, { ok: false, code: 'bad_request', error: 'path required' })
+    try {
+      const bytes = typeof req.body === 'string' ? req.body : new Uint8Array(req.body)
+      await session.repo.addFile(relative, new Blob([bytes]))
+      return reply(200, { ok: true, value: null })
+    } catch (error) {
+      return failed(error, reply)
+    }
+  }
+
   let payload: Record<string, unknown>
   try {
-    const parsed: unknown = JSON.parse(req.body || '{}')
+    const text = typeof req.body === 'string' ? req.body : utf8.decode(req.body)
+    const parsed: unknown = JSON.parse(text || '{}')
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return reply(400, { ok: false, code: 'bad_request', error: 'object required' })
     }
@@ -398,13 +431,41 @@ export async function handleVaultRequest(
   }
 
   // --- everything else is vault-scoped and relative -------------------------
-  const match = /^\/__campus\/vault\/([A-Za-z0-9_-]+)\/op$/.exec(path)
+  const match = /^\/__campus\/vault\/([A-Za-z0-9_-]+)\/(op|bytes)$/.exec(path)
   if (!match) return reply(404, { ok: false, code: 'bad_request', error: 'unknown endpoint' })
 
   const session = sessions.get(match[1]!)
   // An unknown id is refused rather than reopened. Reopening from a payload
   // would put vault selection back in the browser's hands.
   if (!session) return reply(404, { ok: false, code: 'unknown_vault', error: 'unknown vault' })
+
+  // --- bytes: a file to be shown, a piece at a time.
+  if (match[2] === 'bytes') {
+    const { path: relative, from = 0 } = payload
+    if (typeof relative !== 'string')
+      return reply(400, { ok: false, code: 'bad_request', error: 'path must be a string' })
+    if (typeof from !== 'number' || !Number.isSafeInteger(from) || from < 0)
+      return reply(400, { ok: false, code: 'bad_request', error: 'from must be a number' })
+    try {
+      const file = await session.repo.readFile(relative)
+      const piece = new Uint8Array(await file.slice(from, from + PIECE).arrayBuffer())
+      const place = piece.length === 0 ? '*' : `${from}-${from + piece.length - 1}`
+      const { headers } = reply(200, null)
+      return {
+        status: 200,
+        headers: {
+          ...headers,
+          'content-type': 'application/octet-stream',
+          'x-content-type-options': 'nosniff',
+          'content-range': `bytes ${place}/${file.size}`,
+        },
+        body: '',
+        bytes: piece,
+      }
+    } catch (error) {
+      return failed(error, reply)
+    }
+  }
 
   const op = payload.op
   if (typeof op !== 'string' || !OPERATIONS.includes(op as Operation)) {
@@ -439,8 +500,8 @@ export async function handleVaultRequest(
             error: 'expectedMtimeMs must be a number or null',
           })
         }
-        await session.repo.writeNote(relative, contents, expected)
-        return reply(200, { ok: true, value: null })
+        const written = await session.repo.writeNote(relative, contents, expected)
+        return reply(200, { ok: true, value: written })
       }
       case 'listDir':
         return reply(200, { ok: true, value: await session.repo.listDir(relative) })
@@ -461,28 +522,35 @@ export async function handleVaultRequest(
         return reply(200, { ok: true, value: await session.repo.stat(relative) })
     }
   } catch (error) {
-    // Everything that leaves here is a CODE plus a path-free English line. A
-    // raw `fs` error is never forwarded: its message carries the absolute host
-    // path (`ENOENT … rename '/home/…'`), which the page has no business seeing.
-    const failure = vaultErrorFromSystem(error)
-
-    // A file that is not there yet is the ORDINARY state of a fresh vault, not
-    // a protocol error. Reporting it as 400 made every startup log a client
-    // error for reading a note nobody has written, which trains everyone to
-    // ignore 400s from this endpoint — including the security refusals.
-    const notFound = failure.code === 'not_found'
-
-    // Security refusals keep their own code. Softening `outside_vault` into a
-    // generic I/O error would hide the one thing that explains it, and let a
-    // caller mistake a refusal for a transient failure.
-    return reply(notFound ? 200 : 400, {
-      ok: false,
-      notFound,
-      code: failure.code,
-      // A conflict's detail already says what happened; the path is not part
-      // of it, because the caller knows which path it asked about.
-      error: failure instanceof VaultConflictError ? failure.detail : failure.message,
-      conflict: failure instanceof VaultConflictError,
-    })
+    return failed(error, reply)
   }
+}
+
+function failed(
+  error: unknown,
+  reply: (status: number, value: unknown) => VaultResponse,
+): VaultResponse {
+  // Everything that leaves here is a CODE plus a path-free English line. A
+  // raw `fs` error is never forwarded: its message carries the absolute host
+  // path (`ENOENT … rename '/home/…'`), which the page has no business seeing.
+  const failure = vaultErrorFromSystem(error)
+
+  // A file that is not there yet is the ORDINARY state of a fresh vault, not
+  // a protocol error. Reporting it as 400 made every startup log a client
+  // error for reading a note nobody has written, which trains everyone to
+  // ignore 400s from this endpoint — including the security refusals.
+  const notFound = failure.code === 'not_found'
+
+  // Security refusals keep their own code. Softening `outside_vault` into a
+  // generic I/O error would hide the one thing that explains it, and let a
+  // caller mistake a refusal for a transient failure.
+  return reply(notFound ? 200 : 400, {
+    ok: false,
+    notFound,
+    code: failure.code,
+    // A conflict's detail already says what happened; the path is not part
+    // of it, because the caller knows which path it asked about.
+    error: failure instanceof VaultConflictError ? failure.detail : failure.message,
+    conflict: failure instanceof VaultConflictError,
+  })
 }

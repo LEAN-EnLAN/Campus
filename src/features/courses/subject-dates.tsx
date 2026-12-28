@@ -1,7 +1,7 @@
-import { Check } from 'lucide-react'
-
 import { itemKindLabel } from '@/components/deadline-row'
 import { ItemRowActions } from '@/components/item-row-actions'
+import { DoneToggle } from '@/components/ui/done-toggle'
+import { ItemMoreMenu } from '@/components/ui/item-more-menu'
 import { describeItemDate } from '@/domain/item-dates'
 import type { AcademicItem } from '@/domain/types'
 import { dueTimeLabel } from '@/features/items/due'
@@ -42,6 +42,7 @@ export function SubjectDateRow({
   const time = dueTimeLabel(item)
   const done = item.status === 'done'
   const undated = date === 'Sin fecha'
+  const noIcs = icsUnavailableReason(item)
 
   return (
     <div
@@ -60,26 +61,12 @@ export function SubjectDateRow({
       </span>
 
       <span className="course-date-rail">
-        <button
-          type="button"
-          onClick={() => onToggle(!done)}
-          aria-pressed={done}
-          disabled={togglePending}
-          aria-busy={togglePending}
-          className={cn(
-            'bg-paper-elevated relative flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150',
-            'disabled:cursor-progress disabled:opacity-50',
-            'before:absolute before:-inset-3',
-            done
-              ? 'border-success bg-success text-on-tint'
-              : 'border-field hover:border-accent hover:text-accent text-transparent',
-          )}
-        >
-          <Check aria-hidden="true" className="size-3" strokeWidth={3} />
-          <span className="sr-only">
-            {done ? `Marcar ${item.title} como pendiente` : `Marcar ${item.title} como hecho`}
-          </span>
-        </button>
+        <DoneToggle
+          title={item.title}
+          done={done}
+          pending={togglePending}
+          onToggle={onToggle}
+        />
       </span>
 
       <span className="course-date-body">
@@ -101,10 +88,18 @@ export function SubjectDateRow({
         title={item.title}
         onShare={onShare}
         onDownloadIcs={onDownloadIcs}
-        icsDisabledReason={icsUnavailableReason(item)}
+        icsDisabledReason={noIcs}
         onEdit={onEdit}
         onDelete={onDelete}
-        className="course-date-actions"
+        className="course-date-actions max-md:hidden"
+      />
+      <ItemMoreMenu
+        title={item.title}
+        onShare={onShare}
+        onDownloadIcs={noIcs ? undefined : onDownloadIcs}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        className="course-date-more md:hidden"
       />
     </div>
   )

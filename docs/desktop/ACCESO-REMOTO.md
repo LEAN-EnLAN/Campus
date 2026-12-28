@@ -31,8 +31,9 @@ Para cortarlo: `Tailscale serve reset`.
 - **Quien esté en tu red de Tailscale ve la carpeta** y puede usar tus agentes. No lo hagas en
   una red compartida, y nunca con `tailscale funnel`, que lo publica en internet.
 - La Mac tiene que estar prendida y despierta.
-- Sin el primer paso de `CAMPUS_VAULT_ALLOWED_ORIGINS`, la app carga pero no abre la carpeta: el
-  servidor rechaza orígenes que no conoce.
+- Sin `CAMPUS_VAULT_ALLOWED_ORIGINS` la app no carga: el servidor no atiende un nombre que no
+  conoce, y responde 421 con "Campus no conoce este nombre. Agregalo en
+  CAMPUS_VAULT_ALLOWED_ORIGINS."
 
 Verificado: el servidor acepta el origen configurado (200) y rechaza otro (403). **No** se probó
 con un celular real.

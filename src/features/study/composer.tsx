@@ -15,6 +15,7 @@ export function Composer({
   onChange,
   onSubmit,
   placeholder,
+  label = 'Qué tenés que estudiar, o una pregunta',
   busy = false,
   onStop,
   dictation,
@@ -25,6 +26,8 @@ export function Composer({
   onChange: (value: string) => void
   onSubmit: (text: string) => void
   placeholder: string
+  /** What the box is for, for who cannot see it. */
+  label?: string
   busy?: boolean
   onStop?: () => void
   /** The microphone, where this computer can listen. */
@@ -72,7 +75,7 @@ export function Composer({
         ref={ref}
         rows={1}
         value={value}
-        aria-label="Qué tenés que estudiar, o una pregunta"
+        aria-label={label}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}

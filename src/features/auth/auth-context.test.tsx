@@ -105,3 +105,36 @@ describe('signUp on a hosted project', () => {
     expect(result.needsConfirmation).toBe(false)
   })
 })
+
+describe('the session', () => {
+  it('is nobody’s when the check fails, instead of loading for ever', async () => {
+    auth.getSession.mockRejectedValueOnce(new Error('lock timeout'))
+    const get = capture()
+    await act(async () => {})
+    expect(get().loading).toBe(false)
+    expect(get().session).toBeNull()
+  })
+
+  it('says it when signing out did not work, and only then', async () => {
+    let tell: (event: string, session: object | null) => void = () => {}
+    auth.onAuthStateChange.mockImplementationOnce(((listener: typeof tell) => {
+      tell = listener
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    }) as never)
+    const get = capture()
+    await act(async () => {})
+    await act(async () => tell('SIGNED_IN', { user: { id: 'u' } }))
+
+    // Offline with an expired token: Supabase answers with an error and keeps the session.
+    auth.signOut.mockResolvedValueOnce({ error: new Error('Failed to fetch') })
+    await expect(get().signOut()).rejects.toThrow('Failed to fetch')
+
+    // The server failed, but this device did forget the session.
+    auth.signOut.mockImplementationOnce(async () => {
+      tell('SIGNED_OUT', null)
+      return { error: new Error('503') }
+    })
+    await act(async () => expect(await get().signOut()).toBeUndefined())
+    expect(get().session).toBeNull()
+  })
+})

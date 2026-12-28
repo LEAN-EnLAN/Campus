@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/empty-state'
 import { PageHeader, SectionHeading } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
+import { askToConfirm } from '@/components/ui/confirm'
 import { SearchField } from '@/components/ui/field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useAcademicPlan } from '@/features/academic/queries'
@@ -12,6 +13,7 @@ import { AddResourceDialog } from '@/features/courses/add-resource-dialog'
 import { MaterialFileLink } from '@/features/courses/material-file-link'
 import { useCanUploadMaterialFiles } from '@/features/courses/use-material-files'
 import { useCreateResource, useDeleteResource, useResources } from '@/features/items/queries'
+import { normalize } from '@/domain/search'
 import type { Resource } from '@/domain/types'
 
 export const Route = createFileRoute('/_app/library')({
@@ -57,7 +59,7 @@ function LibraryScreen() {
           (filterKind === 'all' || resource.kind === filterKind) &&
           (filterSubject === 'all' || (resource.curriculumSubjectId ?? '') === filterSubject) &&
           [resource.title, resource.body ?? '', resource.url ?? ''].some((value) =>
-            value.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')),
+            normalize(value).includes(normalize(search)),
           ),
       ),
     [resources, filterKind, filterSubject, search],
@@ -81,6 +83,15 @@ function LibraryScreen() {
   function openDialog() {
     createResource.reset()
     setDialogOpen(true)
+  }
+
+  async function remove(resource: Resource) {
+    const sure = await askToConfirm({
+      title: `¿Borrar «${resource.title}»?`,
+      body: 'No se puede recuperar.',
+      confirm: 'Borrar',
+    })
+    if (sure) deleteResource.mutate(resource.id)
   }
 
   return (
@@ -160,7 +171,7 @@ function LibraryScreen() {
         ) : empty ? (
           <EmptyState
             illustration="material-empty"
-            title="Todavía no guardaste nada"
+            title="Todavía no agregaste material"
             action={
               <Button variant="primary" onClick={openDialog}>
                 Agregar material
@@ -238,10 +249,10 @@ function LibraryScreen() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="reveal"
+                      className="reveal hover:text-danger"
                       aria-label={`Borrar ${resource.title}`}
                       disabled={deleteResource.isPending}
-                      onClick={() => deleteResource.mutate(resource.id)}
+                      onClick={() => void remove(resource)}
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
                     </Button>

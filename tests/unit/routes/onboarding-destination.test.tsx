@@ -27,6 +27,7 @@ const some = <T,>(data: T[]) => ({ data, isLoading: false, error: null, refetch:
 vi.mock('@/features/auth/auth-context', () => ({
   useAuth: () => ({ session: null, loading: false }),
 }))
+vi.mock('@/lib/runtime/demo', () => ({ useDemo: () => ({ active: false }) }))
 vi.mock('@/features/academic/queries', () => ({
   useInstitutions: () =>
     some([{ id: 'unr', name: 'Universidad Nacional de Rosario', shortName: 'UNR' }]),

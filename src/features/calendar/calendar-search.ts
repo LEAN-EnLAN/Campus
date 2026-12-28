@@ -5,11 +5,21 @@
  *
  * A date that is not a real calendar day (2026-02-30, "viernes", a timestamp)
  * is dropped, not guessed: the calendar then opens where it always does.
+ *
+ * `vista` and `dia` are written by the calendar itself as the student moves, so that
+ * Back finds it where it was.
  */
 
 export interface CalendarSearch {
   date?: string
+  /** Where the student was: which view, and a day of the month or week on screen. */
+  vista?: CalendarView
+  dia?: string
 }
+
+const VIEWS = ['semana', 'agenda'] as const
+/** The month is the one it opens on: that one is not said. */
+export type CalendarView = (typeof VIEWS)[number]
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -29,7 +39,12 @@ export function parseCalendarDay(value: unknown): Date | null {
 }
 
 export function validateCalendarSearch(search: Record<string, unknown>): CalendarSearch {
-  return parseCalendarDay(search.date) ? { date: search.date as string } : {}
+  const vista = VIEWS.find((view) => view === search.vista)
+  return {
+    ...(parseCalendarDay(search.date) ? { date: search.date as string } : {}),
+    ...(vista ? { vista } : {}),
+    ...(parseCalendarDay(search.dia) ? { dia: search.dia as string } : {}),
+  }
 }
 
 /** The local calendar day of an instant, as the `date` search param spells it. */

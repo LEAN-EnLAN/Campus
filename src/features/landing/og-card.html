@@ -1,155 +1,113 @@
 <!doctype html>
 <!--
-  The Open Graph card (public/landing/og.png, 1200x630): the deck cover in one
-  frame. Not part of the app bundle; it is the source of that PNG. Regenerate
-  after changing it:
+  The Open Graph card (public/landing/og.jpg, 1200x630). Not part of the app bundle; it
+  is the source of that picture. Colours repeat tokens.css by hand. Regenerate on a Mac (the
+  type is the system's) after changing it, and keep it under 300 KB: WhatsApp drops big ones.
 
-    pnpm exec playwright screenshot --channel msedge --viewport-size "1200,630" \
-      --wait-for-timeout 500 "file:///<repo>/src/features/landing/og-card.html" \
-      public/landing/og.png
+    pnpm exec playwright screenshot -b webkit --viewport-size "1200,630" \
+      "file:///<repo>/src/features/landing/og-card.html" public/landing/og.jpg
 -->
 <html lang="es-AR">
   <head>
     <meta charset="UTF-8" />
     <title>Campus, tarjeta para compartir</title>
     <style>
-      @font-face {
-        font-family: 'Prompt';
-        src: url('../../../public/fonts/prompt/Prompt-Regular.ttf') format('truetype');
-        font-weight: 400;
-      }
-      @font-face {
-        font-family: 'Prompt';
-        src: url('../../../public/fonts/prompt/Prompt-Medium.ttf') format('truetype');
-        font-weight: 500;
-      }
-      @font-face {
-        font-family: 'Prompt';
-        src: url('../../../public/fonts/prompt/Prompt-SemiBold.ttf') format('truetype');
-        font-weight: 600;
-      }
-      * {
-        box-sizing: border-box;
-        margin: 0;
-      }
-      html,
       body {
+        position: relative;
         width: 1200px;
         height: 630px;
+        margin: 0;
         overflow: hidden;
-        background: #10224a;
+        background: linear-gradient(120deg, #f4f5f7 30%, #dcdde2);
+        color: #0e0f11;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       }
-      body {
-        position: relative;
-        padding: 64px 72px;
-        color: #f5f7fb;
-        font-family: 'Prompt', sans-serif;
-      }
-      .watermark {
+      .brand {
         position: absolute;
-        top: -10px;
-        left: 690px;
-        width: 650px;
-        height: 650px;
-      }
-      .lockup {
+        top: 56px;
+        left: 64px;
         display: flex;
         align-items: center;
-        gap: 0.4em;
-        font-size: 40px;
+        gap: 14px;
+        font-size: 38px;
         font-weight: 600;
         letter-spacing: -0.017em;
-        line-height: 1;
-      }
-      .lockup svg {
-        width: 1.6em;
-        height: 1.6em;
-        margin-left: -0.12em;
       }
       h1 {
-        position: relative;
-        max-width: 760px;
-        margin-top: 64px;
-        font-size: 72px;
-        font-weight: 600;
-        letter-spacing: -0.025em;
-        line-height: 1.02;
-      }
-      h1 span {
-        display: block;
-      }
-      .blue {
-        color: #5b9bff;
-      }
-      .pills {
         position: absolute;
-        left: 72px;
-        bottom: 64px;
-        display: flex;
-        gap: 12px;
+        top: 150px;
+        left: 64px;
+        margin: 0;
+        font-size: 118px;
+        font-weight: 650;
+        letter-spacing: -0.045em;
+        line-height: 0.96;
       }
-      .pill {
-        padding: 8px 20px;
-        border: 1px solid transparent;
-        border-radius: 999px;
-        font-size: 20px;
+      #pile i {
+        position: absolute;
+        bottom: 42px;
+        left: 930px;
+        width: 128px;
+        height: 178px;
+        border-radius: 4px;
+        background: #ff5a1f;
+        box-shadow:
+          inset 0 0 0 1px rgb(15 20 34 / 0.14),
+          -1px 2px 0 rgb(15 20 34 / 0.2);
+      }
+      #pile i::before {
+        content: '';
+        position: absolute;
+        inset: 16% 16% 34%;
+        background: repeating-linear-gradient(rgb(26 10 3 / 0.45) 0 9%, transparent 0 30%);
+      }
+      .group {
+        position: absolute;
+        bottom: 64px;
+        left: 64px;
+        display: flex;
+        gap: 18px;
+        margin: 0;
+        font-size: 26px;
         font-weight: 500;
       }
-      .ok {
-        background: #1d5a4a;
-        color: #c8f3e0;
-      }
-      .cur {
-        background: #1d4590;
-        color: #dce8fc;
-      }
-      .reg {
-        background: #5c4413;
-        color: #fbe6b8;
-      }
-      .dis {
-        border-color: #36558f;
-        background: #172c5c;
-        color: #c3d2ee;
+      .group span {
+        padding: 18px 24px;
+        border-radius: 26px 26px 26px 6px;
+        background: #fff;
+        box-shadow: 0 1px 4px rgb(15 20 34 / 0.12);
       }
     </style>
   </head>
   <body>
-    <svg class="watermark" viewBox="0 0 64 64" aria-hidden="true">
-      <g transform="translate(0.4 -2)">
-        <path
-          d="M39.39 16.34 A20 20 0 1 0 48.54 41.49"
-          fill="none"
-          stroke="#1d3a78"
-          stroke-width="9"
-          stroke-linecap="round"
-        />
-        <circle cx="50.67" cy="26.48" r="7" fill="#155dd6" />
-      </g>
-    </svg>
-    <div class="lockup">
-      <svg viewBox="0 0 64 64" aria-hidden="true">
+    <div class="brand">
+      <svg width="62" height="62" viewBox="0 0 64 64">
         <g transform="translate(0.4 -2)">
           <path
             d="M39.39 16.34 A20 20 0 1 0 48.54 41.49"
             fill="none"
-            stroke="#f5f7fb"
+            stroke="#0e0f11"
             stroke-width="9"
           />
-          <circle cx="50.67" cy="26.48" r="7" fill="#5b9bff" />
+          <circle cx="50.67" cy="26.48" r="7" fill="#ff5a1f" />
         </g>
       </svg>
       Campus
     </div>
-    <h1>
-      <span>Tu plan de estudios,</span>
-      <span class="blue">convertido en qué hacer hoy.</span>
-    </h1>
-    <div class="pills">
-      <span class="pill ok">Aprobada</span>
-      <span class="pill cur">Cursando</span>
-      <span class="pill reg">Regularizada</span>
-      <span class="pill dis">Disponible para cursar</span>
-    </div>
+    <h1>Son cinco.<br />Laburás vos.</h1>
+    <p class="group">
+      <span>Uh, recién veo esto</span>
+      <span>Me bajo</span>
+      <span>¿Era para hoy?</span>
+    </p>
+    <div id="pile"></div>
+    <script>
+      // As in landing.css: a sheet lying down, eighty times.
+      for (let i = 0; i < 80; i++) {
+        const sheet = document.createElement('i')
+        sheet.style.transform = `translateY(${-i * 5.1}px) scaleY(0.42) rotate(${38 + ((i * 37) % 9) - 4}deg)`
+        document.getElementById('pile').append(sheet)
+      }
+    </script>
   </body>
 </html>

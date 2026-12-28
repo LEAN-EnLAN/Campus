@@ -1,22 +1,10 @@
 @import './type.css';
 /* Cascade order, declared before anything can imply one.
  *
- * DayFlow ships a COMPILED Tailwind build. Dropping it in unlayered would put a
- * vendor's component CSS in the same bucket as ours and let load order decide
- * the winner. Confining it to `dayflow` makes the contract explicit:
- *
- *   base  <  dayflow  <  components  <  utilities  <  unlayered
- *
- * Below our preflight, so the blanket `* { border-color }` reset cannot flatten
- * the coloured event borders that carry which subject an item belongs to. Above
- * nothing of ours, so every Campus class still wins. */
-@layer theme, base, dayflow, components, utilities;
+ *   base  <  components  <  utilities  <  unlayered */
+@layer theme, base, components, utilities;
 
 @import 'tailwindcss';
-
-/* Component styles ONLY. `styles.css` is the same build WITH a full Tailwind v4
- * preflight — importing it would install a second global reset over ours. */
-@import '@dayflow/core/dist/styles.components.css' layer(dayflow);
 
 /* Order IS the cascade for unlayered rules: tokens, element defaults, then the
  * scoped blue surfaces, each overriding the layer before it. Keeping every
@@ -31,15 +19,22 @@
 @import './radar.css';
 @import './blue-startup.css';
 @import './settings.css';
+@import './sky.css';
+@import './agents.css';
 @import './capture.css';
 @import './shelf.css';
 @import './workspace.css';
+@import './note.css';
 @import './palette.css';
 @import './course.css';
+@import './calendar.css';
 @import '../components/art/art.css';
 @import './shell.css';
 @import './study.css';
+@import './learn.css';
+@import './pieces.css';
 @import './finals.css';
 @import './career.css';
 @import './motion.css';
 @import '../features/landing/landing.css';
+@import './contrast.css';

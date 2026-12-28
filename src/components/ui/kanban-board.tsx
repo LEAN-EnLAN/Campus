@@ -55,8 +55,10 @@ export interface KanbanBoardProps<T extends KanbanCard> {
   className?: string
 }
 
-/** Vertical space between cards, in px. The snapshot maths depends on this. */
-const GAP = 8
+/** A finger that stays this long picks the card up; one that moves first is scrolling. */
+const HOLD_MS = 220
+/** How far a finger may tremble while it waits, in px. */
+const HOLD_SLOP = 8
 /** How close to the edge of the track the pointer must get before it scrolls. */
 const EDGE_SCROLL_ZONE = 72
 /** Pixels per frame at the very edge. */
@@ -86,6 +88,9 @@ interface DragState {
   grabY: number
   width: number
   height: number
+  /** Where the track was when the snapshots were taken: it scrolls under the card. */
+  scrollLeft: number
+  scrollY: number
   snapshots: ColumnSnapshot[]
 }
 
@@ -117,6 +122,8 @@ export function KanbanBoard<T extends KanbanCard>({
 
   const [drag, setDrag] = useState<DragState | null>(null)
   const [target, setTarget] = useState<DropTarget | null>(null)
+  /** The same, for the listeners: they outlive the render that added them. */
+  const targetRef = useRef<DropTarget | null>(null)
   const [keyboard, setKeyboard] = useState<KeyboardState | null>(null)
   const [announcement, setAnnouncement] = useState('')
 
@@ -164,7 +171,7 @@ export function KanbanBoard<T extends KanbanCard>({
         // How much everything below the dragged card shifts up once it leaves.
         const dragged = cardRefs.current.get(cardId)
         const collapse =
-          column.id === fromColumn && dragged ? dragged.getBoundingClientRect().height + GAP : 0
+          column.id === fromColumn && dragged ? dragged.getBoundingClientRect().height : 0
         let passedDragged = false
 
         for (const card of column.cards) {
@@ -193,7 +200,9 @@ export function KanbanBoard<T extends KanbanCard>({
   )
 
   const resolveTarget = useCallback(
-    (state: DragState, clientX: number, clientY: number): DropTarget | null => {
+    (state: DragState, pointerX: number, pointerY: number): DropTarget | null => {
+      const clientX = pointerX + (trackRef.current?.scrollLeft ?? 0) - state.scrollLeft
+      const clientY = pointerY + window.scrollY - state.scrollY
       const column =
         state.snapshots.find((s) => clientX >= s.left && clientX <= s.right) ??
         // Past either end of the track, hold the nearest column rather than
@@ -222,11 +231,8 @@ export function KanbanBoard<T extends KanbanCard>({
 
   // --- Pointer drag ----------------------------------------------------------
 
-  const beginDrag = useCallback(
-    (event: ReactPointerEvent<HTMLElement>, cardId: string, fromColumn: string) => {
-      // Left button only; let the browser have its context menu and its text
-      // selection on everything else.
-      if (event.button !== 0) return
+  const pickUp = useCallback(
+    (event: { clientX: number; clientY: number }, cardId: string, fromColumn: string) => {
       const node = cardRefs.current.get(cardId)
       if (!node) return
 
@@ -238,27 +244,116 @@ export function KanbanBoard<T extends KanbanCard>({
         grabY: event.clientY - rect.top,
         width: rect.width,
         height: rect.height,
+        scrollLeft: trackRef.current?.scrollLeft ?? 0,
+        scrollY: window.scrollY,
         snapshots: snapshot(cardId, fromColumn),
       }
 
       x.set(rect.left)
       y.set(rect.top)
+      const first = resolveTarget(state, event.clientX, event.clientY)
+      targetRef.current = first
       setDrag(state)
-      setTarget(resolveTarget(state, event.clientX, event.clientY))
+      setTarget(first)
       setKeyboard(null)
     },
     [resolveTarget, snapshot, x, y],
   )
 
+  /** With a card in hand the finger moves the card, not the page. */
+  const dragging = useRef(false)
+  useEffect(() => {
+    dragging.current = drag !== null
+  }, [drag])
+  const hold = useCallback((event: Event) => {
+    if (dragging.current && event.cancelable) event.preventDefault()
+  }, [])
+
+  /** Ends the wait of a finger that has not picked anything up yet. */
+  const stopWaiting = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopWaiting.current?.(), [])
+
+  const beginDrag = useCallback(
+    (event: ReactPointerEvent<HTMLElement>, cardId: string, fromColumn: string) => {
+      // Left button only; let the browser have its context menu and its text
+      // selection on everything else.
+      if (event.button !== 0) return
+      if (event.pointerType !== 'touch') {
+        pickUp(event, cardId, fromColumn)
+        return
+      }
+      // The cards cover the board: a finger that picked one up at once could never scroll.
+      stopWaiting.current?.()
+      const from = { clientX: event.clientX, clientY: event.clientY }
+      // Picked up, the card leaves the page, and the touch goes on arriving at it alone.
+      const { target } = event
+      const letGo = () => {
+        target.removeEventListener('touchmove', hold)
+        window.removeEventListener('pointerup', letGo)
+        window.removeEventListener('pointercancel', letGo)
+      }
+      target.addEventListener('touchmove', hold, { passive: false })
+      window.addEventListener('pointerup', letGo)
+      window.addEventListener('pointercancel', letGo)
+      const timer = window.setTimeout(() => {
+        stopWaiting.current?.()
+        pickUp(from, cardId, fromColumn)
+      }, HOLD_MS)
+      const onMove = (move: PointerEvent) => {
+        const far = Math.hypot(move.clientX - from.clientX, move.clientY - from.clientY)
+        if (far > HOLD_SLOP) stopWaiting.current?.()
+      }
+      const stop = () => stopWaiting.current?.()
+      stopWaiting.current = () => {
+        window.clearTimeout(timer)
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', stop)
+        window.removeEventListener('pointercancel', stop)
+        stopWaiting.current = null
+      }
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', stop)
+      window.addEventListener('pointercancel', stop)
+    },
+    [hold, pickUp],
+  )
+
+  // The listener is there from the start: a browser decides whether scrolling can be
+  // stopped when the finger lands.
+  useEffect(() => {
+    const track = trackRef.current
+    if (!track) return
+    track.addEventListener('touchmove', hold, { passive: false })
+    track.addEventListener('contextmenu', hold)
+    return () => {
+      track.removeEventListener('touchmove', hold)
+      track.removeEventListener('contextmenu', hold)
+    }
+  }, [hold])
+
   useEffect(() => {
     if (!drag) return
 
+    let aimed = targetRef.current
+    const aim = (next: DropTarget | null) => {
+      if (next?.column === aimed?.column && next?.index === aimed?.index) return
+      aimed = next
+      targetRef.current = next
+      setTarget(next)
+    }
+
     let frame = 0
     let edgeVelocity = 0
+    let pointer: { x: number; y: number } | null = null
 
     const step = () => {
       const track = trackRef.current
-      if (track && edgeVelocity !== 0) track.scrollLeft += edgeVelocity
+      if (track && pointer && edgeVelocity !== 0) {
+        const before = track.scrollLeft
+        track.scrollLeft += edgeVelocity
+        // Another column is under the card now, without the pointer having moved.
+        if (track.scrollLeft !== before) aim(resolveTarget(drag, pointer.x, pointer.y))
+      }
       frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
@@ -266,7 +361,8 @@ export function KanbanBoard<T extends KanbanCard>({
     const onPointerMove = (event: PointerEvent) => {
       x.set(event.clientX - drag.grabX)
       y.set(event.clientY - drag.grabY)
-      setTarget(resolveTarget(drag, event.clientX, event.clientY))
+      pointer = { x: event.clientX, y: event.clientY }
+      aim(resolveTarget(drag, event.clientX, event.clientY))
 
       const track = trackRef.current
       if (!track) return
@@ -283,6 +379,7 @@ export function KanbanBoard<T extends KanbanCard>({
     }
 
     const onPointerUp = () => {
+      const target = aimed
       // A drop onto a non-droppable column resolves to no target at all, so the
       // card simply snaps back and nothing is reported.
       if (target && !(target.column === drag.from && isSameSlot(drag, target, cardById))) {
@@ -311,9 +408,12 @@ export function KanbanBoard<T extends KanbanCard>({
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onCancel)
     }
-  }, [cardById, drag, onMove, resolveTarget, target, x, y])
+  }, [cardById, drag, onMove, resolveTarget, x, y])
 
   // --- Keyboard --------------------------------------------------------------
+
+  /** Let go with the keyboard and on its way to its column: the focus goes with it. */
+  const landing = useRef<KeyboardState | null>(null)
 
   const announce = useCallback((message: string) => {
     setAnnouncement(message)
@@ -329,6 +429,7 @@ export function KanbanBoard<T extends KanbanCard>({
           index: state.index,
         })
       }
+      landing.current = state
       setKeyboard(null)
       announce(
         `Soltada en ${columnById.get(state.column)?.name ?? state.column}, posición ${state.index + 1}.`,
@@ -366,6 +467,7 @@ export function KanbanBoard<T extends KanbanCard>({
 
       if (event.key === 'Escape') {
         event.preventDefault()
+        landing.current = { ...keyboard, column: keyboard.from }
         setKeyboard(null)
         announce('Cancelado. La tarjeta volvió a su lugar.')
         return
@@ -410,16 +512,22 @@ export function KanbanBoard<T extends KanbanCard>({
   )
 
   /**
-   * A keyboard move across columns re-mounts the card in its new parent, and a
-   * re-mounted element is not the focused one any more — focus falls back to
-   * `<body>` and the next arrow key goes nowhere. Put it back on the card the
-   * user is still carrying.
+   * A move across columns re-mounts the card in its new parent, and a re-mounted
+   * element is not the focused one any more: focus falls back to `<body>` and the next
+   * arrow key goes nowhere. Put it back on the card, while it is carried and when it lands.
    */
   useEffect(() => {
-    if (!keyboard) return
-    const node = cardRefs.current.get(keyboard.cardId)
-    if (node && document.activeElement !== node) node.focus({ preventScroll: true })
-  }, [keyboard])
+    const carried = keyboard ?? landing.current
+    if (!carried) return
+    const lost = document.activeElement === null || document.activeElement === document.body
+    if (keyboard || lost) {
+      const node = cardRefs.current.get(carried.cardId)
+      if (node && document.activeElement !== node) node.focus({ preventScroll: true })
+      node?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    }
+    if (!keyboard && cardById.get(carried.cardId)?.column === carried.column)
+      landing.current = null
+  }, [cardById, keyboard])
 
   // --- The horizontal rail ---------------------------------------------------
 
@@ -488,7 +596,8 @@ export function KanbanBoard<T extends KanbanCard>({
         aria-label={label}
         onScroll={measureRail}
         className={cn(
-          'flex gap-3 overflow-x-auto overflow-y-visible pb-1',
+          // The air around it is for the edges of the panes: what scrolls also clips.
+          '-m-0.5 flex items-start gap-3 overflow-x-auto p-0.5',
           // The native scrollbar is hidden because the rail below replaces it.
           'mask-fade-x scrollbar-none',
         )}
@@ -500,6 +609,7 @@ export function KanbanBoard<T extends KanbanCard>({
           const droppable = column.droppable !== false
           const isTarget = active?.column === column.id
           const cards = column.cards.filter((card) => card.id !== carriedId)
+          const held = keyboard ? (cardById.get(keyboard.cardId)?.card ?? null) : null
 
           return (
             <section
@@ -509,80 +619,62 @@ export function KanbanBoard<T extends KanbanCard>({
                 else columnRefs.current.delete(column.id)
               }}
               aria-label={column.name}
-              className={cn(
-                // Columns share the width when they fit and hold a floor when
-                // they do not, instead of a fixed width picked for one screen:
-                // three 288px columns overflow the 832px reading measure by
-                // 56px, which clips the last one with no sign that it is there.
-                // Growing avoids that; `shrink-0` keeps the track scrollable
-                // once there are more columns than room.
-                'bg-fill-strong border-rule-soft flex shrink-0 grow basis-64 flex-col rounded-lg border',
-                'max-w-80',
-                isTarget && droppable && 'border-rule',
-              )}
+              data-over={(isTarget && droppable) || undefined}
+              // Columns share the width when they fit and hold a floor when they do
+              // not; `shrink-0` keeps the track scrollable once there are too many.
+              className="board-column pane shrink-0 grow basis-64"
             >
-              <header className="flex items-center gap-2 px-3 pt-3 pb-2">
-                <h3 className="text-ink truncate text-sm font-medium">{column.name}</h3>
-                {column.count !== undefined ? (
-                  <span className="text-ink-muted text-xs" data-numeric>
-                    {column.count}
-                  </span>
-                ) : null}
+              <header className="section-name px-4.5 pt-3 pb-1">
+                <h3 className="text-ink truncate font-semibold">{column.name}</h3>
+                {column.count !== undefined ? <span data-numeric>{column.count}</span> : null}
               </header>
 
-              <div className="flex flex-1 flex-col gap-2 p-2 pt-0">
+              <div className="pane-rows">
                 {cards.length === 0 && !isTarget ? (
-                  <div className="text-ink-muted px-1 py-6 text-center text-xs">
+                  <p className="text-ink-muted px-3.5 pt-1 pb-3 text-sm">
                     {column.empty ?? (droppable ? null : 'No se puede soltar acá.')}
-                  </div>
+                  </p>
                 ) : null}
 
-                {slotsWithPlaceholder(cards, isTarget && droppable ? active.index : null).map(
-                  (slot) =>
-                    slot.kind === 'placeholder' ? (
-                      <motion.div
-                        key="kanban-placeholder"
-                        layout
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{
-                          height: drag ? drag.height : 64,
-                          opacity: 1,
-                        }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={spring}
-                        aria-hidden="true"
-                        className="border-rule bg-paper/40 rounded-md border border-dashed"
-                      />
-                    ) : (
-                      <motion.article
-                        key={slot.card.id}
-                        layout
-                        layoutId={slot.card.id}
-                        transition={spring}
-                        ref={(node: HTMLElement | null) => {
-                          if (node) cardRefs.current.set(slot.card.id, node)
-                          else cardRefs.current.delete(slot.card.id)
-                        }}
-                        tabIndex={0}
-                        role="button"
-                        aria-roledescription="tarjeta arrastrable"
-                        aria-grabbed={keyboard?.cardId === slot.card.id}
-                        onPointerDown={(event) => beginDrag(event, slot.card.id, column.id)}
-                        onKeyDown={(event) =>
-                          onCardKeyDown(event, slot.card.id, column.id, slot.index)
-                        }
-                        className={cn(
-                          'bg-paper-elevated border-rule text-ink cursor-grab touch-none rounded-md border p-3 text-left select-none',
-                          'ease-out-quiet transition-colors duration-150',
-                          'hover:border-ink-faint',
-                          'focus-visible:outline-accent focus-visible:outline-2 focus-visible:outline-offset-2',
-                          keyboard?.cardId === slot.card.id &&
-                            'outline-accent outline-2 outline-offset-2',
-                        )}
-                      >
-                        {renderCard(slot.card)}
-                      </motion.article>
-                    ),
+                {slots(cards, isTarget && droppable ? active.index : null, held).map((slot) =>
+                  slot.kind === 'placeholder' ? (
+                    <motion.div
+                      key="kanban-placeholder"
+                      layout
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: drag?.height ?? 0, opacity: 1 }}
+                      transition={spring}
+                      aria-hidden="true"
+                      className="board-place"
+                    />
+                  ) : (
+                    <motion.div
+                      key={slot.card.id}
+                      layout
+                      layoutId={slot.card.id}
+                      transition={spring}
+                      ref={(node: HTMLElement | null) => {
+                        if (node) cardRefs.current.set(slot.card.id, node)
+                        else cardRefs.current.delete(slot.card.id)
+                      }}
+                      tabIndex={0}
+                      role="button"
+                      aria-roledescription="tarjeta arrastrable"
+                      data-held={keyboard?.cardId === slot.card.id || undefined}
+                      onPointerDown={(event) => beginDrag(event, slot.card.id, column.id)}
+                      onKeyDown={(event) =>
+                        onCardKeyDown(event, slot.card.id, column.id, slot.index)
+                      }
+                      onBlur={(event) => {
+                        // Tab, or a click on something else, with a card in hand: put it back.
+                        if (keyboard?.cardId === slot.card.id && event.relatedTarget)
+                          setKeyboard(null)
+                      }}
+                      className="board-card"
+                    >
+                      {renderCard(slot.card)}
+                    </motion.div>
+                  ),
                 )}
               </div>
             </section>
@@ -598,7 +690,7 @@ export function KanbanBoard<T extends KanbanCard>({
       {rail.ratio < 1 ? (
         <div
           ref={railRef}
-          className="bg-rule-soft relative h-1.5 w-full overflow-hidden rounded-md"
+          className="bg-fill-strong rounded-pill relative mt-1 h-1.5 w-full overflow-hidden"
         >
           <div
             role="presentation"
@@ -606,7 +698,7 @@ export function KanbanBoard<T extends KanbanCard>({
             onPointerMove={onRailPointerMove}
             onPointerUp={endRailDrag}
             onPointerCancel={endRailDrag}
-            className="bg-rule hover:bg-ink-faint rail-thumb absolute inset-y-0 cursor-grab rounded-md transition-colors duration-150"
+            className="bg-ink-faint hover:bg-ink-muted rail-thumb rounded-pill absolute inset-y-0 cursor-grab transition-colors"
             style={
               {
                 '--rail-width': `${Math.max(rail.ratio * 100, 8)}%`,
@@ -617,7 +709,7 @@ export function KanbanBoard<T extends KanbanCard>({
         </div>
       ) : null}
 
-      {/* The floating card. The one place in this design system with a real shadow. */}
+      {/* The card in hand: off the page, so it has a surface and a shadow of its own. */}
       <AnimatePresence>
         {drag && draggedCard ? (
           <motion.div
@@ -628,7 +720,7 @@ export function KanbanBoard<T extends KanbanCard>({
             transition={{ duration }}
             aria-hidden="true"
             style={{ x, y, width: drag.width }}
-            className="bg-paper-elevated border-rule text-ink shadow-overlay pointer-events-none fixed top-0 left-0 z-50 cursor-grabbing rounded-md border p-3"
+            className="board-card board-card-floating"
           >
             {renderCard(draggedCard)}
           </motion.div>
@@ -655,22 +747,28 @@ function maskFor({ start, end }: { start: boolean; end: boolean }): string | und
   return `linear-gradient(to right, ${from}, ${to})`
 }
 
-/** How many cards a column would hold with the carried one taken out. */
+/** How many cards a column holds with the carried one taken out: its last free place. */
 function sizeWithout<T extends KanbanCard>(
   column: KanbanColumn<T> | undefined,
   cardId: string,
 ): number {
   if (!column) return 0
-  return Math.max(column.cards.filter((c) => c.id !== cardId).length - 1, 0)
+  return column.cards.filter((c) => c.id !== cardId).length
 }
 
 type Slot<T> = { kind: 'card'; card: T; index: number } | { kind: 'placeholder' }
 
-function slotsWithPlaceholder<T extends KanbanCard>(cards: T[], at: number | null): Slot<T>[] {
-  const slots: Slot<T>[] = cards.map((card, index) => ({ kind: 'card', card, index }))
-  if (at === null) return slots
-  slots.splice(clamp(at, 0, slots.length), 0, { kind: 'placeholder' })
-  return slots
+/**
+ * A column's rows with a place opened at `at`: empty for a card under the pointer, which
+ * floats, and with the card itself (`held`) for one moved with the keyboard, which has to
+ * stay on the page to keep the focus.
+ */
+function slots<T extends KanbanCard>(cards: T[], at: number | null, held: T | null): Slot<T>[] {
+  const rows: Slot<T>[] = cards.map((card, index) => ({ kind: 'card', card, index }))
+  if (at === null) return rows
+  const index = clamp(at, 0, rows.length)
+  rows.splice(index, 0, held ? { kind: 'card', card: held, index } : { kind: 'placeholder' })
+  return rows
 }
 
 /** A drop back onto the slot the card came from is not a move. */

@@ -8,6 +8,22 @@
     & #contenido {
       view-transition-name: page;
     }
+    /* A named page is painted over whatever has no name: what floats keeps its place. */
+    & .phone-top {
+      view-transition-name: phone-top;
+    }
+    & .phone-tabs {
+      view-transition-name: phone-tabs;
+    }
+    & .phone-add {
+      view-transition-name: phone-add;
+    }
+    & .bottom-toast {
+      view-transition-name: toast;
+    }
+    & .rail-toggle:not(.rail *) {
+      view-transition-name: rail-toggle;
+    }
   }
   ::view-transition {
     pointer-events: none;

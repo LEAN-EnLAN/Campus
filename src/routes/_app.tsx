@@ -1,5 +1,11 @@
-import { createFileRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import {
+  createFileRoute,
+  Outlet,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 
 import { AcademicShell } from '@/components/academic-shell'
 import type { AccountIdentity } from '@/components/account-menu'
@@ -10,15 +16,17 @@ import {
 } from '@/components/quick-capture'
 import { APP_KEYS, NAV, titleForPath } from '@/components/nav-model'
 import { ToastProvider, useToast } from '@/components/toast'
+import { closeTopLayer, isCovered, useAnyLayer } from '@/components/ui/layers'
 import { FeedbackDialog } from '@/features/account/feedback-dialog'
+import { askAssistant, useAsked } from '@/features/assistant/ask'
 import { AssistantPanel } from '@/features/assistant/assistant-panel'
+import { useAssistantSettings } from '@/features/assistant/storage'
 import { feedbackAvailable } from '@/features/account/feedback-channel'
+import { BlockWatch, useBlockMark } from '@/features/study/block-watch'
 import { useAgents } from '@/features/study/use-agents'
 import { SearchPalette } from '@/features/search/search-palette'
 import { InstallOfferBanner } from '@/features/install/install-offer-banner'
-import { parseCapture } from '@/domain/capture-intake'
-import { localDay } from '@/domain/search'
-import { combineDue, parseDateInput, parseTimeInput } from '@/features/items/date-input'
+import { heardItem } from '@/features/items/heard-item'
 import { useAcademicPlan } from '@/features/academic/queries'
 import { useRequiresAccount } from '@/lib/runtime/identity'
 import { useBackend } from '@/lib/backends/context'
@@ -48,8 +56,56 @@ function AppLayout() {
 }
 
 /** `/courses/<id>` → `<id>`; anywhere else, nothing. */
+/** What they answered to "¿Cómo te llamás?". The session carries it as anything at all. */
+function givenName(metadata: Record<string, unknown> | undefined): string | null {
+  const name = metadata?.['display_name']
+  return typeof name === 'string' ? name : null
+}
+
 function courseIdOf(pathname: string): string | null {
   return /^\/courses\/([^/]+)/.exec(pathname)?.[1] ?? null
+}
+
+const TalkNotice = lazy(() =>
+  import('@/features/learn/talk-notice').then(
+    (m) => ({ default: m.TalkNotice }),
+    // A notice that does not load is not worth the whole app.
+    () => ({ default: () => null }),
+  ),
+)
+
+/**
+ * Back, with a dialog open, closes the dialog and the page under it stays. It is only
+ * listening while there is one.
+ */
+function BackClosesDialogs() {
+  const { history } = useRouter()
+  const covered = useAnyLayer()
+  useEffect(() => {
+    if (!covered) return
+    return history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ action }) => {
+        if (action === 'PUSH' || action === 'REPLACE') return false
+        // Any other jump takes the page with it, and the dialog leaves too.
+        return closeTopLayer() && action === 'BACK'
+      },
+    })
+  }, [covered, history])
+  return null
+}
+
+/**
+ * A change of screen whose animation the browser skipped (the window was resized, or
+ * hidden) did change the screen: it is not an error. The router leaves that promise loose.
+ */
+function hushSkippedTransition(event: PromiseRejectionEvent) {
+  const reason: unknown = event.reason
+  if (
+    reason instanceof DOMException &&
+    /view transition|transition was (skipped|aborted)/i.test(reason.message)
+  )
+    event.preventDefault()
 }
 
 function AppFrame() {
@@ -67,30 +123,68 @@ function AppFrame() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  /** What was asked on Hoy, when who answers does it in the panel. */
+  const [asked, setAsked] = useState<{ text: string } | null>(null)
+  useAsked((text) => {
+    setAsked({ text })
+    setAssistantOpen(true)
+  })
   // A date the assistant proposed: Quick capture opens on it, nothing is saved yet.
   const [capturePrefill, setCapturePrefill] = useState<QuickCaptureInitialValues | null>(null)
   const backend = useBackend()
   const agents = useAgents()
+  const byKey = useAssistantSettings() !== null
   // Where Claude Code or Codex answer, there is one conversation and it is on Hoy.
   const ownAgent = workspace.vaultId !== undefined && agents.agent !== null
+  // The search box and the agent give way to each other. Any other dialog is somebody
+  // halfway through something: nothing opens over it, and the page under it stays.
+  const giveWay = useCallback(() => {
+    if (!searchOpen && !assistantOpen && isCovered()) return false
+    setSearchOpen(false)
+    setAssistantOpen(false)
+    return true
+  }, [searchOpen, assistantOpen])
+  const openSearch = useCallback(() => {
+    if (giveWay()) setSearchOpen(true)
+  }, [giveWay])
+  const openCapture = useCallback(() => {
+    if (giveWay()) setCaptureOpen(true)
+  }, [giveWay])
   const openAssistant = useCallback(() => {
+    if (!giveWay()) return
     if (!ownAgent) return setAssistantOpen(true)
     void Promise.resolve(navigate({ to: '/today' })).then(() =>
       document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus(),
     )
-  }, [ownAgent, navigate])
+  }, [giveWay, ownAgent, navigate])
+
+  // Ajustes opens from the dock with no neighbour to hover first: have it ready.
+  const router = useRouter()
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void router.preloadRoute({ to: '/settings' }).catch(() => {})
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [router])
+
+  useEffect(() => {
+    window.addEventListener('unhandledrejection', hushSkippedTransition)
+    return () => window.removeEventListener('unhandledrejection', hushSkippedTransition)
+  }, [])
 
   const plan = useAcademicPlan()
   const courseId = courseIdOf(pathname)
   useDocumentTitle(
     titleForPath(pathname, courseId ? (plan.subjectById.get(courseId)?.name ?? null) : null),
   )
+  const blockMark = useBlockMark()
   const itemsQuery = useAcademicItems()
   const resourcesQuery = useResources()
   const createItem = useCreateAcademicItem()
 
   useEffect(() => {
-    if (requiresAccount && !loading && !session) void navigate({ to: '/login' })
+    if (requiresAccount && !loading && !session)
+      void navigate({ to: '/login', search: { modo: 'entrar' } })
   }, [requiresAccount, loading, session, navigate])
 
   // A student with no academic context has nothing to look at here. Routing that
@@ -110,12 +204,12 @@ function AppFrame() {
     // a plan. Bouncing /vault through onboarding would tell a student their
     // own files are gated behind picking a university.
     if (window.location.pathname.startsWith('/vault')) return
-    // With a study plan on this device the first thing is studying: the carrera is
-    // chosen from Carrera, whenever the student wants its correlativas.
-    if (backend.study) return
+    // On a computer of their own the first thing is studying: the carrera is chosen from
+    // Carrera, whenever the student wants its correlativas.
+    if (!requiresAccount) return
     void navigate({ to: '/onboarding' })
   }, [
-    backend.study,
+    requiresAccount,
     loading,
     session,
     plan.contextSettled,
@@ -127,6 +221,8 @@ function AppFrame() {
   // Search uses the familiar command palette shortcut; capture has its own.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      // Whoever has the focus had a use for it: ⌘K over words of a note is a link.
+      if (event.defaultPrevented) return
       const target = event.target as HTMLElement | null
       const typing =
         target?.tagName === 'INPUT' ||
@@ -136,13 +232,13 @@ function AppFrame() {
 
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setSearchOpen(true)
+        openSearch()
         return
       }
       const section = APP_KEYS && event.metaKey ? NAV[Number(event.key) - 1] : undefined
       if (section) {
         event.preventDefault()
-        void navigate({ to: section.to })
+        if (giveWay()) void navigate({ to: section.to })
         return
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
@@ -152,18 +248,18 @@ function AppFrame() {
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n' && !typing) {
         event.preventDefault()
-        setCaptureOpen(true)
+        openCapture()
         return
       }
-      if (event.key === '/' && !typing && !captureOpen) {
+      if (event.key === '/' && !typing) {
         event.preventDefault()
-        setSearchOpen(true)
+        openSearch()
       }
     }
 
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [captureOpen, openAssistant, navigate])
+  }, [giveWay, openSearch, openCapture, openAssistant, navigate])
 
   if (loading) {
     return (
@@ -196,14 +292,8 @@ function AppFrame() {
   /** Agregar, opened on what was typed in the search box. */
   function captureText(text: string) {
     if (text) {
-      const heard = parseCapture(text, localDay(new Date().toISOString()), plan.views)
-      const day = heard.day?.split('-').reverse().join('/') ?? ''
-      setCapturePrefill({
-        title: heard.title || text,
-        kind: heard.kind,
-        curriculumSubjectId: heard.subject?.id ?? null,
-        dueAt: combineDue(parseDateInput(day), parseTimeInput(heard.time ?? '')),
-      })
+      const { heard, values } = heardItem(text, new Date(), plan.views)
+      setCapturePrefill({ ...values, kind: heard.kind })
     }
     setCaptureOpen(true)
   }
@@ -211,7 +301,11 @@ function AppFrame() {
   // Same reading as Settings: a folder means Local (no account), otherwise Cloud.
   const identity: AccountIdentity = workspace.folder
     ? { kind: 'local', folderName: workspace.folder.name }
-    : { kind: 'cloud', email: session?.user.email ?? null }
+    : {
+        kind: 'cloud',
+        email: session?.user.email ?? null,
+        name: givenName(session?.user.user_metadata),
+      }
 
   async function handleSignOut() {
     const error = await signOut.signOut()
@@ -228,14 +322,20 @@ function AppFrame() {
           onSignOut: requiresAccount && session ? () => void handleSignOut() : undefined,
           signingOut: signOut.pending,
         }}
-        onQuickCapture={() => setCaptureOpen(true)}
-        onSearch={() => setSearchOpen(true)}
+        onQuickCapture={openCapture}
+        onSearch={openSearch}
         onAssistant={openAssistant}
+        todayMark={blockMark}
       >
+        <BackClosesDialogs />
+        <BlockWatch />
         {/* On Hoy only, the screen a visit starts on; from the second visit on,
             when the browser can install. See install-offer.ts. */}
         {pathname === '/today' ? <InstallOfferBanner /> : null}
         <Outlet />
+        <Suspense>
+          <TalkNotice />
+        </Suspense>
       </AcademicShell>
 
       <QuickCapture
@@ -257,6 +357,7 @@ function AppFrame() {
       <AssistantPanel
         open={assistantOpen}
         onOpenChange={setAssistantOpen}
+        asked={asked}
         onProposeItem={(proposal) => {
           setAssistantOpen(false)
           setCapturePrefill({
@@ -279,10 +380,14 @@ function AppFrame() {
         resources={resourcesQuery.data ?? []}
         prerequisitesKnown={plan.prerequisitesKnown}
         onCapture={captureText}
+        onAssistant={openAssistant}
+        hasAccount={requiresAccount || Boolean(backend.account)}
         onAsk={
           ownAgent
             ? (pregunta) => void navigate({ to: '/today', search: { pregunta } })
-            : undefined
+            : byKey
+              ? askAssistant
+              : undefined
         }
       />
     </>

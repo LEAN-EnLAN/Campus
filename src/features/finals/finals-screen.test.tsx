@@ -154,6 +154,14 @@ describe('Finales', () => {
     )
   })
 
+  it('does not call a final unbooked when the dates could not be read', async () => {
+    const { backend } = backendFor(store())
+    backend.items.list = () => Promise.reject(new Error('sin red'))
+    await renderScreen(<FinalsScreen />, backend)
+    expect(await screen.findByRole('button', { name: /Reintentar|Probar/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Agendar final/ })).toBeNull()
+  })
+
   it('explains itself when there are no regularizadas', async () => {
     const s = store()
     s.states = [state('am1', 'passed'), state('alg', 'in_progress')]

@@ -84,7 +84,7 @@ export function campusVaultPlugin(): Plugin {
               method: req.method ?? 'GET',
               url: req.url ?? '',
               headers: req.headers as Record<string, string | string[] | undefined>,
-              body: Buffer.concat(chunks).toString('utf8'),
+              body: Buffer.concat(chunks),
             },
             sessions,
             { allowedOrigins, token },
@@ -93,7 +93,7 @@ export function campusVaultPlugin(): Plugin {
               res.statusCode = response.status
               for (const [key, value] of Object.entries(response.headers))
                 res.setHeader(key, value)
-              res.end(response.body)
+              res.end(response.bytes ?? response.body)
             },
             () => {
               // Unexpected handler failures must finish the request without

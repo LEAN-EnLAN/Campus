@@ -1,11 +1,20 @@
+import { Link } from '@tanstack/react-router'
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ErrorState, LoadingRows } from '@/components/empty-state'
 import { FocusOrb, type FocusOrbState } from '@/components/art/focus-orb'
+import { ArtIcon } from '@/components/art/icon'
 import { GlassFill } from '@/components/glass/glass'
-import { QuickCapture, type QuickCaptureValues } from '@/components/quick-capture'
+import {
+  QuickCapture,
+  type QuickCaptureInitialValues,
+  type QuickCaptureValues,
+} from '@/components/quick-capture'
 import { Button } from '@/components/ui/button'
+import { dateSentence } from '@/domain/capture-intake'
 import { dayMessage, durationLabel, greetingAt } from '@/domain/day-message'
+import { byDue, isDue, type LessonRecord } from '@/domain/lesson'
 import {
   addGoal,
   addSession,
@@ -23,6 +32,7 @@ import {
 import { exampleDate, looksLikeGoal, matchSubject, parseIntake } from '@/domain/study-intake'
 import { methodFor } from '@/domain/study-methods'
 import {
+  amountAfter,
   formatQuota,
   goalToday,
   orderGoals,
@@ -34,24 +44,31 @@ import {
   type Replan,
   type StudyGoal,
 } from '@/domain/study-plan'
+import { localDay } from '@/domain/search'
+import { unitFor } from '@/domain/study-text'
+import { parseTaking } from '@/domain/taking-intake'
 import type { AcademicItem } from '@/domain/types'
 import { useToast } from '@/components/toast'
 import { useAcademicPlan } from '@/features/academic/queries'
 import { AgendaLists } from '@/features/items/agenda-lists'
+import { heardItem } from '@/features/items/heard-item'
 import { useAcademicItems, useCreateAcademicItem } from '@/features/items/queries'
 import { buildToday } from '@/features/items/today-model'
 import { useSharedCapture } from '@/features/items/use-shared-capture'
 import { useRadar } from '@/features/radar/use-radar'
+import { bringPlan, broughtPlan } from '@/lib/demo/brought-plan'
 import { morph } from '@/lib/motion/morph'
+import { useRequiresAccount } from '@/lib/runtime/identity'
 import { useTheme } from '@/lib/theme/theme-context'
-import { plural } from '@/lib/text/plural'
+import { countLabel, plural } from '@/lib/text/plural'
 
 import { agentContext } from './agent-context'
 import { AskBox } from './ask-box'
 import { BlockReview } from './block-review'
 import { FirstRun } from './first-run'
+import { HeardDate, HeardTaking, type HeardWay } from './heard'
 import { PlanCard, type PlanDraft } from './plan-card'
-import { clock, studiedMs, useBlock } from './use-block'
+import { clock, studiedMs, useBlock, type Block } from './use-block'
 import { useStudy } from './use-study'
 
 const ORB = '.hoy-orb .art-orb'
@@ -81,12 +98,17 @@ export function TodayScreen({
   const toast = useToast()
   const block = useBlock()
   const [captureOpen, setCaptureOpen] = useState(false)
+  /** The form open on a sentence of the box, to change what was understood. */
+  const [prefill, setPrefill] = useState<QuickCaptureInitialValues | null>(null)
+  /** What was said of a block that could not be written down: it is asked again with it. */
+  const [refused, setRefused] = useState<{ startedAt: string; amount: number } | null>(null)
   const [draft, setDraft] = useState(question)
   const [proposal, setProposal] = useState<PlanDraft | null>(null)
   const [editing, setEditing] = useState<StudyGoal | null>(null)
   const [chosenGoal, setChosenGoal] = useState<string | null>(null)
 
   const items = itemsQuery.data ?? NO_ITEMS
+  const requiresAccount = useRequiresAccount()
   const radar = useRadar({
     items,
     subjects: plan.views,
@@ -96,7 +118,8 @@ export function TodayScreen({
   // A link someone shared (`/add`) opens the capture form here, prefilled.
   const shared = useSharedCapture({
     subjects: plan.views,
-    ready: !plan.isLoading && (plan.hasContext || study.available),
+    // With an account and no carrera yet, the way is to choosing one: it waits.
+    ready: !plan.isLoading && (plan.hasContext || !requiresAccount),
   })
 
   const { goals, sessions, preferences } = study.data
@@ -105,13 +128,20 @@ export function TodayScreen({
   const night = preferences.part === 'night'
   const [one, many] = night ? ['noche', 'noches'] : ['día', 'días']
 
+  const { bringBack } = block
+  useEffect(() => bringBack(goals.map((g) => g.id)), [bringBack, goals, block.block])
+
+  // A block of another folder goes on there: here there is no plan to show it on.
+  const sitting = goals.some((g) => g.id === block.block?.goalId) ? block.block : null
+  const phase = sitting?.phase ?? null
+  const inBlock = phase === 'break' ? null : (sitting?.goalId ?? null)
   const list = orderGoals(
     goals
-      .filter((g) => !g.archived)
+      .filter((g) => !g.archived || g.id === inBlock)
       .map((g) => goalToday(g, sessions, today))
-      .filter((g) => g.state !== 'finished' || g.doneToday > 0),
+      .filter((g) => g.state !== 'finished' || g.doneToday > 0 || g.goal.id === inBlock),
   )
-  const activeId = block.block?.goalId ?? chosenGoal
+  const activeId = inBlock ?? chosenGoal ?? sitting?.goalId
   const current = list.find((g) => g.goal.id === activeId) ?? list[0] ?? null
   const others = list.filter((g) => g !== current)
   const edge = studyEdge(sessions)
@@ -125,15 +155,18 @@ export function TodayScreen({
       ? current.left
       : amountPerBlock(sessions, current.goal.id, current.left, edge)
 
-  const phase = block.block?.phase ?? null
-
-  // Each step replaces the last one in place: start it from its top.
+  // Each step replaces the last one in place: start it from its top, and if what had the
+  // focus went with it, from what the step is about.
   const step = `${phase}-${proposal || editing ? 'card' : ''}`
   const lastStep = useRef(step)
   useEffect(() => {
     if (lastStep.current === step) return
     lastStep.current = step
     window.scrollTo({ top: 0 })
+    if (document.activeElement && document.activeElement !== document.body) return
+    document
+      .querySelector<HTMLElement>('#hoy-number, .hoy .composer textarea')
+      ?.focus({ preventScroll: true })
   }, [step])
   const focusing = phase === 'running' || phase === 'paused'
   const night14 = recentNights(sessions, today)
@@ -144,15 +177,17 @@ export function TodayScreen({
   )
 
   const agenda = buildToday(items, now)
+  // The first one is the one that gets said: what is today goes before what already passed.
   const pressing = [
-    ...agenda.overdue.map((e) => ({ title: e.item.title, daysLeft: -1 })),
     ...agenda.today.map((e) => ({ title: e.item.title, daysLeft: 0 })),
+    ...agenda.overdue.map((e) => ({ title: e.item.title, daysLeft: -1 })),
     ...agenda.upcoming.map((e) => ({ title: e.item.title, daysLeft: e.daysLeft })),
   ].filter((e) => e.daysLeft <= 3)
   const message = dayMessage({
     now,
     slots: preferences.week,
     travel: preferences.travel,
+    startsAt: preferences.hours?.from,
     left:
       current && current.left > 0 ? { amount: current.left, unit: current.goal.unit } : null,
     cushion: list.length > 0 ? Math.min(...list.map((g) => g.cushion)) : null,
@@ -166,7 +201,7 @@ export function TodayScreen({
   const usual = usualNight(sessions)
 
   function submit(text: string): boolean {
-    if (!study.available || !looksLikeGoal(text, today)) return false
+    if (!looksLikeGoal(text, today)) return false
     const intake = parseIntake(text, today)
     const subject = matchSubject(intake.title, plan.views)
     setEditing(null)
@@ -177,16 +212,53 @@ export function TodayScreen({
       dueOn: intake.dueOn,
       subjectId: subject?.id ?? null,
     })
-    setDraft('')
     return true
   }
 
-  function saveBlock(amount: number, feeling: BlockFeeling) {
-    const b = block.block
+  /** A date or the subjects of the term, said in the box: shown before anything is saved. */
+  function confirm(text: string, way: HeardWay) {
+    const sentence = dateSentence(text, localDay(now.toISOString()))
+    if (sentence !== null) {
+      const { heard, values } = heardItem(sentence, now, plan.views)
+      return (
+        <HeardDate
+          key={text}
+          heard={heard}
+          title={values.title}
+          onAdd={async () => {
+            try {
+              await createItem.mutateAsync(values)
+              return true
+            } catch {
+              toast.show({ tone: 'error', message: 'No pudimos guardarlo. Probá de nuevo.' })
+              return false
+            }
+          }}
+          onEdit={() => {
+            way.close()
+            setPrefill(values)
+            openCapture()
+          }}
+          way={way}
+        />
+      )
+    }
+    const taking = parseTaking(text, plan.views)
+    return taking && <HeardTaking key={text} taking={taking} way={way} />
+  }
+
+  function startBlock(goalId: string) {
+    setChosenGoal(goalId)
+    morph(ORB, () => block.start(goalId, blockMinutes))
+  }
+
+  async function saveBlock(amount: number, feeling: BlockFeeling) {
+    const b = sitting
     if (!b || b.phase !== 'asking') return
     const minutes = Math.max(1, Math.round(b.doneMs / 60_000))
     const session = {
-      id: crypto.randomUUID(),
+      // The same block is always the same session, however many times it is sent.
+      id: `${b.goalId}@${b.startedAt}`,
       goalId: b.goalId,
       day: studyDayOf(new Date(b.startedAt)),
       startedAt: b.startedAt,
@@ -194,7 +266,19 @@ export function TodayScreen({
       amount,
       feeling,
     }
-    void study.change(addSession(session))
+    const saved = study.change(addSession(session))
+    const goal = list.find((g) => g.goal.id === b.goalId)
+    const blocksToday = sessions.filter((s) => s.day === session.day).length + 1
+    if (goal && goal.left - amount > 0) block.rest(b.goalId, breakAfter(minutes, blocksToday))
+    else {
+      block.clear()
+      setChosenGoal(null)
+    }
+    // It moves on at once, and comes back to the question if the folder refused it.
+    if (!(await saved)) {
+      setRefused({ startedAt: b.startedAt, amount })
+      return block.restore(b)
+    }
     toast.show({
       message: `Anotado: ${amount} en ${minutes} min.`,
       action: {
@@ -202,10 +286,6 @@ export function TodayScreen({
         onAction: () => void study.change(removeSession(session.id)),
       },
     })
-    const goal = list.find((g) => g.goal.id === b.goalId)
-    const blocksToday = sessions.filter((s) => s.day === session.day).length + 1
-    if (goal && goal.left - amount > 0) block.rest(b.goalId, breakAfter(minutes, blocksToday))
-    else block.clear()
   }
 
   function replan(goal: StudyGoal, option: Replan) {
@@ -216,6 +296,9 @@ export function TodayScreen({
     try {
       await createItem.mutateAsync(values)
       setCaptureOpen(false)
+      // What was typed in the box is a date now.
+      if (prefill) setDraft('')
+      setPrefill(null)
       if (shared.open) shared.saved()
     } catch {
       // Keep the student's draft open; the mutation error appears in the form.
@@ -232,9 +315,11 @@ export function TodayScreen({
       open={captureOpen || shared.open}
       onOpenChange={(open) => {
         setCaptureOpen(open)
-        if (!open) shared.dismiss()
+        if (open) return
+        setPrefill(null)
+        shared.dismiss()
       }}
-      initialValues={shared.initialValues}
+      initialValues={prefill ?? shared.initialValues}
       subjects={plan.views}
       items={items}
       onSubmit={handleCapture}
@@ -244,15 +329,26 @@ export function TodayScreen({
   )
 
   if (study.isLoading) return <LoadingRows rows={5} />
-  if (study.error) return <ErrorState error={study.error} />
+  if (study.error) return <ErrorState error={study.error} onRetry={study.refetch} />
 
-  if (study.available && !preferences.ready) {
+  if (!preferences.ready) {
     return (
       <>
         <FirstRun
           preferences={preferences}
           onDone={(change) => {
-            void study.change(setPreferences(change))
+            const brought = broughtPlan(today)
+            const own = brought && {
+              ...brought,
+              id: crypto.randomUUID(),
+              subjectId: null,
+              createdAt: new Date().toISOString(),
+            }
+            bringPlan(null)
+            void study.change((data) => {
+              const next = setPreferences(change)(data)
+              return own && next.goals.length === 0 ? addGoal(own)(next) : next
+            })
             // Nobody wants a white screen at midnight. Only if they never chose.
             if (change.part === 'night' && theme.preference === 'system')
               theme.setPreference('dark')
@@ -263,8 +359,12 @@ export function TodayScreen({
     )
   }
 
-  const simple = study.available && preferences.simple
+  const simple = preferences.simple
   const quiet = simple || focusing || phase === 'asking'
+  const how =
+    phase === 'break'
+      ? 'Parate un rato.'
+      : current && howLine({ current, today, estimate, oneGo, one, many })
 
   return (
     <div className="hoy" data-focus={focusing || undefined} data-simple={simple || undefined}>
@@ -273,17 +373,16 @@ export function TodayScreen({
           <p className="hoy-greeting display">
             {greetingAt(now)} <small>{dayFormat.format(now).replace(',', '')}</small>
           </p>
-          {message.text && phase === null && !focusing ? (
+          {message.text && phase === null ? (
             <p className="hoy-message" data-rest={message.rest || undefined}>
               {message.text}
             </p>
           ) : null}
         </div>
-        {study.available && !focusing ? (
+        {!focusing ? (
           <button
             type="button"
             className="quiet-link"
-            aria-pressed={preferences.simple}
             onClick={() => void study.change(setPreferences({ simple: !preferences.simple }))}
           >
             {preferences.simple ? 'Ver todo' : 'Modo simple'}
@@ -291,17 +390,21 @@ export function TodayScreen({
         ) : null}
       </header>
 
-      {phase === 'asking' && current && block.block?.phase === 'asking' ? (
+      {sitting?.phase === 'asking' && current ? (
         <BlockReview
-          key={block.block.startedAt}
-          minutes={Math.max(1, Math.round(block.block.doneMs / 60_000))}
+          key={sitting.startedAt}
+          minutes={Math.max(1, Math.round(sitting.doneMs / 60_000))}
           unit={current.goal.unit}
-          suggested={Math.min(
-            current.left || current.remaining,
-            perBlock ?? Math.max(1, Math.round((current.left || current.quota) / 2)),
-          )}
+          suggested={
+            refused?.startedAt === sitting.startedAt
+              ? refused.amount
+              : Math.min(
+                  current.left || current.remaining,
+                  perBlock ?? Math.max(1, Math.round((current.left || current.quota) / 2)),
+                )
+          }
           max={current.remaining}
-          onSave={saveBlock}
+          onSave={(amount, feeling) => void saveBlock(amount, feeling)}
           onDiscard={block.clear}
         />
       ) : current && !proposal && !editing ? (
@@ -309,31 +412,30 @@ export function TodayScreen({
           className={focusing ? 'hoy-hero' : 'hoy-hero glass'}
           aria-labelledby="hoy-number"
         >
-          {focusing ? null : <GlassFill clear />}
+          {focusing ? null : <GlassFill />}
           <div className="hoy-say">
             <HeroNumber
               current={current}
+              today={today}
               night={night}
               allDone={list.every((g) => g.left === 0)}
             />
             {focusing ? (
               <p className="hoy-method-now">{method.now}</p>
-            ) : (
-              <p className="hoy-how">
-                {phase === 'break'
-                  ? 'Parate un rato.'
-                  : howLine({ current, estimate, oneGo, one, many })}
-              </p>
-            )}
+            ) : how ? (
+              <p className="hoy-how">{how}</p>
+            ) : null}
           </div>
           <div className="hoy-orb">
             <Orb
-              block={block}
+              block={sitting}
+              now={block.now}
               edge={blockMinutes}
               left={current.left}
               target={current.target}
               doneToday={current.doneToday}
-              onStart={() => morph(ORB, () => block.start(current.goal.id, blockMinutes))}
+              onStart={() => startBlock(current.goal.id)}
+              onToggle={block.toggle}
             />
             {focusing ? (
               <Button variant="ghost" onClick={() => morph(ORB, block.finish)}>
@@ -344,14 +446,8 @@ export function TodayScreen({
         </section>
       ) : !proposal && !editing ? (
         <section className="hoy-empty">
-          <h1 className="display">{study.available ? '¿Qué tenés que estudiar?' : 'Hoy'}</h1>
-          {study.available ? (
-            <>
-              <Examples today={today} onPick={(text) => submit(text)} />
-            </>
-          ) : (
-            <p>Los planes de estudio están en la app, con tu carpeta.</p>
-          )}
+          <h1 className="display">¿Qué tenés que estudiar?</h1>
+          <Examples today={today} onPick={(text) => submit(text)} />
         </section>
       ) : null}
 
@@ -359,7 +455,9 @@ export function TodayScreen({
       !quiet &&
       !proposal &&
       !editing &&
-      (current.state === 'does-not-fit' || current.state === 'past-due') ? (
+      (current.state === 'does-not-fit' ||
+        // On the day itself there is nothing left to plan.
+        (current.state === 'past-due' && current.goal.dueOn < today)) ? (
         <ReplanCard
           current={current}
           one={one}
@@ -408,7 +506,10 @@ export function TodayScreen({
           onChange={setDraft}
           exampleDate={exampleDate(today)}
           onPlan={submit}
+          confirm={confirm}
+          hasDay={list.length > 0 || items.some((item) => item.status === 'open')}
           compact={simple}
+          autoFocus={question !== ''}
           context={() =>
             agentContext({
               now,
@@ -424,7 +525,8 @@ export function TodayScreen({
 
       {quiet ? null : (
         <div className="hoy-more">
-          {current && study.available ? (
+          <DueLessons lessons={study.data.lessons} today={today} />
+          {current ? (
             <section aria-labelledby="hoy-plans">
               <h2 id="hoy-plans" className="display">
                 Tus planes
@@ -472,7 +574,7 @@ export function TodayScreen({
             </section>
           ) : null}
 
-          {current && study.available ? (
+          {current ? (
             <section aria-labelledby="hoy-method" className="method pane">
               <h2 id="hoy-method" className="display">
                 {method.name}
@@ -513,38 +615,57 @@ export function TodayScreen({
   )
 }
 
+/** What was learned some days ago and is about to be forgotten. */
+function DueLessons({ lessons, today }: { lessons: readonly LessonRecord[]; today: string }) {
+  const due = byDue(lessons).filter((lesson) => isDue(lesson, today))
+  if (due.length === 0) return null
+  return (
+    <Link to="/aprender" className="hoy-due pane group">
+      <ArtIcon name="aprender" active />
+      <span>
+        Para repasar: <strong>{due.map((lesson) => lesson.topic).join(', ')}</strong>
+      </span>
+      <ArrowRight aria-hidden="true" />
+    </Link>
+  )
+}
+
 function HeroNumber({
   current,
+  today,
   night,
   allDone,
 }: {
   current: GoalToday
+  today: string
   night: boolean
   allDone: boolean
 }) {
   const { goal, left, target, doneToday, state, remaining } = current
-  if (state === 'finished')
+  const said =
+    state === 'finished'
+      ? `Terminaste ${goal.title}`
+      : state === 'past-due'
+        ? goal.dueOn === today
+          ? `Hoy es ${goal.title}`
+          : `Ya fue la fecha de ${goal.title}`
+        : left > 0
+          ? null
+          : allDone
+            ? 'Listo por hoy'
+            : `${goal.title}: listo`
+  // It takes the focus when the step before it leaves: see `step`.
+  if (said)
     return (
-      <h1 id="hoy-number" className="display hoy-word">
-        Terminaste {goal.title}
-      </h1>
-    )
-  if (state === 'past-due')
-    return (
-      <h1 id="hoy-number" className="display hoy-word">
-        Ya fue la fecha de {goal.title}
-      </h1>
-    )
-  if (left === 0)
-    return (
-      <h1 id="hoy-number" className="display hoy-word">
-        {allDone ? 'Listo por hoy' : `${goal.title}: listo`}
+      <h1 id="hoy-number" tabIndex={-1} className="display hoy-word">
+        {said}
       </h1>
     )
   return (
-    <h1 id="hoy-number" className="hoy-number">
+    <h1 id="hoy-number" tabIndex={-1} className="hoy-number">
       <span className="hoy-count display">
-        <span className="hoy-figure">{left}</span> {remaining === 1 ? 'última cosa' : goal.unit}
+        <span className="hoy-figure">{left}</span>{' '}
+        {remaining === 1 ? 'última cosa' : unitFor(left, goal.unit)}
       </span>{' '}
       <span className="hoy-of">
         de {goal.title}
@@ -561,68 +682,79 @@ function HeroNumber({
 /** One breath: how long it takes, unless the ball already says so, and what is to spare. */
 function howLine({
   current,
+  today,
   estimate,
   oneGo,
   one,
   many,
 }: {
   current: GoalToday
+  today: string
   estimate: { minutes: number } | null
   oneGo: boolean
   one: string
   many: string
 }): string | null {
-  const { state, cushion, left, quota, goal, remaining } = current
+  const { state, cushion, left, goal, remaining } = current
   if (state === 'finished') return `${goal.total} de ${goal.total}`
-  if (state === 'past-due') return `Quedaron ${remaining}`
-  if (left === 0) return `La próxima, ${formatQuota(quota)}`
+  if (state === 'past-due')
+    return goal.dueOn === today
+      ? `${plural(remaining, 'Queda', 'Quedan')} ${remaining}`
+      : `${plural(remaining, 'Quedó', 'Quedaron')} ${remaining}`
+  if (left === 0) {
+    const next = amountAfter(goal, current.done)
+    return `La próxima, ${next} ${unitFor(next, goal.unit)}`
+  }
   const time = estimate ? durationLabel(estimate.minutes) : `Hasta el ${shortDate(goal.dueOn)}`
   const spare =
     cushion < 0
       ? null
       : cushion === 0
         ? 'sin margen'
-        : `te sobran ${cushion} ${plural(cushion, one, many)}`
+        : `${plural(cushion, 'te sobra', 'te sobran')} ${cushion} ${plural(cushion, one, many)}`
   const line = [oneGo ? null : time, spare].filter(Boolean).join(', ')
   return line ? line[0]!.toUpperCase() + line.slice(1) : null
 }
 
 function Orb({
-  block,
+  block: b,
+  now,
   edge,
   left,
   target,
   doneToday,
   onStart,
+  onToggle,
 }: {
-  block: ReturnType<typeof useBlock>
+  block: Block | null
+  now: number
   edge: number
   left: number
   target: number
   doneToday: number
   onStart: () => void
+  onToggle: () => void
 }) {
-  const b = block.block
   if (b?.phase === 'break') {
     return (
       <FocusOrb
         state="break"
-        progress={1 - (b.until - block.now) / b.totalMs}
-        value={clock(b.until - block.now)}
+        progress={1 - (b.until - now) / b.totalMs}
+        value={clock(b.until - now)}
         label="Seguir ya"
         onClick={onStart}
       />
     )
   }
   if (b?.phase === 'running' || b?.phase === 'paused') {
-    const done = studiedMs(b, block.now)
+    const done = studiedMs(b, now)
     return (
       <FocusOrb
         state={b.phase}
         progress={done / b.plannedMs}
         value={clock(b.plannedMs - done)}
         label={b.phase === 'running' ? 'Pausar' : 'Seguir'}
-        onClick={block.toggle}
+        onClick={onToggle}
       />
     )
   }
@@ -768,7 +900,8 @@ function Nights({ nights }: { nights: ReturnType<typeof recentNights> }) {
             style={{ '--level': `${(n.minutes / most) * 100}%` } as React.CSSProperties}
           />
           <span className="sr-only">
-            {shortDate(n.day)}: {n.studied ? `${n.minutes} minutos` : 'nada'}
+            {shortDate(n.day)}:{' '}
+            {n.studied ? countLabel(n.minutes, 'minuto', 'minutos') : 'nada'}
           </span>
         </li>
       ))}

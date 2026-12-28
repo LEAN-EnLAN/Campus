@@ -1,0 +1,16 @@
+/** One of everything, with the bars of LaTeX written once, as models do. */
+export const EVERYTHING = String.raw`root = Hoja([intro, grafico, tabla, pasos, lados, barras, lineas, tiempo, mapa, tarjetas, prueba, seguir])
+intro = Texto("La derivada mide **cuánto cambia** $f$ [1].")
+grafico = Funcion(["a*x^2 + b", "2*a*x"], -4, 4, [Perilla("a", 1, -3, 3), Perilla("b", 0, -5, 5)])
+tabla = Tabla(["Función", "Derivada"], [["$x^n$", "$n x^{n-1}$"], ["$\sen x$", "$\cos x$"], ["$e^x$", "$e^x$"]])
+pasos = Pasos([p1, p2])
+p1 = Paso("Derivá", "$$f'(x) = \frac{2}{3} x$$")
+p2 = Paso("Igualá a cero", "Da $x = 0$.")
+lados = Comparacion([Lado("Derivada", ["Es un número en cada punto", "Pendiente de la tangente"]), Lado("Integral", ["Es un área", "Suma de pedazos chicos"])])
+barras = Barras("Horas de cada unidad", ["Límites", "Derivadas", "Integrales"], [12, 20, 16], "h")
+lineas = Lineas("Aprobados por año", ["2021", "2022", "2023", "2024"], [Serie("Análisis", [41, 44, 52, 58]), Serie("Álgebra", [55, 51, 57, 61])])
+tiempo = LineaDeTiempo([Momento("1684", "Leibniz publica la notación"), Momento("1687", "Newton publica los Principia", "Con fluxiones."), Momento("1821", "Cauchy define el límite")])
+mapa = Mapa("Derivada", [Rama("Definición", ["Límite del cociente incremental", "Continuidad"]), Rama("Reglas", ["Cadena", "Producto"]), Rama("Usos", ["Máximos y mínimos"])])
+tarjetas = Tarjetas([Tarjeta("¿Derivada de $\ln x$?", "$\frac{1}{x}$"), Tarjeta("¿Regla de la cadena?", "$g'(f(x)) f'(x)$")])
+prueba = Prueba([Pregunta("¿Cuánto vale $f'(2)$ si $f = x^2$?", ["2", "4", "8"], 2, "$f'(x) = 2x$, así que da 4.")])
+seguir = Seguir(["¿Cómo se usa para optimizar?", "¿Y si no es continua?"])`

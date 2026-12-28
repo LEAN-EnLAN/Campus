@@ -193,6 +193,9 @@ export function CareerTree({
                           ? 'opens'
                           : undefined
                   const Icon = subjectIcon(s.name)
+                  const changed = imagined?.changed.has(id) ?? false
+                  // One they imagine losing may close itself: a tap still brings it back.
+                  const shut = imagined !== undefined && s.status === 'blocked' && !changed
                   return (
                     <li
                       key={id}
@@ -212,20 +215,22 @@ export function CareerTree({
                         data-status={s.status}
                         data-relation={relation}
                         data-opened={opened.has(id) ? '' : undefined}
-                        data-imagined={imagined?.changed.has(id) ? '' : undefined}
-                        aria-pressed={imagined ? imagined.changed.has(id) : picked === id}
-                        aria-disabled={(imagined && s.status === 'blocked') || undefined}
+                        data-imagined={changed ? '' : undefined}
+                        aria-pressed={imagined ? changed : picked === id}
+                        aria-disabled={shut || undefined}
                         onKeyDown={(event) => onKeyDown(event, id, c)}
                         onClick={(event) => {
                           if (!imagined) return setChosen(picked === id ? null : id)
-                          if (s.status === 'blocked') return refuse(event.currentTarget)
+                          if (shut) return refuse(event.currentTarget)
                           imagined.onPick(s)
                         }}
                       >
                         <span className="tree-disc">
                           <svg viewBox="0 0 48 48" aria-hidden="true" className="tree-ring">
                             <circle cx="24" cy="24" r="22.5" />
+                            {/* A round end draws a dot even with no length: at zero it is hidden. */}
                             <circle
+                              data-empty={RING[s.status] === 0 || undefined}
                               cx="24"
                               cy="24"
                               r="22.5"

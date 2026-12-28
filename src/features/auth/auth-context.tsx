@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js'
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { supabase } from '@/lib/supabase'
 
@@ -30,18 +30,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const [recovering, setRecovering] = useState(false)
+  /** The session as the client last told it, ahead of the next render. */
+  const latest = useRef<Session | null>(null)
 
   useEffect(() => {
     let active = true
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return
-      setSession(data.session)
-      setLoading(false)
-    })
+    supabase.auth.getSession().then(
+      ({ data }) => {
+        if (!active) return
+        latest.current = data.session
+        setSession(data.session)
+        setLoading(false)
+      },
+      // No answer is "nobody signed in": waiting for one forever is a blank page.
+      () => {
+        if (active) setLoading(false)
+      },
+    )
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, next) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+      latest.current = next
       setSession(next)
     })
 
@@ -123,7 +133,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: null, needsConfirmation: data.session === null }
       },
       signOut: async () => {
-        await supabase.auth.signOut()
+        // It answers with the error instead of throwing it. When the session went away
+        // anyway (the server failed, this device forgot it) there is nothing to report.
+        const { error } = await supabase.auth.signOut()
+        if (error && latest.current) throw error
       },
     }),
     [session, loading, recovering],

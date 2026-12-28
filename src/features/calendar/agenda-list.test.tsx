@@ -1,11 +1,16 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { AcademicItem } from '@/domain/types'
 import { dateOnlyDueAt } from '@/features/items/due'
 
 import { buildAgendaDays } from './agenda-days'
 import { AgendaList } from './agenda-list'
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children }: { children: ReactNode }) => <a href="#materia">{children}</a>,
+}))
 
 const NOW = new Date(2026, 9, 7, 10, 0, 0)
 
@@ -86,10 +91,21 @@ describe('AgendaList', () => {
     expect(screen.getByText('No tenés nada agendado de hoy en adelante.')).toBeInTheDocument()
   })
 
-  it('writes the header for the period it shows', () => {
-    render(<AgendaList items={[]} now={NOW} subjectName={() => null} />)
+  it('heads each day with its number, its name and its month', () => {
+    render(
+      <AgendaList
+        items={[
+          item({ id: 'a', dueAt: typed(7, 18) }),
+          item({ id: 'b', dueAt: typed(8, 18) }),
+          item({ id: 'c', dueAt: typed(23, 18) }),
+        ]}
+        now={NOW}
+        subjectName={() => null}
+      />,
+    )
 
-    expect(screen.getByRole('heading', { name: 'Desde hoy, 7 de octubre' })).toBeInTheDocument()
+    const names = screen.getAllByRole('heading').map((h) => h.textContent)
+    expect(names).toEqual(['7hoy octubre', '8mañana octubre', '23viernes octubre'])
   })
 
   it('shows a time only when one was typed, and never "Starts" or "Ends"', () => {
@@ -97,7 +113,7 @@ describe('AgendaList', () => {
       <AgendaList
         items={[
           item({ id: 'a', title: 'Con hora', dueAt: typed(8, 16, 30) }),
-          item({ id: 'b', title: 'Sin hora', dueAt: dateOnlyDueAt(2026, 10, 9) }),
+          item({ id: 'b', title: 'Con día', dueAt: dateOnlyDueAt(2026, 10, 9) }),
         ]}
         now={NOW}
         subjectName={() => null}
@@ -106,8 +122,8 @@ describe('AgendaList', () => {
 
     const withTime = screen.getByText('Con hora').closest('li')!
     expect(within(withTime).getByText('16:30')).toBeInTheDocument()
-    const without = screen.getByText('Sin hora').closest('li')!
-    expect(within(without).getByText('Todo el día')).toBeInTheDocument()
+    const without = screen.getByText('Con día').closest('li')!
+    expect(within(without).getByText('Sin hora')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Starts|Ends|23:59/)
   })
 

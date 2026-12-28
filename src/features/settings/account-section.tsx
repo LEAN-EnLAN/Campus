@@ -61,9 +61,9 @@ export function AccountSection() {
             : 'Guardamos tu email, tu carrera y lo que cargás. Con las métricas prendidas contamos clics, nunca lo que escribís. No vendemos datos.'}
         </p>
         <p>
-          Lo que un agente lee para contestarte va a Anthropic u OpenAI con tu cuenta. El
-          dictado con Groq manda el audio a Groq. El clima se le pide a Open-Meteo, siempre para
-          el centro de Rosario.
+          Lo que un agente lee para contestarte va a la empresa que elegiste en Agentes; si el
+          modelo está en tu compu, no sale. El dictado con Groq manda el audio a Groq. El clima
+          se le pide a Open-Meteo, siempre para el centro de Rosario.
         </p>
         <p>Campus nunca te pide la clave de la autogestión.</p>
       </SettingsFinePrint>
@@ -82,7 +82,7 @@ function Identity() {
         disabled={signOut.pending}
         onClick={() => void signOut.signOut()}
       >
-        {signOut.pending ? 'Cerrando sesión…' : 'Cerrar sesión'}
+        Cerrar sesión
       </Button>
       {signOut.error ? <SettingsError>{signOut.error}</SettingsError> : null}
     </SettingsRow>
@@ -113,21 +113,21 @@ function Downloads() {
   const { session } = useAuth()
   const { folder } = useWorkspace()
   const plan = useAcademicPlan()
-  const { downloadJson, downloadCalendar, pending, error } = useDataExport()
+  const { downloadAll, downloadCalendar, pending, error } = useDataExport()
   return (
     <SettingsRow label="Descargar">
       <Button
         variant="secondary"
         disabled={pending !== null}
         onClick={() =>
-          void downloadJson(
+          void downloadAll(
             folder
               ? { workspace: 'local', folderName: folder.name }
               : { workspace: 'cloud', email: session?.user.email ?? null },
           )
         }
       >
-        {pending === 'json' ? 'Preparando…' : 'Todo'}
+        Todo
       </Button>
       <Button
         variant="secondary"
@@ -140,7 +140,7 @@ function Downloads() {
           )
         }
       >
-        {pending === 'ics' ? 'Preparando…' : 'Fechas para el calendario'}
+        Fechas para el calendario
       </Button>
       {error ? <SettingsError>{error}</SettingsError> : null}
     </SettingsRow>

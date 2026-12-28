@@ -51,10 +51,10 @@ export function ProgressLine({
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuetext={`${value} de ${total} ${label}`}
-        className="bg-rule-soft h-1.5 w-full overflow-hidden rounded-full"
+        className="bg-fill-strong h-1.5 w-full overflow-hidden rounded-full"
       >
         <div
-          className="bg-accent progress-fill transition-width ease-out-quiet h-full rounded-full duration-500"
+          className="bg-accent progress-fill transition-width h-full rounded-full"
           style={{ '--progress': `${percent}%` } as CSSProperties}
         />
       </div>

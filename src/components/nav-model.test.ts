@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import {
   isCurrentSection,
   isInMore,
+  MORE_GROUPS,
   MORE_ITEMS,
   NAV,
+  NAV_GROUPS,
   showsFloatingAdd,
   TAB_ITEMS,
   titleForPath,
@@ -16,12 +18,23 @@ describe('navigation model', () => {
     for (const item of NAV) expect(reachable.has(item.to)).toBe(true)
   })
 
-  it('keeps Notas, Calendario, Material and Ajustes behind "Más"', () => {
-    expect(MORE_ITEMS.map((item) => item.label)).toEqual([
-      'Notas',
-      'Calendario',
-      'Material',
-      'Ajustes',
+  it('says what the places of a group have in common, and the first one is the day', () => {
+    expect(
+      NAV_GROUPS.map((group) => [group.label, ...group.items.map((i) => i.label)]),
+    ).toEqual([
+      [null, 'Hoy', 'Calendario'],
+      ['Facultad', 'Materias', 'Finales', 'Carrera'],
+      ['Estudio', 'Aprender', 'Notas', 'Material'],
+    ])
+  })
+
+  it('keeps what has no tab behind "Más", in the same groups', () => {
+    expect(
+      MORE_GROUPS.map((group) => [group.label, ...group.items.map((i) => i.label)]),
+    ).toEqual([
+      [null, 'Calendario'],
+      ['Estudio', 'Aprender', 'Notas', 'Material'],
+      [null, 'Ajustes'],
     ])
   })
 
@@ -46,12 +59,17 @@ describe('floating add button', () => {
     expect(showsFloatingAdd(path)).toBe(true)
   })
 
-  it.each(['/today', '/finales', '/courses/algebra-12', '/library', '/vault', '/settings'])(
-    'is hidden on %s, where the page has its own add control or would be covered',
-    (path) => {
-      expect(showsFloatingAdd(path)).toBe(false)
-    },
-  )
+  it.each([
+    '/today',
+    '/finales',
+    '/aprender',
+    '/courses/algebra-12',
+    '/library',
+    '/vault',
+    '/settings',
+  ])('is hidden on %s, where the page has its own add control or would be covered', (path) => {
+    expect(showsFloatingAdd(path)).toBe(false)
+  })
 })
 
 describe('document titles', () => {
@@ -60,6 +78,7 @@ describe('document titles', () => {
     ['/', 'Hoy · Campus'],
     ['/plan', 'Carrera · Campus'],
     ['/finales', 'Finales · Campus'],
+    ['/aprender', 'Aprender · Campus'],
     ['/courses', 'Materias · Campus'],
     ['/calendar', 'Calendario · Campus'],
     ['/vault', 'Notas · Campus'],

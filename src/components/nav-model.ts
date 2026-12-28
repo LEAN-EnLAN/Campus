@@ -3,35 +3,59 @@ import type { ArtIconName } from './art/icon'
 /**
  * What the app's navigation IS, as data.
  *
- * The desktop sidebar and the mobile tab bar are two renderings of this one
- * list. They used to be a list and a filter of it, which is how three
- * destinations ended up with no way to be reached on a phone: the filter had
- * four slots and nothing said what happened to the rest.
+ * The desktop sidebar, the Mac's own bar and menu, the mobile tab bar and ⌘K are renderings
+ * of this one list. The phone's used to be a filter of it with four slots, and nothing said
+ * what happened to the rest: three destinations had no way to be reached.
  */
 
 export interface NavItem {
   to: string
   label: string
   icon: ArtIconName
-  /** What studying is about: large in the rail. The rest is chrome. */
-  main?: boolean
   /** Gets its own tab on a phone. Everything else lives behind "Más". */
   primary?: boolean
 }
 
-export const NAV: NavItem[] = [
-  { to: '/today', label: 'Hoy', icon: 'hoy', main: true, primary: true },
-  { to: '/finales', label: 'Finales', icon: 'finales', main: true, primary: true },
-  { to: '/plan', label: 'Carrera', icon: 'carrera', main: true, primary: true },
-  { to: '/courses', label: 'Materias', icon: 'materias', main: true, primary: true },
-  { to: '/vault', label: 'Notas', icon: 'notas', main: true },
-  { to: '/calendar', label: 'Calendario', icon: 'calendario' },
-  { to: '/library', label: 'Material', icon: 'material' },
-  { to: '/settings', label: 'Ajustes', icon: 'ajustes' },
+export interface NavGroup {
+  /** What its places have in common. The first group needs no name: it is the day. */
+  label: string | null
+  items: NavItem[]
+}
+
+/** The places, by what one goes there for. */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: null,
+    items: [
+      { to: '/today', label: 'Hoy', icon: 'hoy', primary: true },
+      { to: '/calendar', label: 'Calendario', icon: 'calendario' },
+    ],
+  },
+  {
+    label: 'Facultad',
+    items: [
+      { to: '/courses', label: 'Materias', icon: 'materias', primary: true },
+      { to: '/finales', label: 'Finales', icon: 'finales', primary: true },
+      { to: '/plan', label: 'Carrera', icon: 'carrera', primary: true },
+    ],
+  },
+  {
+    label: 'Estudio',
+    items: [
+      { to: '/aprender', label: 'Aprender', icon: 'aprender' },
+      { to: '/vault', label: 'Notas', icon: 'notas' },
+      { to: '/library', label: 'Material', icon: 'material' },
+    ],
+  },
 ]
 
+/** Not places to be: icons in the dock at the foot of the rail. */
+export const NAV_DOCK: NavItem[] = [{ to: '/settings', label: 'Ajustes', icon: 'ajustes' }]
+
+export const NAV: NavItem[] = [...NAV_GROUPS.flatMap((group) => group.items), ...NAV_DOCK]
+
 /**
- * ⌘1 to ⌘8 go to the sections, in order. Only in Campus's own window: in a browser
+ * ⌘1 to ⌘9 go to the sections, in order. Only in Campus's own window: in a browser
  * those keys belong to its tabs, and a hint that does something else is worse than none.
  */
 export const APP_KEYS =
@@ -42,8 +66,12 @@ export const APP_KEYS =
 /** The tabs a phone shows directly. */
 export const TAB_ITEMS = NAV.filter((item) => item.primary)
 
-/** Every destination without a tab: two taps away through "Más". */
-export const MORE_ITEMS = NAV.filter((item) => !item.primary)
+/** Every destination without a tab, two taps away through "Más", in the same groups. */
+export const MORE_GROUPS: NavGroup[] = [...NAV_GROUPS, { label: null, items: NAV_DOCK }]
+  .map((group) => ({ ...group, items: group.items.filter((item) => !item.primary) }))
+  .filter((group) => group.items.length > 0)
+
+export const MORE_ITEMS = MORE_GROUPS.flatMap((group) => group.items)
 
 /** Is `to` the section the student is in? Hoy also owns the bare `/`. */
 export function isCurrentSection(pathname: string, to: string): boolean {
@@ -60,14 +88,15 @@ export function isInMore(pathname: string): boolean {
 /**
  * Routes where the floating "+" must not appear.
  *
- * Hoy has the composer and Finales its own button; a course already has its own "Agregar entrega"; the material page IS an add
- * form; the vault is an editor the button would sit on top of; settings has
+ * Hoy and Aprender have the composer and Finales its own button; a course already has its
+ * own "Agregar entrega"; the material page IS an add form; the vault is an editor the button would sit on top of; settings has
  * nothing to add. Everywhere else the button is the thumb's way to capture.
  */
 const NO_FLOATING_ADD = [
   /^\/$/,
   /^\/today/,
   /^\/finales/,
+  /^\/aprender/,
   /^\/courses\/[^/]+/,
   /^\/library/,
   /^\/vault/,

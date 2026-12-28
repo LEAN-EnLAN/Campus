@@ -1,10 +1,5 @@
 export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+  string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
   graphql_public: {
@@ -40,11 +35,11 @@ export type Database = {
           curriculum_subject_id: string | null
           due_at: string | null
           id: string
-          kind: Database["public"]["Enums"]["academic_item_kind"]
+          kind: Database['public']['Enums']['academic_item_kind']
           manual_subject_id: string | null
           notes: string | null
           starts_at: string | null
-          status: Database["public"]["Enums"]["academic_item_status"]
+          status: Database['public']['Enums']['academic_item_status']
           title: string
           updated_at: string
           user_id: string
@@ -54,11 +49,11 @@ export type Database = {
           curriculum_subject_id?: string | null
           due_at?: string | null
           id?: string
-          kind?: Database["public"]["Enums"]["academic_item_kind"]
+          kind?: Database['public']['Enums']['academic_item_kind']
           manual_subject_id?: string | null
           notes?: string | null
           starts_at?: string | null
-          status?: Database["public"]["Enums"]["academic_item_status"]
+          status?: Database['public']['Enums']['academic_item_status']
           title: string
           updated_at?: string
           user_id: string
@@ -68,29 +63,29 @@ export type Database = {
           curriculum_subject_id?: string | null
           due_at?: string | null
           id?: string
-          kind?: Database["public"]["Enums"]["academic_item_kind"]
+          kind?: Database['public']['Enums']['academic_item_kind']
           manual_subject_id?: string | null
           notes?: string | null
           starts_at?: string | null
-          status?: Database["public"]["Enums"]["academic_item_status"]
+          status?: Database['public']['Enums']['academic_item_status']
           title?: string
           updated_at?: string
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "academic_items_curriculum_subject_id_fkey"
-            columns: ["curriculum_subject_id"]
+            foreignKeyName: 'academic_items_curriculum_subject_id_fkey'
+            columns: ['curriculum_subject_id']
             isOneToOne: false
-            referencedRelation: "curriculum_subjects"
-            referencedColumns: ["id"]
+            referencedRelation: 'curriculum_subjects'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "academic_items_manual_subject_owner_fkey"
-            columns: ["manual_subject_id", "user_id"]
+            foreignKeyName: 'academic_items_manual_subject_owner_fkey'
+            columns: ['manual_subject_id', 'user_id']
             isOneToOne: false
-            referencedRelation: "user_manual_subjects"
-            referencedColumns: ["id", "user_id"]
+            referencedRelation: 'user_manual_subjects'
+            referencedColumns: ['id', 'user_id']
           },
         ]
       }
@@ -99,7 +94,7 @@ export type Database = {
           created_at: string
           id: string
           institution_id: string
-          kind: Database["public"]["Enums"]["academic_unit_kind"]
+          kind: Database['public']['Enums']['academic_unit_kind']
           name: string
           parent_id: string | null
           slug: string
@@ -108,7 +103,7 @@ export type Database = {
           created_at?: string
           id?: string
           institution_id: string
-          kind: Database["public"]["Enums"]["academic_unit_kind"]
+          kind: Database['public']['Enums']['academic_unit_kind']
           name: string
           parent_id?: string | null
           slug: string
@@ -117,25 +112,25 @@ export type Database = {
           created_at?: string
           id?: string
           institution_id?: string
-          kind?: Database["public"]["Enums"]["academic_unit_kind"]
+          kind?: Database['public']['Enums']['academic_unit_kind']
           name?: string
           parent_id?: string | null
           slug?: string
         }
         Relationships: [
           {
-            foreignKeyName: "academic_units_institution_id_fkey"
-            columns: ["institution_id"]
+            foreignKeyName: 'academic_units_institution_id_fkey'
+            columns: ['institution_id']
             isOneToOne: false
-            referencedRelation: "institutions"
-            referencedColumns: ["id"]
+            referencedRelation: 'institutions'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "academic_units_parent_id_fkey"
-            columns: ["parent_id"]
+            foreignKeyName: 'academic_units_parent_id_fkey'
+            columns: ['parent_id']
             isOneToOne: false
-            referencedRelation: "academic_units"
-            referencedColumns: ["id"]
+            referencedRelation: 'academic_units'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -187,11 +182,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "curricula_program_id_fkey"
-            columns: ["program_id"]
+            foreignKeyName: 'curricula_program_id_fkey'
+            columns: ['program_id']
             isOneToOne: false
-            referencedRelation: "programs"
-            referencedColumns: ["id"]
+            referencedRelation: 'programs'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -204,7 +199,7 @@ export type Database = {
           elective: boolean
           id: string
           subject_id: string
-          term: Database["public"]["Enums"]["academic_term"]
+          term: Database['public']['Enums']['academic_term']
           year_level: number
         }
         Insert: {
@@ -215,7 +210,7 @@ export type Database = {
           elective?: boolean
           id?: string
           subject_id: string
-          term: Database["public"]["Enums"]["academic_term"]
+          term: Database['public']['Enums']['academic_term']
           year_level: number
         }
         Update: {
@@ -226,23 +221,23 @@ export type Database = {
           elective?: boolean
           id?: string
           subject_id?: string
-          term?: Database["public"]["Enums"]["academic_term"]
+          term?: Database['public']['Enums']['academic_term']
           year_level?: number
         }
         Relationships: [
           {
-            foreignKeyName: "curriculum_subjects_curriculum_id_fkey"
-            columns: ["curriculum_id"]
+            foreignKeyName: 'curriculum_subjects_curriculum_id_fkey'
+            columns: ['curriculum_id']
             isOneToOne: false
-            referencedRelation: "curricula"
-            referencedColumns: ["id"]
+            referencedRelation: 'curricula'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "curriculum_subjects_subject_id_fkey"
-            columns: ["subject_id"]
+            foreignKeyName: 'curriculum_subjects_subject_id_fkey'
+            columns: ['subject_id']
             isOneToOne: false
-            referencedRelation: "subjects"
-            referencedColumns: ["id"]
+            referencedRelation: 'subjects'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -308,7 +303,7 @@ export type Database = {
           created_at: string
           curriculum_subject_id: string
           id: string
-          kind: Database["public"]["Enums"]["prerequisite_kind"]
+          kind: Database['public']['Enums']['prerequisite_kind']
           required_curriculum_subject_id: string
           requires: string
         }
@@ -316,7 +311,7 @@ export type Database = {
           created_at?: string
           curriculum_subject_id: string
           id?: string
-          kind: Database["public"]["Enums"]["prerequisite_kind"]
+          kind: Database['public']['Enums']['prerequisite_kind']
           required_curriculum_subject_id: string
           requires: string
         }
@@ -324,24 +319,24 @@ export type Database = {
           created_at?: string
           curriculum_subject_id?: string
           id?: string
-          kind?: Database["public"]["Enums"]["prerequisite_kind"]
+          kind?: Database['public']['Enums']['prerequisite_kind']
           required_curriculum_subject_id?: string
           requires?: string
         }
         Relationships: [
           {
-            foreignKeyName: "prerequisites_curriculum_subject_id_fkey"
-            columns: ["curriculum_subject_id"]
+            foreignKeyName: 'prerequisites_curriculum_subject_id_fkey'
+            columns: ['curriculum_subject_id']
             isOneToOne: false
-            referencedRelation: "curriculum_subjects"
-            referencedColumns: ["id"]
+            referencedRelation: 'curriculum_subjects'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "prerequisites_required_curriculum_subject_id_fkey"
-            columns: ["required_curriculum_subject_id"]
+            foreignKeyName: 'prerequisites_required_curriculum_subject_id_fkey'
+            columns: ['required_curriculum_subject_id']
             isOneToOne: false
-            referencedRelation: "curriculum_subjects"
-            referencedColumns: ["id"]
+            referencedRelation: 'curriculum_subjects'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -426,11 +421,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "programs_academic_unit_id_fkey"
-            columns: ["academic_unit_id"]
+            foreignKeyName: 'programs_academic_unit_id_fkey'
+            columns: ['academic_unit_id']
             isOneToOne: false
-            referencedRelation: "academic_units"
-            referencedColumns: ["id"]
+            referencedRelation: 'academic_units'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -440,8 +435,10 @@ export type Database = {
           created_at: string
           curriculum_subject_id: string | null
           id: string
-          kind: Database["public"]["Enums"]["resource_kind"]
+          kind: Database['public']['Enums']['resource_kind']
           manual_subject_id: string | null
+          mime_type: string | null
+          size_bytes: number | null
           storage_path: string | null
           title: string
           updated_at: string
@@ -453,8 +450,10 @@ export type Database = {
           created_at?: string
           curriculum_subject_id?: string | null
           id?: string
-          kind?: Database["public"]["Enums"]["resource_kind"]
+          kind?: Database['public']['Enums']['resource_kind']
           manual_subject_id?: string | null
+          mime_type?: string | null
+          size_bytes?: number | null
           storage_path?: string | null
           title: string
           updated_at?: string
@@ -466,8 +465,10 @@ export type Database = {
           created_at?: string
           curriculum_subject_id?: string | null
           id?: string
-          kind?: Database["public"]["Enums"]["resource_kind"]
+          kind?: Database['public']['Enums']['resource_kind']
           manual_subject_id?: string | null
+          mime_type?: string | null
+          size_bytes?: number | null
           storage_path?: string | null
           title?: string
           updated_at?: string
@@ -476,18 +477,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "resources_curriculum_subject_id_fkey"
-            columns: ["curriculum_subject_id"]
+            foreignKeyName: 'resources_curriculum_subject_id_fkey'
+            columns: ['curriculum_subject_id']
             isOneToOne: false
-            referencedRelation: "curriculum_subjects"
-            referencedColumns: ["id"]
+            referencedRelation: 'curriculum_subjects'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "resources_manual_subject_owner_fkey"
-            columns: ["manual_subject_id", "user_id"]
+            foreignKeyName: 'resources_manual_subject_owner_fkey'
+            columns: ['manual_subject_id', 'user_id']
             isOneToOne: false
-            referencedRelation: "user_manual_subjects"
-            referencedColumns: ["id", "user_id"]
+            referencedRelation: 'user_manual_subjects'
+            referencedColumns: ['id', 'user_id']
           },
         ]
       }
@@ -554,34 +555,70 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "user_academic_contexts_academic_unit_id_fkey"
-            columns: ["academic_unit_id"]
+            foreignKeyName: 'user_academic_contexts_academic_unit_id_fkey'
+            columns: ['academic_unit_id']
             isOneToOne: false
-            referencedRelation: "academic_units"
-            referencedColumns: ["id"]
+            referencedRelation: 'academic_units'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "user_academic_contexts_curriculum_id_fkey"
-            columns: ["curriculum_id"]
+            foreignKeyName: 'user_academic_contexts_curriculum_id_fkey'
+            columns: ['curriculum_id']
             isOneToOne: false
-            referencedRelation: "curricula"
-            referencedColumns: ["id"]
+            referencedRelation: 'curricula'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "user_academic_contexts_institution_id_fkey"
-            columns: ["institution_id"]
+            foreignKeyName: 'user_academic_contexts_institution_id_fkey'
+            columns: ['institution_id']
             isOneToOne: false
-            referencedRelation: "institutions"
-            referencedColumns: ["id"]
+            referencedRelation: 'institutions'
+            referencedColumns: ['id']
           },
           {
-            foreignKeyName: "user_academic_contexts_program_id_fkey"
-            columns: ["program_id"]
+            foreignKeyName: 'user_academic_contexts_program_id_fkey'
+            columns: ['program_id']
             isOneToOne: false
-            referencedRelation: "programs"
-            referencedColumns: ["id"]
+            referencedRelation: 'programs'
+            referencedColumns: ['id']
           },
         ]
+      }
+      user_files: {
+        Row: {
+          contents: string | null
+          kind: string
+          mime_type: string | null
+          modified_ms: number
+          path: string
+          size_bytes: number
+          storage_path: string | null
+          trashed_from: string | null
+          user_id: string
+        }
+        Insert: {
+          contents?: string | null
+          kind: string
+          mime_type?: string | null
+          modified_ms: number
+          path: string
+          size_bytes?: number
+          storage_path?: string | null
+          trashed_from?: string | null
+          user_id?: string
+        }
+        Update: {
+          contents?: string | null
+          kind?: string
+          mime_type?: string | null
+          modified_ms?: number
+          path?: string
+          size_bytes?: number
+          storage_path?: string | null
+          trashed_from?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       user_manual_subjects: {
         Row: {
@@ -589,8 +626,8 @@ export type Database = {
           grade: number | null
           id: string
           name: string
-          status: Database["public"]["Enums"]["subject_status"] | null
-          term: Database["public"]["Enums"]["academic_term"]
+          status: Database['public']['Enums']['subject_status'] | null
+          term: Database['public']['Enums']['academic_term']
           updated_at: string
           user_id: string
           year_level: number
@@ -600,8 +637,8 @@ export type Database = {
           grade?: number | null
           id?: string
           name: string
-          status?: Database["public"]["Enums"]["subject_status"] | null
-          term?: Database["public"]["Enums"]["academic_term"]
+          status?: Database['public']['Enums']['subject_status'] | null
+          term?: Database['public']['Enums']['academic_term']
           updated_at?: string
           user_id: string
           year_level: number
@@ -611,11 +648,32 @@ export type Database = {
           grade?: number | null
           id?: string
           name?: string
-          status?: Database["public"]["Enums"]["subject_status"] | null
-          term?: Database["public"]["Enums"]["academic_term"]
+          status?: Database['public']['Enums']['subject_status'] | null
+          term?: Database['public']['Enums']['academic_term']
           updated_at?: string
           user_id?: string
           year_level?: number
+        }
+        Relationships: []
+      }
+      user_study: {
+        Row: {
+          data: Json
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          data: Json
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Update: {
+          data?: Json
+          updated_at?: string
+          user_id?: string
+          version?: number
         }
         Relationships: []
       }
@@ -629,7 +687,7 @@ export type Database = {
           id: string
           notes: string | null
           started_at: string | null
-          status: Database["public"]["Enums"]["subject_status"]
+          status: Database['public']['Enums']['subject_status']
           updated_at: string
           user_id: string
         }
@@ -642,7 +700,7 @@ export type Database = {
           id?: string
           notes?: string | null
           started_at?: string | null
-          status: Database["public"]["Enums"]["subject_status"]
+          status: Database['public']['Enums']['subject_status']
           updated_at?: string
           user_id: string
         }
@@ -655,17 +713,17 @@ export type Database = {
           id?: string
           notes?: string | null
           started_at?: string | null
-          status?: Database["public"]["Enums"]["subject_status"]
+          status?: Database['public']['Enums']['subject_status']
           updated_at?: string
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "user_subject_states_curriculum_subject_id_fkey"
-            columns: ["curriculum_subject_id"]
+            foreignKeyName: 'user_subject_states_curriculum_subject_id_fkey'
+            columns: ['curriculum_subject_id']
             isOneToOne: false
-            referencedRelation: "curriculum_subjects"
-            referencedColumns: ["id"]
+            referencedRelation: 'curriculum_subjects'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -675,6 +733,36 @@ export type Database = {
     }
     Functions: {
       delete_my_account: { Args: never; Returns: undefined }
+      files_add: {
+        Args: {
+          p_mime: string
+          p_path: string
+          p_size: number
+          p_storage_path: string
+        }
+        Returns: number
+      }
+      files_clock: { Args: { after: number }; Returns: number }
+      files_mkdir: { Args: { p_path: string }; Returns: undefined }
+      files_parents: { Args: { p_path: string }; Returns: undefined }
+      files_read_notes: {
+        Args: { p_paths: string[] }
+        Returns: {
+          contents: string
+          kind: string
+          modified_ms: number
+          path: string
+        }[]
+      }
+      files_rename: {
+        Args: { p_from: string; p_to: string }
+        Returns: undefined
+      }
+      files_trash: { Args: { p_name: string; p_path: string }; Returns: string }
+      files_write_note: {
+        Args: { p_contents: string; p_expected: number; p_path: string }
+        Returns: number
+      }
       funnel_counts: {
         Args: { since: string }
         Returns: {
@@ -696,29 +784,13 @@ export type Database = {
     }
     Enums: {
       academic_item_kind:
-        | "task"
-        | "assignment"
-        | "midterm"
-        | "final"
-        | "registration"
-        | "class"
-        | "custom"
-      academic_item_status: "open" | "done" | "cancelled"
-      academic_term: "anual" | "1c" | "2c"
-      academic_unit_kind:
-        | "faculty"
-        | "regional_faculty"
-        | "school"
-        | "department"
-        | "institute"
-      prerequisite_kind: "to_take" | "to_pass" | "recommended"
-      resource_kind: "link" | "note" | "file"
-      subject_status:
-        | "in_progress"
-        | "regularized"
-        | "passed"
-        | "failed"
-        | "equivalent"
+        'task' | 'assignment' | 'midterm' | 'final' | 'registration' | 'class' | 'custom'
+      academic_item_status: 'open' | 'done' | 'cancelled'
+      academic_term: 'anual' | '1c' | '2c'
+      academic_unit_kind: 'faculty' | 'regional_faculty' | 'school' | 'department' | 'institute'
+      prerequisite_kind: 'to_take' | 'to_pass' | 'recommended'
+      resource_kind: 'link' | 'note' | 'file'
+      subject_status: 'in_progress' | 'regularized' | 'passed' | 'failed' | 'equivalent'
     }
     CompositeTypes: {
       [_ in never]: never
@@ -726,33 +798,33 @@ export type Database = {
   }
 }
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
       Row: infer R
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema['Tables'] &
+        DefaultSchema['Views'])
+    ? (DefaultSchema['Tables'] &
+        DefaultSchema['Views'])[DefaultSchemaTableNameOrOptions] extends {
         Row: infer R
       }
       ? R
@@ -761,23 +833,22 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Insert: infer I
     }
     ? I
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
         Insert: infer I
       }
       ? I
@@ -786,23 +857,22 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+    keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
       Update: infer U
     }
     ? U
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+    ? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
         Update: infer U
       }
       ? U
@@ -811,36 +881,34 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    keyof DefaultSchema['Enums'] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
+    ? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
     : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    keyof DefaultSchema['CompositeTypes'] | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
+    ? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
     : never
 
 export const Constants = {
@@ -850,33 +918,20 @@ export const Constants = {
   public: {
     Enums: {
       academic_item_kind: [
-        "task",
-        "assignment",
-        "midterm",
-        "final",
-        "registration",
-        "class",
-        "custom",
+        'task',
+        'assignment',
+        'midterm',
+        'final',
+        'registration',
+        'class',
+        'custom',
       ],
-      academic_item_status: ["open", "done", "cancelled"],
-      academic_term: ["anual", "1c", "2c"],
-      academic_unit_kind: [
-        "faculty",
-        "regional_faculty",
-        "school",
-        "department",
-        "institute",
-      ],
-      prerequisite_kind: ["to_take", "to_pass", "recommended"],
-      resource_kind: ["link", "note", "file"],
-      subject_status: [
-        "in_progress",
-        "regularized",
-        "passed",
-        "failed",
-        "equivalent",
-      ],
+      academic_item_status: ['open', 'done', 'cancelled'],
+      academic_term: ['anual', '1c', '2c'],
+      academic_unit_kind: ['faculty', 'regional_faculty', 'school', 'department', 'institute'],
+      prerequisite_kind: ['to_take', 'to_pass', 'recommended'],
+      resource_kind: ['link', 'note', 'file'],
+      subject_status: ['in_progress', 'regularized', 'passed', 'failed', 'equivalent'],
     },
   },
 } as const
-

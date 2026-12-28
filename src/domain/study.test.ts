@@ -5,6 +5,7 @@ import { looksLikeGoal, matchSubject, parseIntake } from './study-intake'
 import { methodFor } from './study-methods'
 import {
   addDays,
+  amountAfter,
   amountOnDay,
   formatQuota,
   goalToday,
@@ -84,6 +85,14 @@ describe('the constant number', () => {
     }
     expect(goalToday(goal(), sessions, addDays(START, 20), EVERY_DAY).state).toBe('finished')
     expect(Math.max(...targets) - Math.min(...targets)).toBeLessThanOrEqual(1)
+  })
+
+  it('says a whole amount for the next day, and never more than what is left', () => {
+    const small = { total: 10, studyDays: 20 }
+    expect(amountAfter(small, 0)).toBe(1)
+    expect(amountAfter(small, 9)).toBe(1)
+    expect(amountAfter(small, 10)).toBe(0)
+    expect(amountAfter({ total: 500, studyDays: 15 }, 33)).toBe(33)
   })
 
   it('counts what is done today against today only', () => {
